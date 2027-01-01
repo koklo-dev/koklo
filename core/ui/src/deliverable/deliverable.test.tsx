@@ -12,6 +12,7 @@ import {
   DeliverableViewSwitch,
   isReference,
 } from "./sheet.tsx";
+import { DeliverableClientSummary, DeliverableSummaryCards } from "./summary.tsx";
 
 const pagination = {
   navigation: "Pages de la liste",
@@ -244,6 +245,46 @@ describe("deliverable pieces (KO-1303)", () => {
     expect((picker as HTMLSelectElement).value).toBe("tables");
     await userEvent.setup().selectOptions(picker, "diagram");
     expect(onChange).toHaveBeenCalledWith("diagram");
+  });
+});
+
+describe("a deliverable's summary (KO-1307)", () => {
+  const points = [
+    { title: "Ce qui est gardé", text: "Le nom et les rendez-vous de chaque cliente." },
+    { title: "Où", text: "Sur des serveurs en France." },
+  ];
+
+  it("shows the client its title, lead, the information line, the points as terms, and the footer", async () => {
+    const { container } = render(
+      <DeliverableClientSummary
+        title="Vos données"
+        lead="Ce que le site garde sur vos clientes."
+        info="Pour information : vous n’avez rien à valider ici."
+        label="Les points du résumé"
+        points={points}
+        footer="Résumé en clair écrit par Koklo."
+        actions={<button type="button">Voir le document complet</button>}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Vos données" })).toBeTruthy();
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Ce qui est gardé",
+      "Où",
+    ]);
+    expect(screen.getByText("Pour information : vous n’avez rien à valider ici.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Voir le document complet" })).toBeTruthy();
+    const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(result.violations).toEqual([]);
+  });
+
+  it("shows the team one card a point", () => {
+    render(<DeliverableSummaryCards label="Les points du résumé" points={points} />);
+    const list = screen.getByRole("list", { name: "Les points du résumé" });
+    expect(
+      within(list)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent),
+    ).toEqual(["Ce qui est gardé", "Où"]);
   });
 });
 

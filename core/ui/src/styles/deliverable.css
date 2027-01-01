@@ -229,6 +229,103 @@
   outline-offset: 2px;
 }
 
+/* A deliverable's summary (KO-1307): what the client reads (board FinMarieDonnees), and the team's cards. */
+.ko-deliverable-summary {
+  max-inline-size: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ko-deliverable-summary__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ko-deliverable-summary__title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.ko-deliverable-summary__lead {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ko-muted);
+}
+.ko-deliverable-summary__info {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--ko-text-body);
+  color: var(--ko-muted);
+}
+.ko-deliverable-summary__points {
+  margin: 0;
+  border: 1px solid var(--ko-border);
+  border-radius: var(--ko-radius-xl);
+  overflow: hidden;
+}
+.ko-deliverable-summary__point {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: var(--ko-space-4);
+  padding: 16px 20px;
+  line-height: 1.5;
+}
+.ko-deliverable-summary__point + .ko-deliverable-summary__point {
+  border-block-start: 1px solid var(--ko-border);
+}
+.ko-deliverable-summary__point dt {
+  font-size: var(--ko-text-body);
+  font-weight: 600;
+}
+.ko-deliverable-summary__point dd {
+  margin: 0;
+  font-size: var(--ko-text-body);
+}
+.ko-deliverable-summary__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ko-deliverable-summary__footer {
+  flex: 1;
+  margin: 0;
+  font-size: var(--ko-text-small);
+  line-height: 1.5;
+  color: var(--ko-muted);
+}
+.ko-deliverable-summary__cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.ko-deliverable-summary__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border: 1px solid var(--ko-border);
+  border-radius: var(--ko-radius-xl);
+  background: var(--ko-raised);
+}
+.ko-deliverable-summary__card h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.ko-deliverable-summary__card p {
+  margin: 0;
+  font-size: var(--ko-text-body);
+  line-height: 1.5;
+  color: var(--ko-muted);
+}
+
 /* A narrow window (a phone, below 620 px as the shell's sidebar): one column, the picker above the page. */
 @container (inline-size < 620px) {
   .ko-deliverable-picker {
@@ -244,8 +341,15 @@
   .ko-deliverable-head__end .ko-search {
     inline-size: 100%;
   }
-  .ko-deliverable-sheet__row {
+  .ko-deliverable-sheet__row,
+  .ko-deliverable-summary__point {
     grid-template-columns: 1fr;
     gap: 2px;
+  }
+  .ko-deliverable-summary__cards {
+    grid-template-columns: 1fr;
+  }
+  .ko-deliverable-summary__foot {
+    flex-wrap: wrap;
   }
 }
