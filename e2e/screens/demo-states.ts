@@ -901,6 +901,27 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * Koklo draws S-06 at Awa's request (KO-805, no board of its own: board FinMaquettesEnCours' card with Koklo as the
+   * drawer): its mark, "Koklo dessine", the steps it reported, nothing to push, the chip "Koklo dessine".
+   */
+  mockupsKokloDessine: {
+    path: "/dev/shell?open=mockups&mockups=koklo",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Koklo dessine" }).waitFor();
+      await page.getByTitle("Koklo dessine S-06…").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** "Dessiner avec Koklo" without an AI key (KO-805, no board): why, and the Settings; the screen as it was. */
+  mockupsSansCle: {
+    path: "/dev/shell?open=mockups&mockups=nokey",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Dessiner avec Koklo" }).click();
+      await page.getByRole("button", { name: "Ajouter une clé dans les Réglages" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinMaquettes: S-05 drawn by Claude Code, on the phone, in its sandboxed frame (KO-802). */
   mockupsRelire: {
     path: "/dev/shell?open=mockups&mockups=drawn",
@@ -1383,6 +1404,9 @@ const DESIGN_DARK = [
   "mockupsEnCours",
   "mockupsSilencieux",
   "mockupsSansAgent",
+  // Koklo draws the screen (KO-805).
+  "mockupsKokloDessine",
+  "mockupsSansCle",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {

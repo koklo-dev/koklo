@@ -15,7 +15,9 @@ import { patternOf, textOf } from "./texts.ts";
  * sends it to Marie, who validates it in "Votre projet". Awa changes Prune by hand: revision 2 goes back to Marie, who
  * validates it again. Koklo proposes the list of screens; Awa sets "Compte cliente" aside and validates the list; she
  * browses the journey Réserver and opens S-04's sheet. Then `koklo design pull S-04` (apps/cli), with a personal agent
- * token of Awa's, writes the brief in a folder, as in a code repository.
+ * token of Awa's, writes the brief in a folder, as in a code repository. Last, Awa opens S-04 in the Mockups app and has
+ * Koklo (the simulated AI) draw S-06, "Paiement de l'acompte": a revision drawn by Koklo on the phone and the desktop,
+ * the screen to review (KO-805).
  */
 
 const ORIGIN = `http://localhost:${WEB_PORT}`;
@@ -27,6 +29,8 @@ const SET_ASIDE = { title: "Compte cliente", reason: "pas de compte en v0.1.0." 
 const PRUNE = { name: "Prune", before: "#4A2545", after: "#5A2D55" };
 const RESERVER = "Réserver";
 const S04 = { id: "S-04", title: "Choix du créneau" };
+/** The screen Koklo draws in the Mockups app (KO-805), the first to draw of board FinMaquettesADessiner. */
+const S06 = { id: "S-06", title: "Paiement de l’acompte" };
 const CLI = fileURLToPath(new URL("../../apps/cli/src/main.ts", import.meta.url));
 
 const t = (key: string, params: Record<string, string | number> = {}) => textOf("fr", key, params);
@@ -315,5 +319,31 @@ test("Koklo proposes the design system, Marie validates it, the team lists the s
     } finally {
       rmSync(repository, { recursive: true, force: true });
     }
+  });
+  // ---- Koklo draws a screen (KO-805) ---------------------------------------------------------------------------------
+  await test.step("Awa opens the Mockups app from the sheet and has Koklo draw S-06: it is to review", async () => {
+    await design.getByRole("button", { name: t("design.sheet.openMockups") }).click();
+    const mockups = awa.getByRole("region", { name: t("mockups.app.title"), exact: true });
+    await expect(mockups).toBeVisible();
+    await mockups
+      .getByRole("list", { name: RESERVER })
+      .getByRole("button", { name: startingWith(S06.title) })
+      .click();
+    await expect(mockups.getByRole("heading", { level: 1, name: S06.title })).toBeVisible();
+    await mockups.getByRole("button", { name: t("mockups.koklo.draw") }).click();
+    await expect(
+      mockups.getByTitle(
+        t("mockups.frame.title", { id: S06.id, support: t("mockups.support.phone") }),
+      ),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(mockups.getByText(t("mockups.chip.toReview"), { exact: true })).toBeVisible();
+    await shot(awa, "mockups-s06-drawn-by-koklo");
+    await mockups.getByRole("radio", { name: t("mockups.support.desktop") }).click();
+    await expect(
+      mockups.getByTitle(
+        t("mockups.frame.title", { id: S06.id, support: t("mockups.support.desktop") }),
+      ),
+    ).toBeVisible();
+    await shot(awa, "mockups-s06-desktop");
   });
 });
