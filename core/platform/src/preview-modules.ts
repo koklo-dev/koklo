@@ -11,6 +11,7 @@ export const PREVIEW_MODULE_IDS = [
   "design",
   "mockups",
   "data",
+  "technical",
 ] as const;
 export type PreviewModuleId = (typeof PREVIEW_MODULE_IDS)[number];
 
@@ -64,6 +65,12 @@ export function previewModulesOf(value: string | undefined): PreviewModuleId[] {
   if (listed.includes("data") && !listed.includes("framing")) {
     throw new Error(
       'Invalid configuration (KOKLO_PREVIEW_MODULES: "data" needs "framing", which holds the only way to open it)',
+    );
+  }
+  // The Technical app is opened from the Framing folder's Technical tile, and counted in its folder (KO-1308).
+  if (listed.includes("technical") && !listed.includes("framing")) {
+    throw new Error(
+      'Invalid configuration (KOKLO_PREVIEW_MODULES: "technical" needs "framing", which holds the only way to open it)',
     );
   }
   return listed;
