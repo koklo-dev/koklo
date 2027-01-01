@@ -25,6 +25,7 @@ import {
   type KitSpecVersion,
   NotFound,
 } from "@koklo/kit";
+import { findSecretPaths } from "@koklo/schema";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { CodecRegistry } from "./codecs.ts";
 import {
@@ -252,6 +253,22 @@ async function versionIdOf(executor: Executor, projectId: string, number: string
 }
 
 /**
+ * The spec never holds a secret, only a variable's name (TK-115, KO-1308): a change whose data carries a secret value
+ * (a live payment key, a password in a connection address, a private key) is refused before anything is written, on
+ * every door and for every module, with the pointers of the fields that hold it and never the value.
+ */
+function refuseSecretValues(change: KitSpecChange): void {
+  if (change.op === "delete") return;
+  const paths = findSecretPaths(change.data);
+  if (paths.length === 0) return;
+  throw new Invalid({
+    key: "kit.error.secretValue",
+    params: { fields: paths.map((path) => `data${path.replaceAll("/", ".")}`).join(",") },
+    message: `A secret value cannot enter the spec (${paths.join(", ")}): keep only the variable's name`,
+  });
+}
+
+/**
  * `ctx.spec.write` (ADR 0001): `writeEntity` on the operation's own executor, so the element, its change log and the
  * operation's activity entry commit together; the git sync is only requested. No GitHub call in the request.
  */
@@ -266,6 +283,7 @@ export async function writeSpec(
     throw new Invalid({ key: "kit.error.unknownKind", params: { kind: change.kind } });
   }
   if (scope.actor.kind === "system") throw new Forbidden({ key: "kit.error.personOnly" });
+  refuseSecretValues(change);
   const [person] = await executor
     .select({ id: users.id, name: users.name, email: users.email })
     .from(users)
