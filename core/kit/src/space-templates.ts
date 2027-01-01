@@ -108,6 +108,8 @@ export const productSpace = defineSpaceTemplate({
     "review",
     "design",
     "mockups",
+    // The Data app (KO-1304): without it in the space, no role would hold data.read and data.write.
+    "data",
     "tickets",
     "versions",
     "project-info",
