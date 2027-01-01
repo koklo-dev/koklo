@@ -1,3 +1,4 @@
+import { data } from "@koklo/data";
 import {
   coreNotifications,
   coreRoleGrants,
@@ -12,6 +13,7 @@ import {
   projects,
   specEntities,
   users,
+  versionDeliverables,
 } from "@koklo/db";
 import { design } from "@koklo/design";
 import { framing } from "@koklo/framing";
@@ -296,6 +298,34 @@ describe("pnpm seed (KO-016)", () => {
       { kind: "mockups.document", key: "S-05/phone", path: "design/mockups/S-05/phone.html" },
       { kind: "mockups.mockup", key: "S-05", path: "design/mockups/S-05.yaml" },
     ]);
+  });
+
+  it("writes the salon's data model for data-fige, frozen for v0.1.0 (KO-1304)", async () => {
+    const result = await runSeed(db, [fixture, framing, data], "data-fige");
+    expect(result.steps).toContain("data:data-fige");
+    const rows = await db
+      .select({ kind: specEntities.kind, key: specEntities.key, path: specEntities.path })
+      .from(specEntities)
+      .where(sql`${specEntities.kind} like 'data.%'`)
+      .orderBy(asc(specEntities.kind), asc(specEntities.key));
+    expect(rows.filter((row) => row.kind === "data.table").map((row) => row.path)).toEqual([
+      "data/tables/acomptes.yaml",
+      "data/tables/clientes.yaml",
+      "data/tables/creneaux.yaml",
+      "data/tables/employees.yaml",
+      "data/tables/prestations.yaml",
+      "data/tables/rendez_vous.yaml",
+    ]);
+    expect(rows.filter((row) => row.kind !== "data.table")).toEqual([
+      { kind: "data.group", key: "groups", path: "data/groups.yaml" },
+      { kind: "data.sample", key: "charge", path: "data/samples/charge.yaml" },
+      { kind: "data.sample", key: "demo", path: "data/samples/demo.yaml" },
+      { kind: "data.sample", key: "limites", path: "data/samples/limites.yaml" },
+    ]);
+    const frozen = await db
+      .select({ deliverable: versionDeliverables.deliverable, state: versionDeliverables.state })
+      .from(versionDeliverables);
+    expect(frozen).toEqual([{ deliverable: "data", state: "frozen" }]);
   });
 
   it("keeps S-04 validated by Marie for mockups-marie-valide, and Léa's drawing for mockups-en-cours (KO-811)", async () => {

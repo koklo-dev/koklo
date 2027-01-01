@@ -1,14 +1,8 @@
-import {
-  coreRoleGrants,
-  coreShares,
-  coreSpaceModules,
-  type Database,
-  projects,
-  specEntities,
-} from "@koklo/db";
+import { dataMessages } from "@koklo/data";
+import { coreRoleGrants, coreShares, type Database, projects, specEntities } from "@koklo/db";
 import { framingMessages } from "@koklo/framing";
 import { functionalMessages } from "@koklo/functional";
-import { defineDeliverable, defineModule, productSpace, z } from "@koklo/kit";
+import { productSpace } from "@koklo/kit";
 import { versionsMessages } from "@koklo/versions";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -23,44 +17,9 @@ import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
 
 /**
  * KO-1302: a deliverable declared once, through the Framing folder, the freeze, the Review and the Versions page, over
- * Postgres and the doors. The real Data module comes with KO-1304: this test declares a small one on the engine, over
- * the `data.group` and `data.table` kinds of the spec (KO-1301).
+ * Postgres and the doors, with the Data module (KO-1304) on the engine, over the `data.group` and `data.table` kinds of
+ * the spec (KO-1301).
  */
-
-const tables = defineDeliverable({
-  module: "data",
-  deliverable: "data",
-  sections: [{ id: "tables", kind: "list", title: "data.section.tables", item: "data.table" }],
-  items: [
-    {
-      kind: "data.table",
-      unit: "table",
-      summaryField: "role",
-      input: z.object({
-        title: z.string(),
-        role: z.string().default(""),
-        fields: z.array(z.object({ name: z.string(), type: z.string() })).default([]),
-      }),
-      measures: [
-        { unit: "field", count: (table) => (table.fields as unknown[] | undefined)?.length ?? 0 },
-      ],
-    },
-  ],
-});
-
-const data = defineModule({
-  id: "data",
-  name: "Data",
-  color: "#c2410c",
-  spaces: ["product"],
-  permissions: tables.permissions,
-  operations: tables.operations,
-  entities: tables.entities,
-  review: tables.review,
-  versionChanges: tables.versionChanges,
-  framing: tables.framing,
-  requires: ["framing"],
-});
 
 let db: Database;
 let pool: pg.Pool;
@@ -85,11 +44,8 @@ beforeEach(async () => {
       role,
     };
   }
+  // The product space gets the Data app by default (KO-1304).
   const space = await defaultSpaceOf(db, "org-a", productSpace, "awa");
-  // The product space gets the Data app by default with KO-1304; here the test turns it on.
-  await db
-    .insert(coreSpaceModules)
-    .values({ spaceId: space.id, moduleId: "data", organizationId: "org-a" });
   const [row] = await db
     .insert(projects)
     .values({
@@ -122,11 +78,16 @@ function instance() {
   const h = harness(db, {
     as: (request) => people[request.headers.get("x-test-user") ?? ""],
     previewModules: ["framing", "functional"],
-    modules: loadModules(
-      [...installedModules, data],
-      ["idea", "framing", "functional", "review", "versions", "team", "data"],
-    ),
-    messages: [functionalMessages, framingMessages, versionsMessages],
+    modules: loadModules(installedModules, [
+      "idea",
+      "framing",
+      "functional",
+      "review",
+      "versions",
+      "team",
+      "data",
+    ]),
+    messages: [functionalMessages, framingMessages, versionsMessages, dataMessages],
   });
   const call = async (operation: string, input: Json = {}, user = "awa") => {
     const response = await h.app.request(`${PUBLIC_URL}/rpc/${operation.replace(".", "/")}`, {
