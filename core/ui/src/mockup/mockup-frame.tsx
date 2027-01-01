@@ -1,5 +1,5 @@
-import { webFontFaces, webFontsNamedIn } from "@koklo/ui";
 import { type CSSProperties, useEffect, useState } from "react";
+import { webFontFaces, webFontsNamedIn } from "../fonts/web-fonts.ts";
 import { FRAME_SANDBOX, frameDocument } from "./frame-document.ts";
 import type { FrameGeometry } from "./frames.ts";
 
