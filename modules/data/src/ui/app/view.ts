@@ -15,6 +15,8 @@ export const dataView = defineDeliverableView({
     complete: "data.propose.complete",
     example: "data.propose.example",
   },
+  // What the client reads in her `Votre projet` (KO-1307, board FinMarieDonnees).
+  client: { title: "data.client.title", group: "data.client.group", icon: "storage" },
   sections: [
     { id: "diagram", icon: "schema", title: "data.section.diagram", lead: "data.lead.diagram" },
     {
@@ -42,6 +44,13 @@ export const dataView = defineDeliverableView({
         { label: "data.column.content", value: "summary" },
         { label: "data.column.purpose", value: 0, width: "200px" },
       ],
+    },
+    // `Résumé pour le client` (KO-1307): the window draws it (Koklo's summary, edited by the team).
+    {
+      id: "summary",
+      icon: "description",
+      title: "data.section.summary",
+      lead: "data.lead.summary",
     },
   ],
 });

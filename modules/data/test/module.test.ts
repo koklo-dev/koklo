@@ -1,7 +1,9 @@
 import {
   CORE_PERMISSIONS,
+  clientSpace,
   defineModule,
   manifestIssues,
+  permissionsOfRole,
   productSpace,
   SHIPPED_SPACE_TEMPLATES,
 } from "@koklo/kit";
@@ -44,13 +46,17 @@ describe("the Data module (KO-1304)", () => {
         "data.fieldsFor",
       ]),
     );
-    expect(data.permissions).toEqual(["data.read", "data.write"]);
+    expect(data.permissions).toEqual(["data.read", "data.write", "data.clientRead"]);
     const read = data.operations.filter((operation) => operation.effect === "read");
-    expect(new Set(read.map((operation) => operation.permission))).toEqual(new Set(["data.read"]));
+    // The client's summary is the only read with the client's permission (KO-1307).
+    expect(
+      read.filter((operation) => operation.permission !== "data.read").map((op) => op.id),
+    ).toEqual(["data.clientSummary"]);
     expect(data.entities.map((entity) => entity.kind)).toEqual([
       "data.group",
       "data.table",
       "data.sample",
+      "data.summary",
     ]);
     expect(data.framing).toMatchObject({ deliverable: "data", state: "data.framingState" });
     expect(data.review).toMatchObject({ deliverable: "data" });
@@ -58,10 +64,28 @@ describe("the Data module (KO-1304)", () => {
     expect("validation" in data).toBe(false);
   });
 
-  it("is in the product space by default, and not in the client's", () => {
+  it("is in the product space and the client's, where she holds only the summary's read (KO-1307)", () => {
     expect(productSpace.defaultModules).toContain("data");
-    const client = SHIPPED_SPACE_TEMPLATES.find((template) => template.id === "client");
-    expect(client?.defaultModules).not.toContain("data");
+    expect(clientSpace.defaultModules).toContain("data");
+    for (const role of clientSpace.roles) {
+      expect(permissionsOfRole(role, data.permissions), role.id).toEqual(["data.clientRead"]);
+    }
+  });
+
+  it("joins her Votre projet under the agency's group, with nothing to validate (KO-1307)", () => {
+    const [app] = data.apps;
+    expect(app?.clientGroup).toMatchObject({
+      joins: "idea",
+      label: "data.client.group",
+      stage: "validation",
+      permission: "data.clientRead",
+    });
+    expect(app?.clientGroup?.routes.map((route) => route.path)).toEqual([
+      "/data",
+      "/data/document",
+      "/data/document/$section/$item",
+    ]);
+    expect(app?.clientGroup && "attention" in app.clientGroup).toBe(false);
   });
 
   it("opens the rust window of the Data tile, its sidebar given by the window, off the desktop", () => {

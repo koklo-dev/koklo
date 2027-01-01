@@ -24,6 +24,7 @@ describe("the Data deliverable's operations (KO-1304)", () => {
       ["diagram", 6, 4],
       ["tables", 6, 4],
       ["samples", 3, 0],
+      ["summary", 0, 0],
     ]);
     expect(overview.measures).toEqual([
       { unit: "table", count: 6 },

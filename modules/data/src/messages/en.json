@@ -100,5 +100,9 @@
   "data.propose.reads": "Koklo reads the version's Functional spec, the idea and the data the screens show, then proposes the tables in proportion. Everything stays to review.",
   "data.propose.essential": "At most 8 tables, grouped by domain, with only the fields the features use. What goes beyond is listed apart.",
   "data.propose.complete": "Every table, the secondary journeys and 2 or 3 sample sets. Longer to review.",
-  "data.propose.example": "For example: no client account, just a first name and a phone number."
+  "data.propose.example": "For example: no client account, just a first name and a phone number.",
+  "data.section.summary": "Summary for the client",
+  "data.lead.summary": "Written by Koklo, without jargon. The client reads it for information.",
+  "data.client.title": "Your data",
+  "data.client.group": "How the agency builds it"
 }

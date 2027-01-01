@@ -160,3 +160,23 @@ export const SALON_SAMPLES = [
 
 /** When the Data deliverable was frozen for v0.1.0 on the boards: 6 Feb. (UTC, the demo's zone), as the Design. */
 export const salonFrozenAt = (year = 2027) => `${year}-02-06T10:00:00.000Z`;
+
+/**
+ * The plain-language summary Marie reads in her `Votre projet` (board FinMarieDonnees, KO-1307), as Koklo wrote it when
+ * the Data was frozen.
+ */
+export const SALON_SUMMARY = {
+  lead: "Ce que le site garde sur vos clientes, et ce qu’il ne garde pas.",
+  points: [
+    {
+      title: "Ce qui est gardé",
+      text: "Le nom, le téléphone, l’e-mail et les rendez-vous de chaque cliente.",
+    },
+    {
+      title: "Ce qui ne l’est jamais",
+      text: "Les cartes bancaires : le paiement passe par Stripe, pas par le site.",
+    },
+    { title: "Où", text: "Sur des serveurs en France, sauvegardés chaque nuit." },
+    { title: "Combien de temps", text: "Une cliente sans rendez-vous depuis 3 ans est effacée." },
+  ],
+} as const;
