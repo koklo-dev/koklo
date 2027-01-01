@@ -105,6 +105,18 @@ export interface DeliverableItemDefinition {
    * the `id` given, else its title in lower case words joined by `_` (`rendez_vous`), made unique with a number.
    */
   keyOf?(data: ItemData, used: readonly string[]): string;
+  /**
+   * What an item must agree with among the others, checked before it is written (a field's reference names an existing
+   * table, KO-1304): throws an `Invalid` with the module's message to refuse the write. `key` is the item's own key;
+   * `keysOf(kind)` the keys of the items of a kind that exist now (deleted ones left out).
+   */
+  check?(data: ItemData, context: DeliverableCheckContext): void | Promise<void>;
+}
+
+/** What an item kind's `check` may read of the other items. */
+export interface DeliverableCheckContext {
+  readonly key: string;
+  keysOf(kind: string): Promise<readonly string[]>;
 }
 
 export interface DeliverableSectionDefinition {
@@ -568,6 +580,20 @@ export function defineDeliverable<const ModuleId extends string>(
     return parsed.data;
   }
 
+  /** The item kind's own check across the items (`check`), before the write. */
+  async function checkAgainstOthers(
+    ctx: OperationContext,
+    item: DeliverableItemDefinition,
+    data: ItemData,
+    key: string,
+  ): Promise<void> {
+    if (!item.check) return;
+    await item.check(data, {
+      key,
+      keysOf: async (kind) => (await ctx.spec.list(kind)).map((element) => element.key),
+    });
+  }
+
   function checkGroup(
     groups: Record<string, readonly { id: string }[]>,
     section: DeliverableSectionDefinition,
@@ -625,7 +651,12 @@ export function defineDeliverable<const ModuleId extends string>(
             : null,
         signed: version?.signed ?? false,
         sections: definition.sections.map((section) => {
-          const held = mine.filter((item) => item.section.id === section.id);
+          // A drawing of an item kind (a `diagram`) counts what the list of that kind holds: "6 tables en 4 domaines".
+          const counted =
+            section.kind === "list"
+              ? section
+              : (lists.find((list) => list.item === section.item) ?? section);
+          const held = mine.filter((item) => item.section.id === counted.id);
           const unit = section.item ? (itemDefinitions.get(section.item)?.unit ?? null) : null;
           return {
             id: section.id,
@@ -633,8 +664,11 @@ export function defineDeliverable<const ModuleId extends string>(
             flat: section.kind === "list" && section.flat === true,
             unit: section.kind === "list" ? unit : null,
             items: held.length,
-            groups: section.flat ? 0 : (groups.sections[section.id] ?? []).length,
-            toReview: held.filter((item) => item.data.toReview === true).length,
+            groups: counted.flat ? 0 : (groups.sections[counted.id] ?? []).length,
+            toReview:
+              section.kind === "list"
+                ? held.filter((item) => item.data.toReview === true).length
+                : 0,
           };
         }),
         measures: measuresOf(mine),
@@ -794,6 +828,7 @@ export function defineDeliverable<const ModuleId extends string>(
       if (used.includes(key) && input.id !== undefined) {
         throw new Conflict({ key: "kit.error.alreadyExists", message: `${key} exists` });
       }
+      await checkAgainstOthers(ctx, item, fields, key);
       const data = {
         ...fields,
         id: key,
@@ -849,6 +884,7 @@ export function defineDeliverable<const ModuleId extends string>(
         ...stripEnvelope(item.data),
         ...input.data,
       });
+      await checkAgainstOthers(ctx, item.definition, fields, item.key);
       const data = { ...envelopeOf(item.data), ...fields, id: item.key };
       const written = await ctx.spec.write({
         op: "update",

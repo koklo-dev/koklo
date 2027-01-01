@@ -45,7 +45,18 @@ const engine = defineDeliverable({
         title: z.string().min(1).max(120),
         role: z.string().max(500).default(""),
         lines: z.array(z.object({ name: z.string(), type: z.string() })).default([]),
+        parent: z.string().optional(),
       }),
+      // An account's parent must be another account that exists (as a Data field's reference, KO-1304).
+      check: async (data, { key, keysOf }) => {
+        if (data.parent === undefined || data.parent === key) return;
+        if (!(await keysOf("ledger.account")).includes(String(data.parent))) {
+          throw new Invalid({
+            key: "ledger.error.noParent",
+            params: { parent: String(data.parent) },
+          });
+        }
+      },
       sheet: (data) => [{ label: "ledger.sheet.role", value: String(data.role ?? "") }],
       table: (data) => ({
         columns: ["ledger.column.name", "ledger.column.type"],
@@ -600,6 +611,62 @@ describe("defineDeliverable (KO-1302)", () => {
     expect(kept.what).toEqual({ unit: "line", changed: 1, of: 3, fields: ["content"] });
     expect(kept.after.map((line: Json) => line.mark)).toEqual(["same", "same", "added"]);
     expect(kept.open).toEqual({ app: "ledger", path: "/accounts/kept" });
+  });
+
+  it("runs the item's check across the items before writing, with its key and the keys that exist", async () => {
+    const w = world();
+    w.add("ledger.account", { id: "cash", title: "Cash", lines: [] });
+    w.add("ledger.account", { id: "gone", title: "Gone", lines: [] });
+    w.rows[1]!.deleted = true;
+    const refused = w.call("createItem", {
+      section: "accounts",
+      data: { title: "Bank", parent: "gone" },
+    });
+    await expect(refused).rejects.toMatchObject({
+      messageKey: "ledger.error.noParent",
+      params: { parent: "gone" },
+    });
+    expect(w.writes).toEqual([]);
+    const made = await w.call("createItem", {
+      section: "accounts",
+      data: { title: "Bank", parent: "cash" },
+    });
+    expect(made.item.id).toBe("bank");
+    // Its own key is given: an account may name itself.
+    await w.call("updateItem", {
+      section: "accounts",
+      id: "bank",
+      baseVersion: 1,
+      data: { parent: "bank" },
+    });
+    await expect(
+      w.call("updateItem", {
+        section: "accounts",
+        id: "bank",
+        baseVersion: 2,
+        data: { parent: "nope" },
+      }),
+    ).rejects.toMatchObject({ messageKey: "ledger.error.noParent" });
+  });
+
+  it("counts in a diagram what the list of its item holds", async () => {
+    const w = world();
+    w.add("ledger.group", {
+      accounts: [
+        { id: "a", title: "A" },
+        { id: "b", title: "B" },
+      ],
+    });
+    w.add("ledger.account", { id: "cash", title: "Cash", group: "a", lines: [], toReview: true });
+    w.add("ledger.account", { id: "bank", title: "Bank", group: "b", lines: [] });
+    const overview = await w.call<Json>("overview");
+    expect(overview.sections.find((section: Json) => section.id === "diagram")).toMatchObject({
+      kind: "diagram",
+      items: 2,
+      groups: 2,
+      toReview: 0,
+    });
+    expect(overview.toReview).toBe(1);
   });
 
   it("answers the overview with its sections and counts", async () => {

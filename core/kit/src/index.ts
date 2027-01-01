@@ -98,6 +98,7 @@ export {
   DELIVERABLE_NO_GROUP,
   DELIVERABLE_PAGE_SIZE,
   DELIVERABLE_SECTION_KINDS,
+  type DeliverableCheckContext,
   type DeliverableDefinition,
   type DeliverableEngine,
   type DeliverableGroups,
