@@ -792,3 +792,110 @@ describe("a module's words in the window", () => {
     expect(screen.getByText("Data / data.unknown")).toBeTruthy();
   });
 });
+
+/** The overview of a deliverable whose version is `state`, with `toReview` proposals left (KO-1306). */
+const settledOverview = (state: "open" | "frozen", toReview = 0) => ({
+  version: "0.1.0",
+  state,
+  frozenAt: state === "frozen" ? "2027-02-06T10:00:00.000Z" : null,
+  signed: false,
+  sections: [
+    { id: "tables", kind: "list", flat: false, unit: "table", items: 6, groups: 1, toReview },
+  ],
+  measures: [],
+  items: 6,
+  toReview,
+  canWrite: state === "open",
+  proposable: false,
+});
+
+/** The Tables section's lists, empty: the freezing tests read only the header. */
+const SETTLED_LISTS = {
+  "data.groups": () => ({ section: "tables", groups: [], ungrouped: 6, total: 6 }),
+  "data.items": () => ({
+    section: "tables",
+    group: null,
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 8,
+  }),
+};
+
+describe("freezing and reopening a deliverable from its window (KO-1306)", () => {
+  it("freezes it for the version through the Framing once nothing is left to review, then reopens it", async () => {
+    let state: "open" | "frozen" = "open";
+    const changed = vi.fn();
+    const made = host({
+      permissions: ["data.read", "data.write", "framing.manage"],
+      answers: {
+        "data.overview": () => settledOverview(state),
+        ...SETTLED_LISTS,
+        "framing.freeze": () => {
+          state = "frozen";
+          return { deliverable: "data", version: "0.1.0", state: "frozen", changed: true };
+        },
+        "framing.reopen": () => {
+          state = "open";
+          return { deliverable: "data", version: "0.1.0", state: "open", changed: true };
+        },
+      },
+    });
+    render(
+      <ModuleHostProvider host={{ ...made.module, changed }}>
+        <Window start="/tables" />
+      </ModuleHostProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Figer pour v0.1.0" }));
+    expect(made.calls).toContainEqual({
+      id: "framing.freeze",
+      input: { projectId: PROJECT, deliverable: "data" },
+    });
+    const said = await screen.findByText(/^Données est figé pour v0.1.0/);
+    expect(said.getAttribute("role")).toBe("status");
+    expect(await screen.findByText("Figé le 6 févr. · dans v0.1.0")).toBeTruthy();
+    expect(changed).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Figer pour v0.1.0" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Rouvrir" }));
+    expect(await screen.findByText("Données est rouvert pour v0.1.0.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Figer pour v0.1.0" })).toBeTruthy();
+  });
+});
+
+describe("what the window offers to freeze (KO-1306)", () => {
+  it("offers nothing while proposals are to review or to whoever does not manage the framing, and says a refusal", async () => {
+    const reviewing = open("/tables", {
+      permissions: ["data.read", "data.write", "framing.manage"],
+      answers: {
+        "data.overview": () => settledOverview("open", 2),
+        ...SETTLED_LISTS,
+      },
+    });
+    await screen.findByRole("heading", { name: /Tables/ });
+    expect(screen.queryByRole("button", { name: "Figer pour v0.1.0" })).toBeNull();
+    reviewing.view.unmount();
+    const writer = open("/tables", {
+      permissions: ["data.read", "data.write"],
+      answers: {
+        "data.overview": () => settledOverview("frozen"),
+        ...SETTLED_LISTS,
+      },
+    });
+    await screen.findByText("Figé le 6 févr. · dans v0.1.0");
+    expect(screen.queryByRole("button", { name: "Rouvrir" })).toBeNull();
+    writer.view.unmount();
+    const refused = open("/tables", {
+      permissions: ["data.read", "data.write", "framing.manage"],
+      answers: {
+        "data.overview": () => settledOverview("open"),
+        ...SETTLED_LISTS,
+        "framing.freeze": () => {
+          throw Object.assign(new Error("writing"), { text: "Koklo écrit encore Données." });
+        },
+      },
+    });
+    await refused.user.click(await screen.findByRole("button", { name: "Figer pour v0.1.0" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Koklo écrit encore Données.");
+  });
+});
