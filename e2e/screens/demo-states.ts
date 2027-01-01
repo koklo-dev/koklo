@@ -27,8 +27,8 @@ const dock = (page: Page) => page.getByRole("navigation", { name: "Dock" });
 const parkPointer = (page: Page) => page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
 
 /** A screen's mockup drawn on a support (KO-802): its sandboxed frame, its page laid out and its fonts drawn. */
-async function mockupDrawn(page: Page, support: string): Promise<void> {
-  const title = `S-05 dessiné sur ${support}`;
+async function mockupDrawn(page: Page, support: string, screen = "S-05"): Promise<void> {
+  const title = `${screen} dessiné sur ${support}`;
   await page.getByTitle(title).waitFor();
   const frame = page.frameLocator(`iframe[title="${title}"]`);
   await frame.locator("main").waitFor();
@@ -195,8 +195,14 @@ function clientScreens(theme?: "dark"): DemoState {
  * "Choix du créneau" on the phone and the computer, each support's mockup in its frame with its fonts drawn;
  * `validated`, the one she validated on 6 February.
  */
-function clientScreen(options: { theme?: "dark"; validated?: boolean } = {}): DemoState {
-  const design = options.validated ? "screen-validated" : "screens";
+function clientScreen(
+  options: { theme?: "dark"; validated?: boolean; words?: boolean; pinning?: boolean } = {},
+): DemoState {
+  const design = options.validated
+    ? "screen-validated"
+    : options.words
+      ? "screen-words"
+      : "screens";
   return {
     path: `/dev/shell?who=marie&stage=validation&open=idea&design=${design}${options.theme ? `&theme=${options.theme}` : ""}`,
     ready: async (page) => {
@@ -212,7 +218,22 @@ function clientScreen(options: { theme?: "dark"; validated?: boolean } = {}): De
         await frame.locator("main").waitFor();
         await frame.locator("body").evaluate(() => document.fonts.ready.then(() => undefined));
       }
-      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      // KO-809: her word pinned on `Continuer`, or the field open where she touched it.
+      if (options.words) await window.locator('[data-pin="1"]').first().waitFor();
+      if (options.pinning) {
+        // From the keyboard: the phone's page, then the button chosen in "Sur".
+        await window
+          .getByRole("button", { name: "Laisser un mot à l’équipe, Sur téléphone" })
+          .press("Enter");
+        await window
+          .getByRole("combobox", { name: "Sur", exact: true })
+          .selectOption({ label: "Continuer" });
+        await window
+          .getByRole("textbox", { name: "Votre mot" })
+          .fill("Pourquoi pas « Choisir ce créneau » sur le bouton ?");
+      } else {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      }
       await parkPointer(page);
     },
   };
@@ -1085,6 +1106,35 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinMaquettesAvis: the Avis tab on S-04, with Marie (KO-809): her word pinned yesterday on `Continuer`, pin 1 on the
+   * canvas, Léa's answer this morning, `Répondre` and the note.
+   */
+  mockupsAvis: {
+    path: "/dev/shell?open=mockups&mockups=avis",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone", "S-04");
+      await page.getByRole("tab", { name: "Avis" }).click();
+      await page.locator('[data-pin="1"]').waitFor();
+      await page.getByPlaceholder("Répondre").waitFor();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
+  /**
+   * Several words on S-04 (KO-809, no board): pin 3 pressed (a point), a resolved one greyed, one on the computer, and
+   * one left on version 2, `Sur une version précédente`.
+   */
+  mockupsAvisPlusieurs: {
+    path: "/dev/shell?open=mockups&mockups=avismany",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone", "S-04");
+      await page.getByRole("tab", { name: "Avis" }).click();
+      await page.locator('[data-pin="3"]').click();
+      await page.getByRole("heading", { name: "Sur une version précédente" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** A retouch by hand refused: the mockup changed in the meantime (KO-807, no board). */
   mockupsRetoucheErreur: {
     path: "/dev/shell?open=mockups&mockups=retouchfail",
@@ -1216,6 +1266,12 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   "client-screen-validated": clientScreen({ validated: true }),
   /** FinMarieEcranSombre: S-04 waiting for her, in the dark theme (KO-808). */
   "client-screen-dark": clientScreen({ theme: "dark" }),
+  /** S-04, `Continuer` touched: "Votre mot" open beside it, her word typed (KO-809, no board of its own). */
+  "client-screen-pinning": clientScreen({ pinning: true }),
+  "client-screen-pinning-dark": clientScreen({ pinning: true, theme: "dark" }),
+  /** S-04 with her word pinned on `Continuer` and Léa's answer under it (KO-809, no board of its own). */
+  "client-screen-words": clientScreen({ words: true }),
+  "client-screen-words-dark": clientScreen({ words: true, theme: "dark" }),
   "client-spec": clientSpec(),
   "client-spec-dark": clientSpec({ theme: "dark" }),
   /** FinMarieValiderGroupe: the group left to validate, with its features and the buttons to answer (KO-507). */
@@ -1550,6 +1606,9 @@ const DESIGN_DARK = [
   "mockupsRetoucheErreur",
   // Marie's change request in the Avis tab (KO-808).
   "mockupsDemande",
+  // Marie's pinned words in the Avis tab (KO-809).
+  "mockupsAvis",
+  "mockupsAvisPlusieurs",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
