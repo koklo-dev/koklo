@@ -862,12 +862,42 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   },
   /**
    * FinMaquettesADessiner: the Mockups app on S-06, the first screen to draw of the 14 in 3 journeys, the empty phone
-   * frame and the pane's tabs (KO-801; the Agent tab's brief and its buttons are KO-804's).
+   * frame and the pane's tabs (KO-801); the Agent tab's brief, Léa's agent token and the buttons (KO-804).
    */
   mockupsADessiner: {
     path: "/dev/shell?open=mockups",
     ready: async (page) => {
       await page.getByRole("region", { name: "Maquette de S-06 sur Téléphone" }).waitFor();
+      await page.getByText("validée par Marie le 3 févr.").waitFor();
+      await page.getByRole("button", { name: "Lancer le dessin" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /**
+   * FinMaquettesEnCours: Claude Code draws S-05 on Léa's machine (KO-804): the steps it reported, nothing to do, the push
+   * command, and the phone's frame with a skeleton while nothing is pushed.
+   */
+  mockupsEnCours: {
+    path: "/dev/shell?open=mockups&mockups=drawing",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Claude Code dessine" }).waitFor();
+      await page.getByTitle("L’agent dessine S-05…").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** The agent stopped answering: no step for 42 minutes, "Relancer" and "Abandonner" (KO-804; no board). */
+  mockupsSilencieux: {
+    path: "/dev/shell?open=mockups&mockups=silent",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "L’agent ne répond plus" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** No agent token: the select says "Aucun agent branché" and how to make one (KO-804; no board). */
+  mockupsSansAgent: {
+    path: "/dev/shell?open=mockups&mockups=noagent",
+    ready: async (page) => {
+      await page.getByText("Aucun agent branché").waitFor();
       await parkPointer(page);
     },
   },
@@ -1350,6 +1380,9 @@ const DESIGN_DARK = [
   "mockupsUnSupport",
   "mockupsAlertes",
   "mockupsSansControle",
+  "mockupsEnCours",
+  "mockupsSilencieux",
+  "mockupsSansAgent",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
