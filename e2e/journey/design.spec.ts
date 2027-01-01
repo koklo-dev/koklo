@@ -346,4 +346,22 @@ test("Koklo proposes the design system, Marie validates it, the team lists the s
     ).toBeVisible();
     await shot(awa, "mockups-s06-desktop");
   });
+  // ---- The team reviews the screen and sends it to Marie (KO-806) ---------------------------------------------------
+  await test.step("Awa reviews S-06 drawn by Koklo, plays it, and sends it to Marie: it is with her", async () => {
+    const mockups = awa.getByRole("region", { name: t("mockups.app.title"), exact: true });
+    await expect(
+      mockups.getByRole("heading", { name: t("mockups.review.drawnByKoklo") }),
+    ).toBeVisible();
+    await mockups.getByRole("button", { name: t("mockups.play.label") }).click();
+    await expect(mockups.getByRole("button", { name: t("mockups.play.quit") })).toBeVisible();
+    await awa.keyboard.press("Escape");
+    await expect(mockups.getByRole("button", { name: t("mockups.play.label") })).toBeVisible();
+    await mockups
+      .getByRole("button", { name: startingWith(t("mockups.review.send", { client: "" })) })
+      .click();
+    // The chip "Chez Marie", in the screen's bar.
+    const chip = new RegExp(`^${escapeRe(t("mockups.chip.withClient", { client: "" }))}\\S+$`);
+    await expect(mockups.getByText(chip)).toBeVisible();
+    await shot(awa, "mockups-s06-with-marie");
+  });
 });
