@@ -42,6 +42,18 @@ export const versionDiffLine = z.object({
 
 export type VersionDiffLine = z.output<typeof versionDiffLine>;
 
+/** One side of a screen's mockup on the before/after page (KO-810): its main support's document at a version. */
+export const versionDiffMockup = z.object({
+  support: z.enum(["phone", "desktop", "tablet"]),
+  /** The support's width its document is laid out at (390 for a phone). */
+  width: z.number().int().min(1).max(4000),
+  /** Its HTML, sanitized; null when too large to show. */
+  html: z.string().nullable(),
+  /** The page's address in the desktop's browser bar; null for none. */
+  address: z.string().nullable(),
+  revision: z.number().int(),
+});
+
 /** An element that changes between the two versions: new in `to`, modified, or retired from it. */
 export const versionDiffChange = z.object({
   /** `F-020`. */
@@ -76,6 +88,8 @@ export const versionDiffChange = z.object({
         "states",
         "data",
         "notes",
+        // A screen whose mockup changed (KO-810).
+        "mockup",
       ]),
     ),
   }),
@@ -87,6 +101,17 @@ export const versionDiffChange = z.object({
   requested: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
   /** The window and page of its sheet, as it is in `to` (in `from` once retired). */
   open: z.object({ app: z.string(), path: z.string() }),
+  /**
+   * A screen's mockup on each side (KO-810), drawn side by side on the before/after page: its main support's HTML
+   * document, sanitized by the module that stores it, rendered only in a frame without scripts or origin. A side is null
+   * where the screen is not drawn (or not in that version). Left out for an element that has no mockup.
+   */
+  mockup: z
+    .object({
+      before: versionDiffMockup.nullable(),
+      after: versionDiffMockup.nullable(),
+    })
+    .optional(),
 });
 
 export type VersionDiffChange = z.output<typeof versionDiffChange>;
