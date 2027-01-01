@@ -162,3 +162,90 @@ export function useWebFonts(names: readonly string[]): boolean {
   }, [key]);
   return ready === key;
 }
+
+/** The web fonts a document names in its CSS (`font-family: "Fraunces"`), by their names in `WEB_FONT_NAMES`. */
+export function webFontsNamedIn(text: string): string[] {
+  const lower = text.toLowerCase();
+  return WEB_FONT_NAMES.filter((name) =>
+    new RegExp(`["',:\\s]${name.replace(/ /g, "\\s+")}["',;}\\s]`).test(lower),
+  );
+}
+
+const faces = new Map<string, Promise<string>>();
+
+const asDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+/** The `@font-face` rules the app declares for a served family, with each file's address resolved. */
+function declaredFaces(family: string): { url: string; range: string; weight: string }[] {
+  const found: { url: string; range: string; weight: string }[] = [];
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(rules)) {
+      if (!(rule instanceof CSSFontFaceRule)) continue;
+      const style = rule.style;
+      const name = style.getPropertyValue("font-family").replace(/["']/g, "").trim();
+      if (name !== family || style.getPropertyValue("font-style").trim() === "italic") continue;
+      const src = /url\(\s*["']?([^"')]+)["']?\s*\)/.exec(style.getPropertyValue("src"))?.[1];
+      // Latin and latin-ext only: what a French or English page writes, not every script the package holds.
+      if (!src || !/-latin(?:-ext)?-/.test(src)) continue;
+      found.push({
+        url: new URL(src, sheet.href ?? document.baseURI).href,
+        range: style.getPropertyValue("unicode-range").trim(),
+        weight: style.getPropertyValue("font-weight").trim() || "400",
+      });
+    }
+  }
+  return found;
+}
+
+async function facesOf(name: string): Promise<string> {
+  const font = WEB_FONTS[keyOf(name)];
+  if (!font || !(await loadOne(name))) return "";
+  const rules = await Promise.all(
+    declaredFaces(font.family).map(async (face) => {
+      const response = await fetch(face.url);
+      if (!response.ok) return "";
+      const data = await asDataUrl(await response.blob());
+      const family = quoted(name.trim());
+      return `@font-face{font-family:${family};font-style:normal;font-weight:${face.weight};src:url(${data}) format("woff2");${face.range ? `unicode-range:${face.range};` : ""}}`;
+    }),
+  );
+  return rules.join("\n");
+}
+
+/**
+ * The `@font-face` rules of fonts the app serves, each file carried inside as a `data:` URL, under the font's own name
+ * (`Fraunces`, not `Fraunces Variable`): for a document shown in a frame that may load nothing from anywhere (a mockup,
+ * KO-802). Only the latin faces, upright. Empty outside a browser, for a font the app does not serve, or when a file
+ * cannot be read (the frame keeps the document's fallbacks).
+ */
+export function webFontFaces(names: readonly string[]): Promise<string> {
+  if (typeof document === "undefined" || !("fonts" in document) || typeof fetch === "undefined") {
+    return Promise.resolve("");
+  }
+  return Promise.all(
+    names.map((name) => {
+      const key = keyOf(name);
+      let pending = faces.get(key);
+      if (!pending) {
+        pending = facesOf(name).catch(() => {
+          faces.delete(key);
+          return "";
+        });
+        faces.set(key, pending);
+      }
+      return pending;
+    }),
+  ).then((rules) => rules.filter(Boolean).join("\n"));
+}

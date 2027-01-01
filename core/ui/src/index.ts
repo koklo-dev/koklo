@@ -73,7 +73,9 @@ export {
   loadWebFonts,
   useWebFonts,
   WEB_FONT_NAMES,
+  webFontFaces,
   webFontStack,
+  webFontsNamedIn,
 } from "./fonts/web-fonts.ts";
 export {
   type Announce,
