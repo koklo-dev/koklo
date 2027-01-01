@@ -9,7 +9,10 @@ import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-desig
  * `&mockups=phoneonly` has S-05 drawn on the phone only; `&mockups=faults` has Koklo's check warn about a colour outside
  * the charte, a criterion without its element and a title cut on the phone (KO-803); `&mockups=unchecked` is a revision
  * saved before Koklo checked mockups; `&mockups=nolist` before the team validated the list of
- * screens; `loading` never answers; `failed` cannot read.
+ * screens; `loading` never answers; `failed` cannot read. KO-804: the board's Agent tab lists Léa's agent token;
+ * `&mockups=drawing` opens S-05 while Claude Code draws it on Léa's machine (board FinMaquettesEnCours), its steps
+ * reported, nothing pushed yet; `&mockups=silent` the same session with no step for 42 minutes; `&mockups=noagent` has
+ * no agent token.
  */
 export type MockupsDemo =
   | "board"
@@ -19,9 +22,15 @@ export type MockupsDemo =
   | "unchecked"
   | "nolist"
   | "loading"
-  | "failed";
+  | "failed"
+  | "drawing"
+  | "silent"
+  | "noagent";
 
 const DEMOS: readonly MockupsDemo[] = [
+  "drawing",
+  "silent",
+  "noagent",
   "drawn",
   "phoneonly",
   "faults",
@@ -36,9 +45,58 @@ export const mockupsDemoOf = (value: string | null): MockupsDemo =>
 
 /** Where the window opens: on S-05 for the drawn demos, else on the screen it picks (S-06). */
 export const mockupsDemoAt = (demo: MockupsDemo): string | undefined =>
-  demo === "drawn" || demo === "phoneonly" || demo === "faults" || demo === "unchecked"
+  demo === "drawn" ||
+  demo === "phoneonly" ||
+  demo === "faults" ||
+  demo === "unchecked" ||
+  demo === "drawing" ||
+  demo === "silent"
     ? "/screen/S-05"
     : undefined;
+
+/** The demos where Claude Code draws S-05 (board FinMaquettesEnCours): nothing pushed yet. */
+const drawingDemo = (demo: MockupsDemo) => demo === "drawing" || demo === "silent";
+
+/** Léa's agent token, named after her machine (KO-709). */
+const LEA_TOKEN = {
+  id: "7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  name: "Claude Code · poste de Léa",
+};
+
+/**
+ * `mockups.drawings` for S-05 as the module answers it: launched by Léa 3 minutes ago, three steps done, drawing on the
+ * phone, the desktop next (board FinMaquettesEnCours); `silent`: launched an hour ago, the last step 42 minutes ago.
+ */
+function drawingRead(demo: MockupsDemo) {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const silent = demo === "silent";
+  const started = ago(silent ? 60 : 3);
+  const step = ago(silent ? 42 : 1);
+  const steps = [
+    { label: "A lu la charte validée", state: "done", at: step },
+    { label: "A lu F-007 et 4 critères", state: "done", at: step },
+    { label: "A lu les champs du livrable Données", state: "done", at: step },
+    { label: "Dessine sur téléphone", state: "current", at: step },
+    { label: "Puis sur ordinateur", state: "next", at: step },
+  ];
+  return {
+    drawings: [
+      {
+        id: "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f",
+        screen: "S-05",
+        drawer: "agent",
+        token: { ...LEA_TOKEN, agent: "Claude Code" },
+        startedBy: { name: "Léa Martin" },
+        steps,
+        state: "running",
+        startedAt: started,
+        endedAt: null,
+        lastActivityAt: step,
+        silent,
+      },
+    ],
+  };
+}
 
 const supportsOf = (demo: MockupsDemo) =>
   demo === "phoneonly" ? ["phone" as const] : ["phone" as const, "desktop" as const];
@@ -59,8 +117,14 @@ function boardRead(demo: MockupsDemo) {
           title: screen.title,
           journey: screen.journey,
           features: screen.features,
-          state: browseState("screens", screen.id),
-          mockup: screen.id === "S-05" ? { revision: 2, supports: supportsOf(demo) } : null,
+          state:
+            drawingDemo(demo) && screen.id === "S-05"
+              ? "drawing"
+              : browseState("screens", screen.id),
+          mockup:
+            screen.id === "S-05" && !drawingDemo(demo)
+              ? { revision: 2, supports: supportsOf(demo) }
+              : null,
         })),
     })),
     start: "S-06",
@@ -136,9 +200,26 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
+      if (operation === "agents.listTokens") {
+        return Promise.resolve(
+          (demo === "noagent" ? [] : [{ ...LEA_TOKEN, revokedAt: null }]) as Output,
+        );
+      }
+      if (operation === "mockups.drawings") {
+        const { screenId } = input as { screenId?: string };
+        return Promise.resolve(
+          (drawingDemo(demo) && (screenId === undefined || screenId === "S-05")
+            ? drawingRead(demo)
+            : { drawings: [] }) as Output,
+        );
+      }
+      // The demo keeps nothing: launching, relaunching and abandoning answer as the module would, and change nothing.
+      if (operation === "mockups.startDrawing" || operation === "mockups.abandonDrawing") {
+        return Promise.resolve(drawingRead("drawing").drawings[0] as Output);
+      }
       if (operation === "mockups.mockup") {
         const { screenId } = input as { screenId: string };
-        if (screenId !== "S-05")
+        if (screenId !== "S-05" || drawingDemo(demo))
           return Promise.resolve({ screen: screenId, mockup: null } as Output);
         return s05Read(demo) as Promise<Output>;
       }

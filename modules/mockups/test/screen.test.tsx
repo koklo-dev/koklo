@@ -49,10 +49,16 @@ const FIN: ScreensRead = {
   client: "Marie",
 };
 
-function open(read: () => Promise<ScreensRead>, params: Record<string, string> = {}) {
-  const call = vi.fn((operation: string) =>
-    operation === "mockups.screens" ? read() : Promise.reject(new Error()),
-  );
+function open(
+  read: () => Promise<ScreensRead>,
+  params: Record<string, string> = {},
+  answers: Record<string, (input: Record<string, unknown>) => unknown> = {},
+) {
+  const call = vi.fn((operation: string, input: Record<string, unknown> = {}) => {
+    if (operation === "mockups.screens") return read();
+    const answer = answers[operation];
+    return answer ? Promise.resolve().then(() => answer(input)) : Promise.reject(new Error());
+  });
   const navigate = vi.fn();
   current = {
     projectId: "p1",
@@ -193,7 +199,9 @@ describe("the Mockups window (board FinMaquettesADessiner, KO-801)", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Paiement de l’acompte" }),
     ).toBeTruthy();
-    expect(call).toHaveBeenCalledTimes(2);
+    expect(call.mock.calls.filter(([operation]) => operation === "mockups.screens")).toHaveLength(
+      2,
+    );
   });
 
   it("says when the person may not read the mockups", async () => {
@@ -201,5 +209,120 @@ describe("the Mockups window (board FinMaquettesADessiner, KO-801)", () => {
     expect(
       await screen.findByText("Vous n’avez pas accès aux maquettes de ce projet."),
     ).toBeTruthy();
+  });
+});
+
+const LEA_TOKEN = {
+  id: "t1",
+  name: "Claude Code · poste de Léa",
+  prefix: "kk_1",
+  revokedAt: null,
+};
+
+/** `design.brief` of S-06, as the Agent tab reads it. */
+const BRIEF = {
+  system: { state: "validated", validated: { name: "Marie Diallo", at: "2027-02-03T10:00:00Z" } },
+  data: { from: "D-02", fields: ["Montant", "Moyen de paiement"] },
+};
+
+describe("the Agent tab of a screen to draw (board FinMaquettesADessiner, KO-804)", () => {
+  it("says what the agent reads, and launches the drawing on the chosen local agent", async () => {
+    let drawings: unknown[] = [];
+    const start = vi.fn(() => {
+      drawings = [
+        {
+          id: "d1",
+          screen: "S-06",
+          drawer: "agent",
+          token: { id: "t1", name: LEA_TOKEN.name, agent: "Claude Code" },
+          startedBy: { name: "Awa Diop" },
+          steps: [{ label: "A lu la charte validée", state: "done", at: new Date().toISOString() }],
+          state: "running",
+          startedAt: new Date().toISOString(),
+          endedAt: null,
+          lastActivityAt: new Date().toISOString(),
+          silent: false,
+        },
+      ];
+      return drawings[0];
+    });
+    const { view, user } = open(
+      async () => FIN,
+      {},
+      {
+        "design.brief": () => BRIEF,
+        "agents.listTokens": () => [LEA_TOKEN],
+        "mockups.drawings": () => ({ drawings }),
+        "mockups.startDrawing": start,
+      },
+    );
+    expect(await screen.findByText("validée par Marie le 3 févr.")).toBeTruthy();
+    expect(screen.getByText("les champs de la fiche de l’écran")).toBeTruthy();
+    const select = await screen.findByLabelText("Agent local");
+    expect(select.textContent).toContain(LEA_TOKEN.name);
+    await a11y(view.container);
+    await user.click(screen.getByRole("button", { name: "Dessiner avec Koklo" }));
+    expect(screen.getByText("Koklo dessinera bientôt les écrans lui-même.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Lancer le dessin" }));
+    expect(start).toHaveBeenCalledWith({ projectId: "p1", screenId: "S-06", tokenId: "t1" });
+    expect(await screen.findByRole("heading", { name: "Claude Code dessine" })).toBeTruthy();
+    expect(screen.getByText(/Sur le poste de Awa, depuis/)).toBeTruthy();
+    expect(screen.getByText("A lu la charte validée")).toBeTruthy();
+    expect(screen.getByText("koklo design push S-06")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Lancer le dessin" })).toBeNull();
+  });
+
+  it("says how to plug an agent in when the person has no token", async () => {
+    const { user } = open(
+      async () => FIN,
+      {},
+      {
+        "design.brief": () => BRIEF,
+        "agents.listTokens": () => [],
+        "mockups.drawings": () => ({ drawings: [] }),
+      },
+    );
+    expect(await screen.findByText("Aucun agent branché")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Lancer le dessin" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ouvrir les Réglages" }));
+    expect(shell.openApp).toHaveBeenCalledWith("settings", "/agents");
+  });
+
+  it("offers to relaunch or abandon a silent agent", async () => {
+    const old = new Date(Date.now() - 42 * 60_000).toISOString();
+    let drawings: unknown[] = [
+      {
+        id: "d1",
+        screen: "S-06",
+        drawer: "agent",
+        token: { id: "t1", name: LEA_TOKEN.name, agent: "Claude Code" },
+        startedBy: { name: "Léa Martin" },
+        steps: [{ label: "Dessine sur téléphone", state: "current", at: old }],
+        state: "running",
+        startedAt: old,
+        endedAt: null,
+        lastActivityAt: old,
+        silent: true,
+      },
+    ];
+    const abandon = vi.fn(() => {
+      drawings = [];
+      return { ok: true };
+    });
+    const { user } = open(
+      async () => FIN,
+      {},
+      {
+        "design.brief": () => BRIEF,
+        "agents.listTokens": () => [LEA_TOKEN],
+        "mockups.drawings": () => ({ drawings }),
+        "mockups.abandonDrawing": abandon,
+      },
+    );
+    expect(await screen.findByRole("heading", { name: "L’agent ne répond plus" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Relancer" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Abandonner" }));
+    expect(abandon).toHaveBeenCalledWith({ projectId: "p1", drawingId: "d1" });
+    expect(await screen.findByRole("button", { name: "Lancer le dessin" })).toBeTruthy();
   });
 });

@@ -6,12 +6,14 @@ import type { ScreensRead } from "../../operations/screens.ts";
 import { fitOn, frameGeometry, roomOn } from "../render/frames.ts";
 import type { Box } from "../render/layout.ts";
 import { MockupFrame } from "../render/mockup-frame.tsx";
+import { skeletonDocument } from "../render/skeleton.ts";
 import { CANVAS_GROUND, MONO } from "./styles.ts";
 import { clientWord, type Messages, stateChip, stateWord, supportName } from "./words.ts";
 
 const TONES: Record<MockupScreenState, BadgeTone> = {
   to_draw: "neutral",
-  drawing: "info",
+  // Board FinMaquettesEnCours: "L’agent dessine" is as grey as "À dessiner".
+  drawing: "neutral",
   to_review: "changed",
   with_client: "info",
   validated: "new",
@@ -230,6 +232,7 @@ export function Canvas({
   support,
   width,
   mockup,
+  drawing = false,
   inline,
   outlines = [],
   m,
@@ -239,6 +242,8 @@ export function Canvas({
   /** The width the support's documents are laid out at (the Design's supports). */
   width: number | undefined;
   mockup: MockupState;
+  /** An agent draws the screen (KO-804): a support not drawn yet shows the frame with a skeleton. */
+  drawing?: boolean;
   /** Under the bar in a narrow window: the canvas takes a phone's height instead of the window's. */
   inline: boolean;
   /** The elements a line of Koklo's check is about, on this support's page (KO-803): outlined over the frame, each once. */
@@ -253,19 +258,26 @@ export function Canvas({
       ? mockup.data.documents.find((item) => item.support === support)
       : undefined;
   const drawn = document?.state === "drawn" && document.html !== null ? document.html : null;
-  const geometry = drawn === null ? null : frameGeometry(support, width);
+  // While the agent draws, what is already pushed shows, else the frame with a skeleton of a page.
+  const skeleton = drawn === null && drawing && mockup.kind !== "loading";
+  const shown = drawn ?? (skeleton ? skeletonDocument(support) : null);
+  const geometry = shown === null ? null : frameGeometry(support, width);
   const box = geometry ?? FRAMES[support];
   const fit = fitOn(room, box, geometry ? roomOn(room.width, support) : ROOM);
   const label = m["mockups.canvas.label"]({ id: screen.id, support: supportName(m, support) });
   let content: ReactNode;
-  if (geometry && drawn !== null) {
+  if (geometry && shown !== null) {
     content = (
       <MockupFrame
-        html={drawn}
+        html={shown}
         geometry={geometry}
         scale={fit.scale}
         address={mockup.kind === "read" ? mockup.data.address : null}
-        title={m["mockups.frame.title"]({ id: screen.id, support: supportName(m, support) })}
+        title={
+          drawn === null
+            ? m["mockups.canvas.drawing"]({ id: screen.id })
+            : m["mockups.frame.title"]({ id: screen.id, support: supportName(m, support) })
+        }
       />
     );
   } else {
@@ -334,7 +346,7 @@ export function Canvas({
       <section
         aria-label={label}
         data-support={support}
-        data-mockup={drawn !== null ? "drawn" : "placeholder"}
+        data-mockup={drawn !== null ? "drawn" : skeleton ? "drawing" : "placeholder"}
         style={{
           position: "absolute",
           insetInlineStart: fit.left,

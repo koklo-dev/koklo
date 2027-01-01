@@ -8,71 +8,12 @@ export const PANE_WIDTH = 310;
 
 type Tab = "agent" | "retouch" | "comments";
 
-const H2: CSSProperties = { margin: 0, fontSize: 15, fontWeight: 600, lineHeight: "22px" };
 const NOTE: CSSProperties = {
   margin: 0,
   fontSize: 14,
   lineHeight: "20px",
   color: "var(--ko-muted)",
 };
-const ITEM: CSSProperties = { margin: 0, fontSize: 14, fontWeight: 600, lineHeight: "18px" };
-const ITEM_LINE: CSSProperties = {
-  margin: 0,
-  fontSize: 13,
-  lineHeight: "17px",
-  color: "var(--ko-muted)",
-};
-
-/**
- * What the agent reads before drawing (the Agent tab of a screen to draw). KO-804 fills it with the charte's validation,
- * the screen's data and the local agents, with the buttons that start a drawing (KO-805); KO-801 shows what
- * it reads.
- */
-function AgentTab({ screen, m }: { screen: MockupScreen; m: Messages }) {
-  const items = [
-    { id: "charte", title: m["mockups.agent.charte"]() },
-    {
-      id: "features",
-      title: m["mockups.agent.features"](),
-      line:
-        screen.features.length > 0
-          ? m["mockups.agent.featuresLine"]({ features: screen.features.join(", ") })
-          : undefined,
-    },
-    { id: "data", title: m["mockups.agent.data"]() },
-    {
-      id: "neighbours",
-      title: m["mockups.agent.neighbours"](),
-      line: m["mockups.agent.neighboursLine"](),
-    },
-  ];
-  return (
-    <div style={{ display: "flex", flexDirection: "column", marginBlockStart: -2 }}>
-      <h2 style={H2}>{m["mockups.agent.title"]()}</h2>
-      <p style={{ ...NOTE, marginBlockStart: 5 }}>{m["mockups.agent.reads"]()}</p>
-      <ul
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 9,
-          margin: "15px 0 0",
-          padding: 0,
-          listStyle: "none",
-        }}
-      >
-        {items.map((item) => (
-          <li
-            key={item.id}
-            style={{ display: "flex", flexDirection: "column", gap: 0, minBlockSize: 35 }}
-          >
-            <span style={ITEM}>{item.title}</span>
-            {item.line ? <span style={ITEM_LINE}>{item.line}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 /**
  * The screen's pane: the tabs "Agent", "Retouche" and "Avis" (board FinMaquettesADessiner). Beside the canvas it is the
@@ -83,14 +24,20 @@ export function ScreenPane({
   screen,
   client,
   inline,
-  review,
+  agent,
+  footer,
   m,
 }: {
   screen: MockupScreen;
   client: string;
   inline: boolean;
-  /** The Agent tab of a drawn screen: Koklo's check (KO-803); who drew it and the buttons come with KO-806. */
-  review?: ReactNode;
+  /**
+   * The Agent tab: what the agent reads before drawing (KO-804), the drawing in progress (KO-804), or Koklo's check of a
+   * drawn screen (KO-803); who drew it and the buttons come with KO-806.
+   */
+  agent: ReactNode;
+  /** Under the Agent tab, at the pane's foot: the local agents and the buttons that start a drawing (KO-804). */
+  footer?: ReactNode;
   m: Messages;
 }) {
   const [tab, setTab] = useState<Tab>("agent");
@@ -113,7 +60,15 @@ export function ScreenPane({
           style={{ flex: "0 0 auto", blockSize: 65, borderBlockEnd: "1px solid var(--ko-border)" }}
         />
       )}
-      <div style={{ padding: "16px 18px 20px" }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          flex: inline ? "0 0 auto" : 1,
+          minBlockSize: 0,
+          padding: "16px 18px 16px",
+        }}
+      >
         <Tabs
           label={m["mockups.pane.tabs"]()}
           appearance="segmented"
@@ -124,7 +79,7 @@ export function ScreenPane({
             {
               value: "agent",
               label: m["mockups.tab.agent"](),
-              content: review ?? <AgentTab screen={screen} m={m} />,
+              content: agent,
             },
             {
               value: "retouch",
@@ -140,6 +95,11 @@ export function ScreenPane({
             },
           ]}
         />
+        {footer && tab === "agent" ? (
+          <div style={{ marginBlockStart: inline ? 24 : "auto", paddingBlockStart: 16 }}>
+            {footer}
+          </div>
+        ) : null}
       </div>
     </aside>
   );
