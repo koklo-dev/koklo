@@ -3,6 +3,7 @@ import { operationErrorOf } from "@koklo/contract/client";
 import {
   type AnyModule,
   type ClientAttention,
+  type ClientGroupDefinition,
   type Formatter,
   reachedJourneyEvents,
   stageReached,
@@ -174,6 +175,12 @@ function projectLineOf(
     : m["web.clientDesktop.line.built"]();
 }
 
+/** A group's reads of what waits for her: one, or several (the Design's charte and screens, KO-808). */
+const attentionsOf = (
+  attention: ClientAttention | readonly ClientAttention[],
+): readonly ClientAttention[] =>
+  Array.isArray(attention) ? attention : [attention as ClientAttention];
+
 /** An app that says what it waits for (`apps[].client.attention`), and the module it comes from. */
 export interface AttentionSource {
   readonly appId: string;
@@ -195,14 +202,14 @@ export function attentionSourcesOf(
     mine.flatMap((module) => (module.apps ?? []).flatMap((app) => (app.client ? [app.id] : []))),
   );
   const reached = stageReached(stage);
+  const groupSources = (group: ClientGroupDefinition | undefined): AttentionSource[] =>
+    group?.attention && shared.has(group.joins) && reached(group.stage ?? "idea")
+      ? attentionsOf(group.attention).map((attention) => ({ appId: group.joins, attention }))
+      : [];
   return mine.flatMap((module) =>
     (module.apps ?? []).flatMap((app) => [
       ...(app.client?.attention ? [{ appId: app.id, attention: app.client.attention }] : []),
-      ...(app.clientGroup?.attention &&
-      shared.has(app.clientGroup.joins) &&
-      reached(app.clientGroup.stage ?? "idea")
-        ? [{ appId: app.clientGroup.joins, attention: app.clientGroup.attention }]
-        : []),
+      ...groupSources(app.clientGroup),
     ]),
   );
 }

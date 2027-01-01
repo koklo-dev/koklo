@@ -170,8 +170,11 @@ export interface ClientGroupDefinition {
    * window keeps its own start page before the stage).
    */
   readonly start?: string;
-  /** What the group asks of her on the desktop's "waiting for your opinion" card; its `path` is inside the joined window. */
-  readonly attention?: ClientAttention;
+  /**
+   * What the group asks of her on the desktop's "waiting for your opinion" card; its `path` is inside the joined window.
+   * Several reads when the group waits for her on several things (the Design: "La charte" and the screens, KO-808).
+   */
+  readonly attention?: ClientAttention | readonly ClientAttention[];
 }
 
 /** One line of "what waits for you" on a client's desktop, already in her words (the module translates it). */

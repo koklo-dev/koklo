@@ -152,8 +152,7 @@ function clientGroupIssues(
   const label = `${owner}: app ${app.id} client group`;
   const routes = new Set(group.routes.map((route) => route.path));
   const prefix = `/${module.id}`;
-  const attention = group.attention;
-  const operation = attention && module.operations.find((op) => op.id === attention.operation);
+  const attentions = group.attention === undefined ? [] : [group.attention].flat();
   return [
     // The app it joins may come from a module that is not installed: the group then shows nowhere.
     kebabCaseIssue(`${label}: joined app`, group.joins),
@@ -176,12 +175,14 @@ function clientGroupIssues(
     ...duplicates(group.routes.map((route) => route.path)).map(
       (path) => `${label} declares the route ${path} more than once.`,
     ),
-    attention && operation?.effect !== "read"
-      ? `${label}: attention names ${attention.operation}, which must be a read operation of the module.`
-      : undefined,
-    attention && !module.permissions.includes(attention.permission)
-      ? `${label}: attention permission ${attention.permission} must be one of the module's permissions.`
-      : undefined,
+    ...attentions.flatMap((attention) => [
+      module.operations.find((op) => op.id === attention.operation)?.effect !== "read"
+        ? `${label}: attention names ${attention.operation}, which must be a read operation of the module.`
+        : undefined,
+      !module.permissions.includes(attention.permission)
+        ? `${label}: attention permission ${attention.permission} must be one of the module's permissions.`
+        : undefined,
+    ]),
   ];
 }
 

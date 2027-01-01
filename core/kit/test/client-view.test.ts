@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type AnyOperation,
+  type ClientGroupDefinition,
   clientModulesOf,
   defineApp,
   defineModule,
@@ -297,5 +298,37 @@ describe("a module's group in another app's client window (clientGroup, KO-507)"
       "attention permission spec.other must be one of the module's permissions",
     );
     expect(issues).toContain("joined app");
+  });
+
+  it("may wait for several things, each checked (KO-808)", () => {
+    const several = (second: Record<string, unknown>) =>
+      defineModule({
+        ...spec,
+        apps: [
+          defineApp({
+            ...(spec.apps[0] as NonNullable<typeof spec.apps>[number]),
+            clientGroup: {
+              ...((spec.apps[0] as NonNullable<typeof spec.apps>[number])
+                .clientGroup as ClientGroupDefinition),
+              attention: [
+                { operation: "spec.clientSpec", permission: "spec.validate", load: attentionLoad },
+                { load: attentionLoad, ...second } as never,
+              ],
+            },
+          }),
+        ],
+      });
+    expect(
+      manifestIssues([
+        idea,
+        several({ operation: "spec.clientSpec", permission: "spec.validate" }),
+      ]),
+    ).toEqual([]);
+    expect(
+      manifestIssues([
+        idea,
+        several({ operation: "spec.missing", permission: "spec.validate" }),
+      ]).join("\n"),
+    ).toContain("attention names spec.missing, which must be a read operation");
   });
 });
