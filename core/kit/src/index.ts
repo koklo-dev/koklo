@@ -118,6 +118,32 @@ export {
   RESERVED_SECTION_KINDS,
 } from "./deliverable.ts";
 export {
+  DELIVERABLE_LEFT_OUT_REASONS,
+  DELIVERABLE_PROPOSAL_LIMITS,
+  type DeliverableProposalAnswer,
+  type DeliverableProposalDefinition,
+  type DeliverableProposalKind,
+  type DeliverableSelection,
+  deliverableAnswerSchema,
+  deliverableProposalAnswer,
+  readDeliverableAnswer,
+  selectDeliverableProposal,
+} from "./deliverable-proposal.ts";
+export {
+  DELIVERABLE_PROPOSAL_DEPTHS,
+  DELIVERABLE_RUN_STALE_MINUTES,
+  DELIVERABLE_RUN_STATES,
+  type DeliverableLeftOut,
+  type DeliverableProposalDepth,
+  type DeliverableRun,
+  type DeliverableRunState,
+  type DeliverableRunsTable,
+  defineDeliverableRuns,
+  deliverableRunsPrivacy,
+  deliverableRunWriting,
+  latestDeliverableRun,
+} from "./deliverable-runs.ts";
+export {
   DELIVERABLE_LOOKS,
   DELIVERABLE_UNITS,
   DELIVERABLES,
@@ -272,6 +298,7 @@ export {
   askKoklo,
   defineOrganizationProposal,
   defineProposal,
+  isDeliverableProposal,
   isProposalOperation,
   NESTED_AGENT,
   organizationProposalInput,

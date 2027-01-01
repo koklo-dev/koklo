@@ -397,7 +397,27 @@ export function isProposalOperation(op: { readonly id: string; readonly input: u
   );
 }
 
-/** A `<module>.propose` must be a read with the shared schemas: the shared dialog calls it with `proposalInput`. */
+/** The `<module>.propose` of a deliverable (KO-1305): a write that asks Koklo, not the shared cards' read. */
+const DELIVERABLE_PROPOSALS = new WeakSet<object>();
+
+/**
+ * Marks a deliverable's `<module>.propose` (made by the Kit's deliverable engine only) by its input schema, which stays
+ * the same object wherever the operation is copied.
+ */
+export function markDeliverableProposal<Op extends { readonly input: object }>(op: Op): Op {
+  DELIVERABLE_PROPOSALS.add(op.input);
+  return op;
+}
+
+/** Is this the proposal of a deliverable (`defineDeliverable`'s `proposal`)? Its window calls it, not the shared dialog. */
+export function isDeliverableProposal(op: { readonly input: unknown }): boolean {
+  return typeof op.input === "object" && op.input !== null && DELIVERABLE_PROPOSALS.has(op.input);
+}
+
+/**
+ * A `<module>.propose` must be a read with the shared schemas (the shared dialog calls it with `proposalInput`), or the
+ * proposal a deliverable's engine generates.
+ */
 export function proposalIssues(module: {
   readonly id: string;
   readonly operations: readonly {
@@ -408,7 +428,7 @@ export function proposalIssues(module: {
   }[];
 }): string[] {
   const op = proposalOperationOf(module);
-  if (!op) return [];
+  if (!op || isDeliverableProposal(op)) return [];
   if (op.effect === "read" && op.input === proposalInput && op.output === proposalOutput) return [];
   return [
     `Operation ${op.id} is the module's proposal: declare it with defineProposal({ id, permission, target, instructions, output }).`,
