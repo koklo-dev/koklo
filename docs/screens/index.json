@@ -15979,12 +15979,161 @@
     "FinMaquettesSombre": {
       "title": "Maquettes · sombre",
       "module": "mockups",
-      "tickets": ["KO-811"],
+      "tickets": [
+        "KO-802",
+        "KO-803",
+        "KO-806",
+        "KO-811"
+      ],
       "source": "engine",
-      "variants": ["dark"],
-      "status": "pending",
-      "reason": "Built in sprint 8 (Mockups).",
-      "ticket": "KO-811"
+      "variants": [
+        "dark"
+      ],
+      "demoState": "mockupsRelireDark",
+      "status": "compared",
+      "tolerance": 0.01,
+      "reason": "Built in sprint 8 (Mockups): FinMaquettes in the dark theme.",
+      "ticket": "KO-811",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 695,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, the journeys and their screens, S-05 current",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Maquettes › S-05 · Vos coordonnées",
+          "x": 305,
+          "y": 96,
+          "width": 300,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "S-05, Vos coordonnées and the chip À relire",
+          "x": 300,
+          "y": 155,
+          "width": 280,
+          "height": 34,
+          "status": "compared",
+          "shift": {
+            "x": -19
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "supports Téléphone (current), Ordinateur and Jouer",
+          "x": 785,
+          "y": 150,
+          "width": 300,
+          "height": 46,
+          "status": "compared"
+        },
+        {
+          "name": "the screen bar's line",
+          "x": 300,
+          "y": 196,
+          "width": 800,
+          "height": 12,
+          "status": "compared"
+        },
+        {
+          "name": "phone frame and S-05 drawn in it",
+          "x": 555,
+          "y": 212,
+          "width": 290,
+          "height": 580,
+          "status": "drift",
+          "ticket": "KO-1226",
+          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-05's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it. The frame's size is the board's, its edge lighter: the board keeps the phone's edge at #1D1B1F, which hardly shows on the dark canvas, so the dark theme draws it with the theme's strong border (KO-811); it stands 10 px further left, the sidebar being inside the window (rule \"one window, one block\"). Follow-up: redraw the Mockups boards in the charte's own fonts"
+        },
+        {
+          "name": "pane tabs Agent, Retouche, Avis",
+          "x": 1120,
+          "y": 150,
+          "width": 240,
+          "height": 50,
+          "status": "compared"
+        },
+        {
+          "name": "Dessiné par Claude Code, Envoyé par Léa il y a 4 min · version 2",
+          "x": 1160,
+          "y": 205,
+          "width": 250,
+          "height": 50,
+          "status": "compared"
+        },
+        {
+          "name": "the avatar of who sent the revision",
+          "x": 1124,
+          "y": 208,
+          "width": 36,
+          "height": 36,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a person's avatar takes its tone from her name everywhere in Koklo (avatarToneOf, as in the Team app): Léa Martin is teal, the boards paint Léa pink (the shell demo sets her account's tone by hand). The initials, the size and the place are the board's"
+        },
+        {
+          "name": "Contrôle de Koklo card",
+          "x": 1120,
+          "y": 255,
+          "width": 290,
+          "height": 250,
+          "status": "compared"
+        },
+        {
+          "name": "Valider, envoyer à Marie and Demander une retouche",
+          "x": 1120,
+          "y": 690,
+          "width": 290,
+          "height": 100,
+          "status": "compared"
+        }
+      ]
     },
     "FinMarieEcran": {
       "title": "Marie · un écran, téléphone et ordinateur",
