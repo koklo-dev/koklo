@@ -139,8 +139,9 @@ const STATES = {
  * KO-1306) so that none is cut.
  */
 const numberWidth = (items: readonly ReviewItem[]): string => {
-  const longest = Math.max(0, ...items.map((item) => shownId(item.id).length));
-  return `${Math.max(102, Math.ceil(60 + 8.5 * longest))}px`;
+  const keys = items.filter((item) => item.id.includes(".")).map((item) => shownId(item.id));
+  if (keys.length === 0) return "102px";
+  return `${Math.max(102, Math.ceil(60 + 8.5 * Math.max(...keys.map((key) => key.length))))}px`;
 };
 
 /** The proposals of a group, or those the words found (board FinRelectureGroupe), ten a page. */
