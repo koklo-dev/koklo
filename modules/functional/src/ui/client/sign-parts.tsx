@@ -200,7 +200,7 @@ export function SignDialog({
         </label>
         <p style={NOTE}>{m["functional.client.signNote"]()}</p>
         {failure ? (
-          <p role="alert" style={{ margin: 0, color: "var(--ko-danger)" }}>
+          <p role="alert" style={{ margin: 0, color: "var(--ko-danger-text)" }}>
             {failure}
           </p>
         ) : null}

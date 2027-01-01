@@ -21,7 +21,7 @@ const FIELD: CSSProperties = {
 const FIELD_INVALID: CSSProperties = { ...FIELD, borderColor: "var(--ko-danger)" };
 const BLOCK: CSSProperties = { display: "flex", flexDirection: "column", gap: 6 };
 const HELP: CSSProperties = { margin: 0, fontSize: 13, color: "var(--ko-muted)" };
-const ERROR: CSSProperties = { margin: 0, fontSize: 13, color: "var(--ko-danger)" };
+const ERROR: CSSProperties = { margin: 0, fontSize: 13, color: "var(--ko-danger-text)" };
 /** "Annuler": the board's text button, in medium weight. */
 const CANCEL: CSSProperties = { paddingInline: 14, fontWeight: 500 };
 

@@ -34,7 +34,7 @@ const FIELD: CSSProperties = {
   font: "inherit",
   fontSize: 14,
 };
-const ERROR: CSSProperties = { ...LINE, marginBlockStart: 6, color: "var(--ko-danger)" };
+const ERROR: CSSProperties = { ...LINE, marginBlockStart: 6, color: "var(--ko-danger-text)" };
 
 /** What an element is, in the team's words, from its tag: a button, a field, a link, a title, a text, an image. */
 function kindOf(m: Messages, tag: string): string {

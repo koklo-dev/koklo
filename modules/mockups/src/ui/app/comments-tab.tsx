@@ -219,7 +219,7 @@ function ReplyField({
         }}
       />
       {failed ? (
-        <p role="alert" style={{ margin: "6px 0 0", fontSize: 13, color: "var(--ko-danger)" }}>
+        <p role="alert" style={{ margin: "6px 0 0", fontSize: 13, color: "var(--ko-danger-text)" }}>
           {m["mockups.comments.replyFailed"]()}
         </p>
       ) : null}
@@ -284,7 +284,7 @@ function ResolveButton({
         {resolved ? m["mockups.comments.reopen"]() : m["mockups.comments.resolve"]()}
       </button>
       {failed ? (
-        <span role="alert" style={{ fontSize: 13, color: "var(--ko-danger)" }}>
+        <span role="alert" style={{ fontSize: 13, color: "var(--ko-danger-text)" }}>
           {m["mockups.comments.resolveFailed"]()}
         </span>
       ) : null}
@@ -429,7 +429,7 @@ export function CommentsTab({
       style={{ display: "flex", flexDirection: "column", marginBlockStart: -3 }}
     >
       {comments.kind === "failed" ? (
-        <p role="alert" style={{ margin: "0 0 16px", fontSize: 14, color: "var(--ko-danger)" }}>
+        <p role="alert" style={{ margin: "0 0 16px", fontSize: 14, color: "var(--ko-danger-text)" }}>
           {m["mockups.comments.failed"]({ client })}{" "}
           <button
             type="button"
