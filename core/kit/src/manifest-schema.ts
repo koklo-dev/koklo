@@ -81,7 +81,7 @@ const clientGroup = z.strictObject({
   sidebar: z.array(sidebarItem),
   section: fn.optional(),
   start: z.string().optional(),
-  attention: attention.optional(),
+  attention: z.union([attention, z.array(attention).min(1)]).optional(),
 });
 
 const app = z.object({
