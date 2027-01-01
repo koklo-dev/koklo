@@ -678,7 +678,7 @@ validate.
 
 ### KO-1308 · Open the Technical app: stack by role, requirements, environments
 
-**Module** `technical` (new) · **Size** M · **Status** To do · **Depends on** KO-1307
+**Module** `technical` (new) · **Size** M · **Status** In review · **Depends on** KO-1307
 
 **Screens**: `FinTechnique`, `FinTechniqueEnv`, `FinMarieTechnique`.
 
@@ -700,6 +700,65 @@ ticket.
 - Given Technical frozen, then Marie reads "La technique" with its points.
 
 **Operations**: the generated `technical.*`, `technical.propose`, the summary operations.
+
+**Built** (decisions to confirm with Jo):
+
+- **A thin module on the engine, like Data.** `modules/technical` declares `defineDeliverable` with four sections:
+  `stack` (grouped by role's family: Interface, Serveur, Données, Services externes), `requirements` (grouped by
+  category: Performance, Disponibilité, Accessibilité), `environments` (flat) and `summary`. No API section yet: KO-1309
+  adds it between Stack and Exigences, with the `technical.operation` kind the format already declares. The manifest
+  spreads the engine's operations and participations, `requires: ["framing"]`, the Kit's Technical look (`terminal`,
+  `#262a33`), no desktop tile (the Framing folder's Technical tile opens it, as KO-1304 made every tile do); one screen
+  renders the engine's `DeliverableWindow` with the module's view. Sub-title `Comment le site est construit`.
+- **The items.** A choice (`tech/stack/<id>.yaml`) is its role (the list's `Rôle`), its status, its choice (`Choix`) and
+  its reason (`Pourquoi`); written without a status, a choice named is settled and none is open, which shows
+  `À trancher` in the list and the sheet, with `Options envisagées` when Koklo or the team listed them. Its key is the
+  role in words joined by `_` (`paiement`). A requirement (`nfr/NFR-nnn.yaml`) is its title (`Exigence`) and measurable
+  target (`Mesure`), numbered after the highest `NFR-nnn` ever used. An environment (`tech/environments/<id>.yaml`):
+  `Environnement`, `Adresse` (mono), `Mise en ligne`, and on its sheet `Données`, `Secrets` (names, or `Aucun secret`)
+  and `Notes`. Measures: `8 choix · 6 exigences · 3 environnements`.
+- **Secrets named, never shown.** Two refusals. The module refuses a secret that is not a variable's name
+  (`technical.error.secretName`, by its position: the value pasted is never repeated). And the host now refuses a secret
+  value anywhere in the spec, for every module and door: `ctx.spec.write` in `core/sync` runs `core/spec-format`'s
+  `findSecretPaths` (TK-115) before writing, `kit.error.secretValue` with the fields' pointers (`data.notes`), never the
+  value. A module imports only the Kit, and the Kit cannot import `core/spec-format`, so the host is where the detector
+  can be reused; the in-memory specs of the modules' tests do not run it (the API's tests do). A pushed file is not
+  checked yet (follow-up KO-1269).
+- **Koklo's proposal** (`technical.propose`, the Kit's helper of KO-1305, `technical_runs`): Koklo reads the Functional
+  spec of the version, the data model through `data.diagram` when Data is on (domains, tables, links), and the
+  organization's defaults, which are only its language and time zone today (an organization's usual stack is follow-up
+  KO-1268). A choice's own reason travels as `reason` in Koklo's answer, since the Kit's `why` is Koklo's reason for
+  proposing it. "L'essentiel": at most 10 choices, 6 requirements, 3 environments. An environment whose secret Koklo
+  gives as a value is left out by the checks. The simulated model (`core/llm/src/testing/technical-answers.ts`) answers
+  the salon's stack with the SMS left `À trancher` between Brevo and Twilio (Koklo suggests and never locks), the 6
+  requirements and 3 environments; "Complet" adds monitoring.
+- **Marie's summary.** The summary instructions hold `The deliverable is the technical stack`, which KO-1307's simulated
+  answer already recognised: `La technique`, `Comment votre site est construit et mis en ligne.` and its 4 points. Her
+  page is the shell's client screen under `Comment l’agence le construit › La technique` (`/technical`), shown once a
+  version holding the technique frozen is handed to her; she validates nothing, no `validation` participation.
+- **Spaces.** `technical` joins the product and client templates' `defaultModules`, and migration
+  `0037_technical-in-spaces` adds it to the spaces already made (one migration for both templates). The client's roles
+  hold `technical.clientRead` alone (`technical.read` was already withheld by KO-1307).
+- **Previewed.** `technical` joins `PREVIEW_MODULE_IDS` (`technical` without `framing` stops the process), `dev.env`,
+  the staging manifest, the README and `docs/guides/preview-modules.md`, and is registered in the API and the worker.
+- **The Review** names the deliverable in its end banner: `La Technique peut maintenant être figée pour v0.1.0`,
+  `Ouvrir la Technique`; the rest (the card, the groups, the sheet, `Modifier dans Technique`) is the engine's.
+- **Seed**: `technical-salon` (being framed, the SMS still to settle) and `technical-fige` (boards FinTechnique,
+  FinTechniqueEnv and FinMarieTechnique: frozen for v0.1.0 on 6 Feb. with Koklo's summary, then v0.1.0 being built).
+- **Drifts to date with the boards** (KO-1312): items are in key order (KO-1259), so the stack's services read
+  Hébergement, Paiement, SMS and the environments Développement, Production, Recette, where the boards keep the order
+  written; FinMarieTechnique's footer says `figée le 5 févr.` (feminine, and a day before the team's board), where the
+  shell says `figé le 6 févr.` with the measures in words; the engine's frozen chip keeps its `verified` icon.
+- **Tests**: the module's manifest, catalogs, operations (counts, the open choice, settling it, `NFR-007`, the
+  environments' sheet, the secret refused by its position), proposal (what Koklo reads, with and without Data, the
+  salon's 17 items to review, a secret value left out), summary and window (the sidebar's sections and groups, the
+  stack's `À trancher`, the environments' sheet, axe), run on the real operations over the in-memory spec; `@koklo/llm`'s
+  simulated technique; `apps/api/test/technical.integration.test.ts` (Koklo's 17 proposals and `technical_runs`, a live
+  key refused in the notes, among the secrets and in a connection address with nothing written, Marie reading
+  `La technique` only once frozen and handed, every team operation 403 to her, the closed lists equal to the format's);
+  the seed's `technical-fige`; the preview flag.
+- Found and left: an organization's usual stack (KO-1268), a secret in a pushed file (KO-1269), writing the technique
+  by hand in its window (KO-1270; today over MCP, Koklo's door or the Review).
 
 ---
 

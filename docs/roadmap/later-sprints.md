@@ -1537,6 +1537,72 @@ she signed v0.1.0, a summary rewritten for v0.2.0 replaces what she read for v0.
 
 ---
 
+### KO-1268 · Record an organization's usual stack for Koklo's technical proposal
+
+**Module** `core/platform`, `modules/technical` · **Size** S · **Status** To do · **Depends on** KO-1308
+
+**Screens**: to draw (Settings › Organization).
+
+**Why**: found while building KO-1308. `technical.propose` reads "the organization's defaults", but an organization
+records only its language and time zone: Koklo cannot know that the agency always hosts on its own VPS with Dokploy or
+pays with Stripe, so each project's proposal starts from scratch.
+
+**To build**
+
+- The organization's usual choices by role (hosting, payment, e-mail, SMS…), kept in its settings, with a read
+  operation on the three doors.
+- `technical.propose` reads them as data, and Koklo keeps them unless the project says otherwise.
+
+**Acceptance criteria**
+
+- Given the agency's usual hosting "VPS + Dokploy", then Koklo proposes it with "Le choix habituel de l’agence".
+
+---
+
+### KO-1269 · Refuse a secret value in a file pushed to the spec repository
+
+**Module** `core/sync` · **Size** S · **Status** To do · **Depends on** KO-1308
+
+**Screens**: none.
+
+**Why**: found while building KO-1308. Every write through Koklo (screen, MCP, Koklo's door) now refuses a secret
+value anywhere in the spec (`kit.error.secretValue`, `core/spec-format`'s detector), but a file pushed to the
+repository by hand (`tech/environments/prod.yaml` holding a live key) is still imported as it is.
+
+**To build**
+
+- The import reads each incoming element through the detector: an element holding a secret is left out and the
+  import's report says which file and which field, never the value.
+
+**Acceptance criteria**
+
+- Given a push of `tech/environments/prod.yaml` with a live Stripe key in its notes, then the environment is not
+  imported and the report names the file and `notes`.
+
+---
+
+### KO-1270 · Write the technique by hand in its window
+
+**Module** `modules/technical` · **Size** S · **Status** To do · **Depends on** KO-1308
+
+**Screens**: to draw (the Data app's table editor is the model).
+
+**Why**: found while building KO-1308. The Technical app shows the stack, the requirements and the environments, and
+Koklo proposes them, but a person adds or changes a choice, a requirement or an environment only over MCP, by Koklo's
+door or through the Review's sheet: the window offers no `Nouveau` or `Modifier`, where the Data app has its table
+editor.
+
+**To build**
+
+- A form per item kind (a choice with its status and options, a requirement with its target, an environment with its
+  secret names), opened by the window's `onCreate` and `onEdit` as the Data app does.
+
+**Acceptance criteria**
+
+- Given the SMS `À trancher`, when Awa picks Brevo in its form, then the Stack shows Brevo and the options are gone.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before
