@@ -41,7 +41,9 @@ describe("the mockup format (KO-802)", () => {
     expect(MockupSchema.safeParse({ ...least, html: "<p>" }).success).toBe(false);
     expect(MockupSchema.safeParse({ ...least, removed: { watch: ["x"] } }).success).toBe(false);
     expect(MockupSchema.safeParse({ ...least, supports: [] }).success).toBe(false);
-    expect(MockupSchema.safeParse({ ...least, address: "https://reserver.fr" }).success).toBe(false);
+    expect(MockupSchema.safeParse({ ...least, address: "https://reserver.fr" }).success).toBe(
+      false,
+    );
   });
 
   it("reads a planned_for past, as the Design's files", () => {
