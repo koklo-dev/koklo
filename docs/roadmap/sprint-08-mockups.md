@@ -379,7 +379,7 @@ step by step.
 
 ### KO-805 · Draw a screen with Koklo
 
-**Module** `mockups`, `core/agent` · **Size** M · **Status** To do · **Depends on** KO-804
+**Module** `mockups`, `core/agent` · **Size** M · **Status** In review · **Depends on** KO-804
 
 **Screens**: `FinMaquettesADessiner` ("Dessiner avec Koklo"), `FinMaquettesEnCours` (Koklo as the drawer).
 
@@ -401,6 +401,48 @@ step by step.
 **States to cover**: drawing, failed, no key, dark.
 
 **Operations**: `mockups.draw` (action, `design.write`, asks Koklo).
+
+**Built** (decisions to confirm with Jo):
+- **The model runs in `prepare`**, before the write's transaction, as `design.proposeScreens`. The session is opened
+  (`mockups.startDrawing` with the new `drawer: "koklo"`) and its steps reported (`mockups.reportDrawing`) through
+  `ctx.call`, each in its own transaction, so the card and its steps reach the windows while Koklo draws. `run` then
+  saves through `saveMockup` and ends the session as `pushed` in the save's transaction. `mockups.save` of the ticket
+  is KO-803's `saveMockup`.
+- **The brief Koklo reads**: the sheet and the format rules of `mockups.instructions` (English instructions,
+  `src/agent/instructions.ts`, "L'essentiel" by default, rule `cadrage-libre`), the charte (colours with name and usage,
+  the two typefaces), each feature's criteria numbered by position as the check counts them (`functional.get`), and
+  the screens before and after in the journey with the HTML of their main support (cut at 24 000 characters), so a
+  screen reads like its neighbours. Koklo writes in the project's language.
+- **A bigger answer.** `askKoklo` takes `size: "document"` (32 000 output tokens, 2 minutes, the ceilings of
+  `core/llm`), for a page per support; an answer cut at the limit is now "too long" rather than invalid JSON.
+- **One retry, on what Koklo can fix.** A colour or font outside the charte, a criterion, a text or a state missing
+  (`fixableFindings`): Koklo draws again once with the findings and its first drawing. No charte validated and
+  criteria not counted are not its to fix. A second answer out of shape keeps the first drawing; a drawing that still
+  warns is saved with its warnings (a warning never blocks, as a push).
+- **Errors in Koklo's words**, the session ended `failed` (`reportDrawing` takes `failed: true`) and the screen left as
+  it was: no key (`kit.error.agentUnavailable`, with "Ajouter une clé dans les Réglages", which opens the Settings),
+  the provider refused (new `kit.error.agentRefused`: refusal, key rejected, quota, rate limit; with the same link),
+  too long (new `kit.error.agentTooLong`: cut answer, timeout, context too long), the month's budget, an answer that is
+  not one page per support (`mockups.error.drawingInvalid`). The module's window cannot know beforehand whether the
+  organization has a key, so the button says why after the press (follow-up KO-1238); the session opens briefly then.
+- **Who is who.** `drawn_by` is `{ kind: "koklo", name: "Koklo" }`, `pushed_by` the person who asked. A Koklo session
+  keeps the agent token that asked, if one did, and local agents never see Koklo's sessions (`mockups.drawings`, the
+  push). On Koklo's own door the conversation already is a model run: Koklo passes `documents` it drew itself;
+  without them the call is refused (`kit.error.agentNested`) before any session opens.
+- **The window.** While the call runs the window shows the Koklo card at once ("Koklo dessine", "Demandé par Awa,
+  depuis 1 min", its steps, "Rien à faire : l’écran s’affiche ici dès que Koklo a fini, contrôlé.", Koklo's mark, no
+  command) and the chip "Koklo dessine"; "Relancer" on a silent Koklo session draws again; success is announced.
+- **Server-side texts.** The platform's translator holds only the Kit's catalog, so the step labels are built from the
+  module's own catalog in the person's language (`bindMessages`); follow-up KO-1237.
+- **KO-1236 not made worse**: `run` adds no nested write after the spec writes; a failed save reports the failure
+  through `ctx.call` on the session row, which the transaction did not touch.
+- **The simulated AI** (`KOKLO_LLM=fake`) draws any screen from the framed brief (charte, texts, criteria, states,
+  `data-goto` to the next screen): the development stack and the design journey draw S-06 without a key.
+- **Demo.** `&mockups=koklo` (`mockupsKokloDessine`), `&mockups=nokey` (`mockupsSansCle`), with their dark twins,
+  checked by hand (no board of their own).
+- **Boards.** FinMaquettesADessiner and FinMaquettesEnCours stay compared (the button and the card are the agent's,
+  Koklo's variant differs by its name, mark and text).
+- **Follow-ups**: KO-1237, KO-1238; the partial drawing while Koklo draws joins KO-1233.
 
 ---
 

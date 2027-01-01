@@ -814,6 +814,7 @@ nothing before its push, so the canvas shows the revision already pushed, else a
 - A draft document per support on the drawing session (`mockups.reportDrawing` takes an optional html, sanitized, not
   a revision, not checked), dropped when the session ends.
 - The canvas shows the draft with a "brouillon" mark while the session runs; `koklo design push --draft` sends it.
+- Koklo (KO-805) streams its answer and reports each support's draft as it comes.
 
 **Acceptance criteria**
 
@@ -878,6 +879,44 @@ without a new revision.
 **Acceptance criteria**
 
 - Given a push whose spec write fails after the screen was marked drawn, then the screen keeps its previous state.
+
+---
+
+### KO-1237 · Give the server's translator the modules' catalogs
+
+**Module** `core/platform` (kit) · **Size** S · **Status** To do · **Depends on** KO-805
+
+**Why**: on the server, `ctx.t` holds only the Kit's catalog, so a module's key reads as "Action in mockups". KO-805
+builds Koklo's drawing steps with the module's own catalog (`bindMessages`) in the person's language; every module
+writing a text for people on the server would have to do the same.
+
+**To build**
+
+- The platform's translator merges each enabled module's catalogs, as the web does; `mockups.draw` uses `ctx.t`.
+
+**Acceptance criteria**
+
+- Given a module's key translated with `ctx.t` in French, then the French text of the module's catalog is returned.
+
+---
+
+### KO-1238 · Say there is no AI key before "Dessiner avec Koklo" is pressed
+
+**Module** `core/shell`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-805
+
+**Why**: a module's window does not know whether the organization has an AI key, so "Dessiner avec Koklo" says why
+only after the press (and a drawing session opens and fails at once). Board FinMaquettesADessiner expects the button to
+say it beforehand.
+
+**To build**
+
+- The window's host tells a module whether Koklo can answer (key configured, budget left), as the desktop knows it.
+- The Agent tab shows the reason and "Ajouter une clé dans les Réglages" under the button before any press.
+
+**Acceptance criteria**
+
+- Given no AI key, when Awa opens S-06, then the Agent tab says Koklo needs a key and links to the Settings, and no
+  session is opened.
 
 ---
 
