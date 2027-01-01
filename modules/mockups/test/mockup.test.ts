@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mockups } from "../koklo.module.ts";
 import { S05_CHECK, S05_DESKTOP, S05_PHONE } from "../src/demo/fin-mockups.ts";
 import { saveMockup } from "../src/domain/save.ts";
-import { readMockup } from "../src/operations/mockup.ts";
+import { compareMockups, readMockup } from "../src/operations/mockup.ts";
 import { S05_BRIEF, S05_SYSTEM } from "./fin.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -17,7 +17,15 @@ interface Stored {
 }
 
 /** The spec in memory, keyed as the codecs key it; the Design's state change answered by a stand-in. */
-function contextOf(options: { team?: boolean; markFails?: boolean; design?: boolean } = {}) {
+function contextOf(
+  options: {
+    team?: boolean;
+    markFails?: boolean;
+    design?: boolean;
+    /** The version the Design writes the screen's change for (KO-810): null, the screen's own. */
+    drawnFor?: string | null;
+  } = {},
+) {
   const store: Stored[] = [];
   const writes: KitSpecChange[] = [];
   const emit = vi.fn(async () => undefined);
@@ -27,10 +35,17 @@ function contextOf(options: { team?: boolean; markFails?: boolean; design?: bool
     if (operation === "design.system" && options.design !== false) return S05_SYSTEM;
     if (operation !== "design.markScreenDrawn") throw new Error(`Unexpected ${operation}`);
     if (options.markFails) throw new Error("locked");
-    return { previous: "with_client", state: "to_review", changed: true };
+    return {
+      previous: "with_client",
+      state: "to_review",
+      changed: true,
+      versionId: options.drawnFor ?? null,
+    };
   });
-  const keyOf = (kind: string, data: Record<string, unknown>) =>
-    kind === "mockups.document" ? `${data.screen}/${data.support}` : String(data.screen);
+  const keyOf = (kind: string, data: Record<string, unknown>) => {
+    const base = data.evolution ? `v${data.evolution}/${data.screen}` : String(data.screen);
+    return kind === "mockups.document" ? `${base}/${data.support}` : base;
+  };
   const ctx = {
     organizationId: "org",
     projectId: PROJECT,
@@ -46,6 +61,10 @@ function contextOf(options: { team?: boolean; markFails?: boolean; design?: bool
         new Map(ids.filter((id) => id === LEA).map((id) => [id, "Léa"])),
     },
     spec: {
+      versions: async () => [
+        { number: "0.1.0", current: false, signed: false, deliverables: { design: "frozen" } },
+        { number: "0.2.0", current: true, signed: false },
+      ],
       list: async (kind: string) =>
         store
           .filter((item) => item.kind === kind)
@@ -90,6 +109,7 @@ describe("saveMockup (KO-802)", () => {
       removed: { phone: ["<script>", "onclick"] },
       previousState: "with_client",
       check: expect.objectContaining({ lines: expect.any(Array) }),
+      versionId: null,
     });
     const yaml = store.find((item) => item.kind === "mockups.mockup")?.data;
     expect(yaml).toEqual({
@@ -111,6 +131,7 @@ describe("saveMockup (KO-802)", () => {
       supports: ["phone"],
       drawnBy: "agent",
       removed: 2,
+      versionId: null,
     });
     expect(call).toHaveBeenCalledWith("design.markScreenDrawn", {
       projectId: PROJECT,
@@ -158,8 +179,9 @@ describe("saveMockup (KO-802)", () => {
     expect(store.find((item) => item.kind === "mockups.mockup")?.data.check).toEqual(S05_CHECK);
     expect(call).toHaveBeenCalledWith("design.brief", { projectId: PROJECT, screenId: "S-05" });
     expect(call).toHaveBeenCalledWith("design.system", { projectId: PROJECT });
-    // The screen's state changes last, after the check has read the Design.
-    expect(call.mock.calls.at(-1)?.[0]).toBe("design.markScreenDrawn");
+    // The screen's state changes first (KO-810): the Design says which version the drawing is for.
+    const order = call.mock.calls.map((args) => args[0]);
+    expect(order.lastIndexOf("design.markScreenDrawn")).toBeLessThan(order.lastIndexOf("design.brief"));
   });
 
   it("still saves when the Design cannot be read: the check says what it could not compare", async () => {
@@ -200,6 +222,70 @@ describe("saveMockup (KO-802)", () => {
     await expect(
       saveMockup(ctx, { screen: "S-05", documents: { phone: "<p>x</p>" }, drawnBy: AGENT }),
     ).rejects.toThrow("locked");
+  });
+});
+
+describe("a mockup follows its screen's versions (KO-810)", () => {
+  it("writes the change for v0.2.0 in its own folder, v0.1.0's mockup untouched, and reads each", async () => {
+    const first = contextOf();
+    await saveMockup(first.ctx, {
+      screen: "S-05",
+      documents: { phone: S05_PHONE, desktop: S05_DESKTOP },
+      drawnBy: AGENT,
+    });
+    // v0.1.0's Design is frozen now: the Design writes the screen's change for v0.2.0.
+    const { ctx, store, emit } = contextOf({ drawnFor: "0.2.0" });
+    store.push(...first.store);
+    const frozen = JSON.stringify(first.store);
+    const out = await saveMockup(ctx, {
+      screen: "S-05",
+      documents: { phone: S05_PHONE.replace("Continuer", "Valider") },
+      drawnBy: { kind: "person", name: "Awa" },
+    });
+    expect(out).toMatchObject({ revision: 2, supports: ["phone", "desktop"], versionId: "0.2.0" });
+    expect(JSON.stringify(store.slice(0, first.store.length))).toBe(frozen);
+    expect(store.slice(first.store.length).map((item) => item.key)).toEqual([
+      "v0.2.0/S-05",
+      "v0.2.0/S-05/phone",
+      "v0.2.0/S-05/desktop",
+    ]);
+    expect(store.find((item) => item.key === "v0.2.0/S-05")?.data).toMatchObject({
+      evolution: "0.2.0",
+      revision: 2,
+    });
+    // The desktop not drawn again is copied into the version's folder.
+    expect(store.find((item) => item.key === "v0.2.0/S-05/desktop")?.data).toMatchObject({
+      evolution: "0.2.0",
+      html: first.store.find((item) => item.key === "S-05/desktop")?.data.html,
+    });
+    expect(emit).toHaveBeenCalledWith("mockups.revised", expect.objectContaining({ versionId: "0.2.0" }));
+    const read = (versionId?: string) =>
+      runOperation(
+        readMockup,
+        { projectId: PROJECT, screenId: "S-05", ...(versionId ? { versionId } : {}) },
+        ctx,
+      );
+    expect((await read())?.mockup).toMatchObject({ versionId: null, revision: 1 });
+    expect((await read("0.1.0"))?.mockup).toMatchObject({ versionId: null, revision: 1 });
+    const later = (await read("v0.2.0"))?.mockup;
+    expect(later).toMatchObject({ versionId: "0.2.0", revision: 2 });
+    expect(later?.documents.find((item) => item.support === "phone")?.html).toContain("Valider");
+    // The Changes tab's before and after (design.diff reads them): S-05 changed from v0.1.0 to v0.2.0.
+    const compared = await runOperation(
+      compareMockups,
+      { projectId: PROJECT, from: "0.1.0", to: "0.2.0", screenIds: ["S-05", "S-06"] },
+      ctx,
+    );
+    expect(compared.screens).toEqual([
+      {
+        screen: "S-05",
+        changed: true,
+        before: expect.objectContaining({ versionId: null, revision: 1, support: "phone" }),
+        after: expect.objectContaining({ versionId: "0.2.0", revision: 2, support: "phone" }),
+      },
+      { screen: "S-06", changed: false, before: null, after: null },
+    ]);
+    expect(compared.screens[0]?.after?.html).toContain("Valider");
   });
 });
 

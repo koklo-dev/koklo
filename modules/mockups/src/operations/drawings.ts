@@ -28,6 +28,7 @@ import { drawingInstructions } from "../domain/instructions.ts";
 import { type Drawer, saveMockup } from "../domain/save.ts";
 import { type DesignSupportRow, keptSupports, SUPPORT_IDS } from "../domain/screens.ts";
 import { MOCKUP_KIND } from "../domain/spec.ts";
+import { VersionId } from "../domain/stored.ts";
 import { message } from "../messages.ts";
 import { CheckLineOut, checkOut } from "./check.ts";
 import { refuseClient } from "./screens.ts";
@@ -431,13 +432,15 @@ export const PushOut = z.object({
   check: z.object({ lines: z.array(CheckLineOut) }),
   /** The drawing session the push ended; null when none was running for it. */
   drawing: z.uuid().nullable(),
+  /** The later version it was saved for (KO-810: the screen's version is locked); null: the screen's own. */
+  versionId: z.string().nullable(),
 });
 export type PushRead = z.infer<typeof PushOut>;
 
 export const pushMockup = defineOperation({
   id: "mockups.push",
   summary:
-    "Sends a screen's mockup drawn by a local agent (KO-804, what `koklo design push S-05` calls): the plain HTML document of each support drawn (phone, desktop, tablet; at least one, 512 KB at most each), written with the charte's tokens and the keys Koklo reads (data-k, data-criterion, data-state, data-goto; see the instructions in design.brief). Saves a new revision drawn by the agent (named after its token), sanitized (scripts, event attributes and external URLs removed, and said), sets the screen back to \"to review\", ends the drawing session waiting for the token and returns Koklo's check of the revision: fix its warnings and push again when you can. A support not sent keeps its previous document. `address` is the page's address the desktop's browser bar shows (without its scheme). Team only; needs design.write.",
+    "Sends a screen's mockup drawn by a local agent (KO-804, what `koklo design push S-05` calls): the plain HTML document of each support drawn (phone, desktop, tablet; at least one, 512 KB at most each), written with the charte's tokens and the keys Koklo reads (data-k, data-criterion, data-state, data-goto; see the instructions in design.brief). Saves a new revision drawn by the agent (named after its token), sanitized (scripts, event attributes and external URLs removed, and said), sets the screen back to \"to review\", ends the drawing session waiting for the token and returns Koklo's check of the revision: fix its warnings and push again when you can. A support not sent keeps its previous document. `address` is the page's address the desktop's browser bar shows (without its scheme). A mockup follows its screen's versions (KO-810): `versionId` (0.2.0) draws it for that version, and a screen whose version is signed or its Design frozen is drawn for the next open version (`versionId` in the answer says which). Team only; needs design.write.",
   permission: "design.write",
   effect: "write",
   input: z.object({
@@ -445,6 +448,8 @@ export const pushMockup = defineOperation({
     screenId: ScreenId,
     documents: Documents,
     address: z.string().trim().min(1).max(200).optional(),
+    /** The version it is drawn for (`0.2.0`, KO-810); left out, the screen's own (the next open one if it is locked). */
+    versionId: VersionId.optional(),
   }),
   output: PushOut,
   async run({ input, ctx }) {
@@ -478,6 +483,7 @@ export const pushMockup = defineOperation({
       documents,
       drawnBy,
       ...(input.address ? { address: input.address.replace(/^[a-z]+:\/\//i, "") } : {}),
+      versionId: input.versionId,
     });
     if (session) {
       const [ended] = await ctx.db.update(
@@ -495,6 +501,7 @@ export const pushMockup = defineOperation({
       previousState: saved.previousState,
       check: checkOut(saved.check) ?? { lines: [] },
       drawing: session?.id ?? null,
+      versionId: saved.versionId,
     };
   },
   log: ({ output }) =>

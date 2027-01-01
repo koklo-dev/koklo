@@ -95,7 +95,7 @@ beforeEach(async () => {
 async function serveWith(llm?: SimulatedLlm) {
   const { app } = harness(db, {
     as: (request) => people[request.headers.get("x-test-user") ?? ""],
-    previewModules: ["framing", "design", "mockups"],
+    previewModules: ["framing", "design", "mockups", "versions"],
     ...(llm ? { llm } : {}),
   });
   const port = await freePort();
@@ -585,3 +585,82 @@ describe("the client pins a word on a screen, the team answers it (KO-809)", () 
     expect(after.json.threads[0].resolved).toMatchObject({ by: "Awa Diallo" });
   });
 });
+
+describe("every screen validated by Marie, the Design frozen, a mockup for the next version (KO-810)", () => {
+  const DESKTOP = PHONE.replace("width=390", "width=1440");
+
+  it("draws, sends and has Marie validate each screen, freezes v0.1.0, then retouches S-06 for v0.2.0", async () => {
+    const ok = async (user: string, operation: string, input: Record<string, unknown>) => {
+      const out = await screen(user, operation, { projectId, ...input });
+      expect(out.status, `${operation}: ${JSON.stringify(out.json)}`).toBe(200);
+      return out.json;
+    };
+    const listed = await ok("awa", "mockups.screens", {});
+    const waiting = listed.journeys
+      .flatMap((journey: { screens: { id: string; state: string }[] }) => journey.screens)
+      .filter((item: { state: string }) => item.state !== "validated");
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const { id } of waiting) {
+      const pushed = await ok("awa", "mockups.push", {
+        screenId: id,
+        documents: { phone: PHONE, desktop: DESKTOP },
+      });
+      expect(pushed.versionId).toBeNull();
+      await ok("awa", "mockups.sendToClient", { screenId: id });
+      await ok("marie", "mockups.validate", { screenId: id, revision: pushed.revision });
+    }
+    const before = await ok("awa", "design.overview", {});
+    expect(before.screens).toMatchObject({ total: 14, validated: 14 });
+    expect(before.canFreeze).toBe(true);
+    // The Framing freezes the Design for v0.1.0, as "Figer pour v0.1.0" on the overview does.
+    expect(await ok("awa", "framing.freeze", { deliverable: "design" })).toMatchObject({
+      version: "0.1.0",
+      state: "frozen",
+    });
+    expect((await ok("awa", "design.overview", {})).frozenFor).toBe("0.1.0");
+
+    // A retouch on the frozen Design with no later version open is refused, nothing written.
+    const refused = await screen("awa", "mockups.retouch", {
+      projectId,
+      screenId: "S-06",
+      element: "cta",
+      text: "Payer l’acompte",
+    });
+    expect(JSON.stringify(refused.json)).toContain("design.error.noLaterVersion");
+    await ok("awa", "versions.create", { number: "0.2.0" });
+    const retouched = await ok("awa", "mockups.retouch", {
+      screenId: "S-06",
+      element: "cta",
+      text: "Payer l’acompte",
+    });
+    expect(retouched).toMatchObject({ revision: 2, versionId: "0.2.0" });
+    // v0.1.0 keeps its frozen mockup and its validated screen; v0.2.0 has the retouch, to review.
+    const frozen = await ok("awa", "mockups.mockup", { screenId: "S-06" });
+    expect(frozen.mockup).toMatchObject({ versionId: null, revision: 1 });
+    expect(frozen.mockup.documents[0].html).toContain("Payer 10 €");
+    const later = await ok("awa", "mockups.mockup", { screenId: "S-06", versionId: "0.2.0" });
+    expect(later.mockup).toMatchObject({ versionId: "0.2.0", revision: 2 });
+    expect(later.mockup.documents[0].html).toContain("Payer l’acompte");
+    expect((await ok("awa", "design.brief", { screenId: "S-06" })).screen.state).toBe("validated");
+    const sheet = await ok("awa", "design.brief", { screenId: "S-06", versionId: "0.2.0" });
+    expect(sheet.screen.state).toBe("to_review");
+    expect(sheet.mockup).toMatchObject({ state: "drawn", revision: 2 });
+    // The Changes tab of v0.2.0: S-06 modified, its mockup before and after.
+    const diff = await ok("awa", "versions.diff", { to: "0.2.0" });
+    const s06 = diff.changes.find((change: { id: string }) => change.id === "S-06");
+    expect(s06).toMatchObject({
+      deliverable: "design",
+      change: "modified",
+      what: { fields: ["mockup"] },
+      mockup: { before: { support: "phone", revision: 1 }, after: { support: "phone", revision: 2 } },
+    });
+    // Sent to Marie for v0.2.0, v0.1.0's screen untouched.
+    await ok("awa", "mockups.sendToClient", { screenId: "S-06", versionId: "0.2.0" });
+    const screens = await ok("awa", "design.screens", { versionId: "0.2.0" });
+    expect(
+      screens.screens.find((item: { id: string }) => item.id === "S-06"),
+    ).toMatchObject({ state: "with_client", change: "modified" });
+    expect((await ok("awa", "design.brief", { screenId: "S-06" })).screen.state).toBe("validated");
+  });
+});
+

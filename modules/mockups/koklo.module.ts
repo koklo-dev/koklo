@@ -18,7 +18,7 @@ import {
   reportDrawing,
   startDrawing,
 } from "./src/operations/drawings.ts";
-import { readMockup } from "./src/operations/mockup.ts";
+import { compareMockups, readMockup } from "./src/operations/mockup.ts";
 import { askRetouch, retouchMockup } from "./src/operations/retouch.ts";
 import { listScreens } from "./src/operations/screens.ts";
 import { sendToClient } from "./src/operations/send.ts";
@@ -66,6 +66,7 @@ export const mockups = defineModule({
   operations: [
     listScreens,
     readMockup,
+    compareMockups,
     readCheck,
     startDrawing,
     abandonDrawing,

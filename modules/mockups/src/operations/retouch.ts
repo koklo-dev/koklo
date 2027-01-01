@@ -15,9 +15,9 @@ import {
   retouchDocument,
 } from "../domain/retouch.ts";
 import { sanitizeDocument } from "../domain/sanitize.ts";
-import { type MockupData, saveMockup } from "../domain/save.ts";
+import { saveMockup } from "../domain/save.ts";
 import { SUPPORT_IDS, type SupportId } from "../domain/screens.ts";
-import { DOCUMENT_KIND, documentKeyOf, MOCKUP_KIND } from "../domain/spec.ts";
+import { mockupAt, VersionId } from "../domain/stored.ts";
 import { message } from "../messages.ts";
 import { CheckLineOut, checkOut } from "./check.ts";
 import { callerDrawer, DrawOut, kokloDrawing, type Prepared, saveKokloDrawing } from "./draw.ts";
@@ -28,9 +28,9 @@ const Support = z.enum(SUPPORT_IDS);
 const ElementKey = z.string().trim().min(1).max(80);
 
 /** The current revision of a screen and the sanitized document of each support it draws; `NotFound` when not drawn. */
-async function currentOf(ctx: OperationContext, screenId: string) {
-  const stored = (await ctx.spec.list(MOCKUP_KIND)).find((item) => item.key === screenId);
-  const data = stored?.data as unknown as MockupData | undefined;
+async function currentOf(ctx: OperationContext, screenId: string, versionId?: string) {
+  const stored = await mockupAt(ctx, screenId, versionId);
+  const data = stored.data;
   if (!data) {
     throw new NotFound({
       key: "mockups.error.notDrawn",
@@ -38,11 +38,10 @@ async function currentOf(ctx: OperationContext, screenId: string) {
       message: `${screenId} is not drawn yet.`,
     });
   }
-  const held = await ctx.spec.list(DOCUMENT_KIND);
   const documents: Partial<Record<SupportId, string>> = {};
   for (const support of SUPPORT_IDS) {
     if (!data.supports.includes(support)) continue;
-    const item = held.find((one) => one.key === documentKeyOf(screenId, support));
+    const item = stored.documents.get(support);
     if (!item) continue;
     const clean = sanitizeDocument(String(item.data.html ?? ""));
     if (clean.ok) documents[support] = clean.html;
@@ -88,13 +87,15 @@ export const RetouchOut = z.object({
   previousState: z.string(),
   /** Koklo's check of the new revision, as stored with it. */
   check: z.object({ lines: z.array(CheckLineOut) }),
+  /** The later version the retouch was saved for (KO-810); null: the screen's own version. */
+  versionId: z.string().nullable(),
 });
 export type RetouchRead = z.infer<typeof RetouchOut>;
 
 export const retouchMockup = defineOperation({
   id: "mockups.retouch",
   summary:
-    "Retouches an element of a screen's mockup by hand (KO-807, the Retouche tab): the element is the one whose data-k is `element` (see mockups.mockup); give its new `text` (an input's value; refused for an element holding several texts), the `component` of the design system it now is (a name of design.system's components, written as data-component and drawn with the component's look when the charte sets one; null takes it away), and/or its `marginAbove` in CSS px on `support` (left out: every support). The text and the component change on every support whose document holds the element. It saves a new revision \"retouched by\" the caller (sanitized, Koklo's check run again) and sets the screen back to \"to review\", a screen with the client or validated included: she validates the new revision again. `revision` is the revision you read: if another was saved since, nothing is written. Refused when no support holds the element or nothing changes. Team only; needs design.write.",
+    "Retouches an element of a screen's mockup by hand (KO-807, the Retouche tab): the element is the one whose data-k is `element` (see mockups.mockup); give its new `text` (an input's value; refused for an element holding several texts), the `component` of the design system it now is (a name of design.system's components, written as data-component and drawn with the component's look when the charte sets one; null takes it away), and/or its `marginAbove` in CSS px on `support` (left out: every support). The text and the component change on every support whose document holds the element. It saves a new revision \"retouched by\" the caller (sanitized, Koklo's check run again) and sets the screen back to \"to review\", a screen with the client or validated included: she validates the new revision again. A mockup follows its screen's versions (KO-810): `versionId` (0.2.0) retouches the mockup that version holds; a screen whose version is signed or its Design frozen is retouched for the next open version, as its change there (`versionId` in the answer). `revision` is the revision you read: if another was saved since, nothing is written. Refused when no support holds the element or nothing changes. Team only; needs design.write.",
   permission: "design.write",
   effect: "write",
   input: z
@@ -108,6 +109,8 @@ export const retouchMockup = defineOperation({
       /** The support the margin is set on; left out, every support holding the element. */
       support: Support.optional(),
       revision: z.number().int().min(1).optional(),
+      /** The version whose mockup is retouched (`0.2.0`, KO-810); left out, the screen's own. */
+      versionId: VersionId.optional(),
     })
     .refine(
       (input) =>
@@ -119,7 +122,7 @@ export const retouchMockup = defineOperation({
   output: RetouchOut,
   async run({ input, ctx }) {
     await refuseClient(ctx);
-    const current = await currentOf(ctx, input.screenId);
+    const current = await currentOf(ctx, input.screenId, input.versionId);
     if (input.revision !== undefined && input.revision !== current.revision) {
       throw new Conflict({
         key: "mockups.error.revisionChanged",
@@ -173,6 +176,7 @@ export const retouchMockup = defineOperation({
       screen: input.screenId,
       documents: changed,
       drawnBy: await callerDrawer(ctx),
+      versionId: input.versionId,
     });
     return {
       screen: saved.screen,
@@ -181,6 +185,7 @@ export const retouchMockup = defineOperation({
       holding,
       previousState: saved.previousState,
       check: checkOut(saved.check) ?? { lines: [] },
+      versionId: saved.versionId,
     };
   },
   log: ({ output }) =>
@@ -217,6 +222,8 @@ export const askRetouch = defineOperation({
       drawer: z.enum(["agent", "koklo"]),
       tokenId: z.uuid().optional(),
       documents: Documents.optional(),
+      /** The version whose mockup is retouched (`0.2.0`, KO-810); left out, the screen's own. */
+      versionId: VersionId.optional(),
     })
     .refine((input) => input.drawer === "koklo" || input.tokenId !== undefined, {
       message: "A local agent's retouch needs the agent token it waits for (tokenId).",
@@ -226,7 +233,7 @@ export const askRetouch = defineOperation({
   // Koklo's model calls run here, before the write's transaction opens.
   async prepare({ input, ctx }): Promise<AskPrepared> {
     await refuseClient(ctx);
-    const current = await currentOf(ctx, input.screenId);
+    const current = await currentOf(ctx, input.screenId, input.versionId);
     if (input.drawer === "agent") return { kind: "agent" };
     const documents = input.documents
       ? Object.fromEntries(
@@ -243,6 +250,7 @@ export const askRetouch = defineOperation({
         screenId: input.screenId,
         direction: "",
         ...(documents ? { documents } : {}),
+        versionId: input.versionId,
       },
       {
         request: input.request,

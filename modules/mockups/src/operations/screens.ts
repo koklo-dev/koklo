@@ -13,6 +13,7 @@ import {
   startScreen,
 } from "../domain/screens.ts";
 import { MOCKUP_KIND } from "../domain/spec.ts";
+import { mockupAt } from "../domain/stored.ts";
 
 /** A version of the project, as the Design names them (`0.2.0`, or `v0.2.0`). */
 const VersionNumber = z
@@ -129,10 +130,14 @@ export const listScreens = defineOperation({
       ctx.db.select(mockupsDrawings, { where: { projectId: input.projectId, state: "running" } }),
       clientOf(ctx),
     ]);
+    // A mockup follows its screen's versions (KO-810): each screen's mockup as the version holds it.
+    const held = await Promise.all(
+      screens.screens.map((screen) => mockupAt(ctx, screen.id, version, { mockups, documents: [] })),
+    );
     const lines = journeysOf({
       screens: screens.screens,
       journeys: journeys.journeys,
-      mockups: mockups.map((item) => item.data as unknown as StoredMockup),
+      mockups: held.flatMap((item) => (item.data ? [item.data as unknown as StoredMockup] : [])),
       drawing: new Set(running.map((drawing) => drawing.screen)),
     });
     return {

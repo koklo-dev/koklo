@@ -5,14 +5,13 @@
  * tells her in her bell, in her language (a stored message, read in the reader's locale).
  */
 import { Conflict, defineOperation, Forbidden, NotFound, z } from "@koklo/kit";
-import type { MockupData } from "../domain/save.ts";
 import {
   type DesignSupportRow,
   keptSupports,
   SUPPORT_IDS,
   type SupportId,
 } from "../domain/screens.ts";
-import { MOCKUP_KIND } from "../domain/spec.ts";
+import { mockupAt, VersionId } from "../domain/stored.ts";
 import { message } from "../messages.ts";
 import { ScreenId } from "./drawings.ts";
 import { clientOf, refuseClient } from "./screens.ts";
@@ -47,11 +46,16 @@ export type SendRead = z.infer<typeof SendOut>;
 export const sendToClient = defineOperation({
   id: "mockups.sendToClient",
   summary:
-    'The team validates a drawn screen and sends it to the client to validate (KO-806, "Valider, envoyer à Marie"): the screen goes from to_review to with_client (through design.markScreenSent) and the client is told in her bell, in her language; she validates it, or asks for a change, in her project. A screen she had validated and that was redrawn or retouched since goes back to her the same way, and she is told it comes back. Refused while a support the client validates on (design.supports, clientValidates) is not drawn in the current revision (the error names it), for a screen not drawn yet, already validated, set aside or in a version signed or frozen. Koklo\'s warnings never block. A screen already with the client stays so and she is not told again. Team only; needs design.write.',
+    'The team validates a drawn screen and sends it to the client to validate (KO-806, "Valider, envoyer à Marie"): the screen goes from to_review to with_client (through design.markScreenSent) and the client is told in her bell, in her language; she validates it, or asks for a change, in her project. A screen she had validated and that was redrawn or retouched since goes back to her the same way, and she is told it comes back. Refused while a support the client validates on (design.supports, clientValidates) is not drawn in the current revision (the error names it), for a screen not drawn yet, already validated, set aside or in a version signed or frozen. `versionId` (0.2.0) sends the screen\'s change for that version (KO-810). Koklo\'s warnings never block. A screen already with the client stays so and she is not told again. Team only; needs design.write.',
   permission: "design.write",
   // It tells the client: from an agent, a person confirms it first.
   effect: "irreversible",
-  input: z.object({ projectId: z.uuid(), screenId: ScreenId }),
+  input: z.object({
+    projectId: z.uuid(),
+    screenId: ScreenId,
+    /** The version whose change of the screen is sent (`0.2.0`, KO-810); left out, the screen's own. */
+    versionId: VersionId.optional(),
+  }),
   output: SendOut,
   async run({ input, ctx }) {
     await refuseClient(ctx);
@@ -59,8 +63,7 @@ export const sendToClient = defineOperation({
       throw new Forbidden({ message: "Sending a screen to the client is done by a person." });
     }
     const by = ctx.actor.userId;
-    const stored = (await ctx.spec.list(MOCKUP_KIND)).find((item) => item.key === input.screenId);
-    const data = stored?.data as unknown as MockupData | undefined;
+    const data = (await mockupAt(ctx, input.screenId, input.versionId)).data;
     if (!data) {
       throw new NotFound({
         key: "mockups.error.notDrawn",
@@ -84,6 +87,7 @@ export const sendToClient = defineOperation({
     const marked = await ctx.call<{ title: string; changed: boolean }>("design.markScreenSent", {
       projectId: input.projectId,
       screenId: input.screenId,
+      ...(input.versionId ? { versionId: input.versionId } : {}),
     });
     let notified = 0;
     if (marked.changed) {

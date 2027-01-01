@@ -70,6 +70,7 @@ function mockupOf(options: Options = {}): MockupRead {
     requests: [],
     validated: null,
     mockup: {
+      versionId: null,
       revision: 2,
       supports: options.phoneOnly ? ["phone"] : ["phone", "desktop"],
       drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
