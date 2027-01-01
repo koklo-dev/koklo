@@ -16,6 +16,7 @@ import { mockupsMessages } from "../../messages.ts";
 import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
 import { useLayoutProbe } from "../render/layout-probe.tsx";
+import { AgentBrief, AgentLaunch, DrawingCard, useDrawing } from "./agent-tab.tsx";
 import { Canvas, type MockupState, ScreenBar, ScreenPicker } from "./canvas.tsx";
 import { CheckCard, type CheckTarget } from "./check-card.tsx";
 import { PANE_WIDTH, ScreenPane } from "./pane.tsx";
@@ -200,6 +201,7 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(mockupsMessages, locale), [locale]);
   const { openApp } = useShell();
+  const { changed } = useModuleHost();
   const { read, reload } = useScreens();
   const { ref, narrow } = useNarrow();
   const data = read.kind === "read" ? read.data : undefined;
@@ -213,6 +215,14 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
     support && data?.supports.some((item) => item.id === support) ? support : main;
   const [playing, setPlaying] = useState(false);
   const mockup = useMockup(screen);
+  // The drawing running on the screen (KO-804), followed live; the sidebar and the chip say "en cours" from the screens.
+  const { drawing, reload: reloadDrawing } = useDrawing(screen?.id);
+  /** A drawing was launched, relaunched or abandoned: the screens, the chip and the tab read again, here and elsewhere. */
+  const drawingChanged = () => {
+    reloadDrawing();
+    reload();
+    changed?.();
+  };
   const drawn = useMemo(
     () =>
       mockup.kind === "read"
@@ -320,8 +330,10 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
         screen={screen}
         client={client}
         inline={narrow.pane}
-        review={
-          mockup.kind === "read" ? (
+        agent={
+          drawing ? (
+            <DrawingCard drawing={drawing} onChanged={drawingChanged} m={m} />
+          ) : mockup.kind === "read" ? (
             <CheckCard
               check={mockup.data.check}
               layout={probe.layout}
@@ -329,6 +341,13 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
               onTargets={setTargets}
               m={m}
             />
+          ) : (
+            <AgentBrief screen={screen} client={client} m={m} />
+          )
+        }
+        footer={
+          !drawing && screen.mockup === null && drawing !== undefined ? (
+            <AgentLaunch screen={screen} onStarted={drawingChanged} m={m} />
           ) : undefined
         }
         m={m}
@@ -363,6 +382,7 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           support={shown}
           width={read.data.supports.find((item) => item.id === shown)?.width}
           mockup={mockup}
+          drawing={Boolean(drawing)}
           inline={narrow.pane}
           outlines={outlines}
           m={m}
