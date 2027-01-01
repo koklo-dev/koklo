@@ -14,6 +14,22 @@ export interface DeliverableView {
   /** The app's name (a message key): the trail's first step and the search's scope (`Rechercher dans Données`). */
   readonly title: string;
   readonly sections: readonly DeliverableSectionView[];
+  /**
+   * The module's own words in Koklo's proposal dialog (KO-1305), message keys: what Koklo reads, what each depth gives
+   * and an example of a line of guidance. The shell's generic words where left out.
+   */
+  readonly propose?: DeliverableProposeView;
+}
+
+export interface DeliverableProposeView {
+  /** `Koklo lit le Fonctionnel, l’idée et les données affichées des écrans.` */
+  readonly reads?: string;
+  /** What "L'essentiel" gives (`Au plus 8 tables…`). */
+  readonly essential?: string;
+  /** What "Complet" gives. */
+  readonly complete?: string;
+  /** The placeholder of the line of guidance. */
+  readonly example?: string;
 }
 
 export interface DeliverableSectionView {

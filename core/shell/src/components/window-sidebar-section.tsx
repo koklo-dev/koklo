@@ -1,5 +1,5 @@
 import { Icon } from "@koklo/ui";
-import { createContext, useContext } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { createPortal } from "react-dom";
 
 /** The place in the window's sidebar for the entries a screen gives itself. */
@@ -36,6 +36,8 @@ export interface WindowSidebarSectionProps {
    */
   readonly hideLabel?: boolean;
   readonly entries: readonly WindowSidebarEntry[];
+  /** Shown above the entries, at the top of the sidebar: a deliverable's one Koklo button (KO-1305). */
+  readonly lead?: ReactNode;
 }
 
 /**
@@ -44,9 +46,14 @@ export interface WindowSidebarSectionProps {
  * sidebar (rule "one window, one block"). Outside a window (a test) it is rendered where it stands. Content has no
  * icon (ux-rules.md); a fixed feature given here keeps its own.
  */
-export function WindowSidebarSection({ label, hideLabel, entries }: WindowSidebarSectionProps) {
+export function WindowSidebarSection({
+  label,
+  hideLabel,
+  entries,
+  lead,
+}: WindowSidebarSectionProps) {
   const target = useContext(WindowSidebarContext);
-  const section = (
+  const list = (
     <ul className="ko-shell-sidebar__items" aria-label={label}>
       {hideLabel ? null : (
         <li aria-hidden="true">
@@ -71,6 +78,14 @@ export function WindowSidebarSection({ label, hideLabel, entries }: WindowSideba
         </li>
       ))}
     </ul>
+  );
+  const section = lead ? (
+    <>
+      {lead}
+      {list}
+    </>
+  ) : (
+    list
   );
   return target ? createPortal(section, target) : section;
 }
