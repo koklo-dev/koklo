@@ -66,6 +66,8 @@ export interface DeliverableWindowProps extends AppWindowProps {
 }
 
 const REVIEW_APP = "review";
+/** Who freezes, reopens and sets aside a deliverable for a version: the Framing's permission. */
+const FRAMING_MANAGE = "framing.manage";
 
 /**
  * Any deliverable's window (KO-1303, boards FinDonneesTables, FinDonneesGroupe, FinDonneesTable, FinDonneesYaml,
@@ -121,6 +123,9 @@ export function DeliverableWindow({
     Boolean(data?.proposable && data.canWrite),
     overview.reload,
   );
+  // Freezing and reopening for the version go through the Framing's operations (KO-1306): what it said, or why not.
+  const [settling, setSettling] = useState(false);
+  const [settled, setSettled] = useState<{ text: string; refused: boolean } | null>(null);
 
   if (!canRead || overview.error === "kit.error.forbidden") {
     return (
@@ -172,10 +177,66 @@ export function DeliverableWindow({
     ? () => openApp(REVIEW_APP, `/deliverable/${view.deliverable}`)
     : undefined;
   const openGroup = address.group && address.group !== DELIVERABLE_NO_GROUP ? address.group : null;
+  // Whoever manages the framing freezes the deliverable once it holds something and nothing is left to review, and
+  // reopens it while the version is not signed; the Framing says why it refuses (`framing.freeze`, KO-1306).
+  const manages = host.can(FRAMING_MANAGE) && data.version !== null && !data.signed;
+  const freezable =
+    manages && data.state === "open" && data.items > 0 && data.toReview === 0 && !proposal.writing;
+  const reopenable = manages && data.state === "frozen";
+  const settle = (operation: "freeze" | "reopen") => {
+    setSettling(true);
+    setSettled(null);
+    host
+      .call(`framing.${operation}`, { projectId: host.projectId, deliverable: view.deliverable })
+      .then(
+        () => {
+          const version = data.version ?? "";
+          setSettled({
+            text:
+              operation === "freeze"
+                ? m["shell.deliverable.frozenNow"]({ app, version })
+                : m["shell.deliverable.reopenedNow"]({ app, version }),
+            refused: false,
+          });
+          // The counts move everywhere at once: this window, the Framing folder, the Review, the desktop.
+          if (host.changed) host.changed();
+          overview.reload();
+        },
+        (error: unknown) =>
+          setSettled({
+            text: host.proposalErrorText(error) ?? m["shell.deliverable.settleFailed"](),
+            refused: true,
+          }),
+      )
+      .finally(() => setSettling(false));
+  };
   const end: End = {
     status: statusOf(data, m, format.date),
     actions: (
       <>
+        {reopenable ? (
+          <Button
+            size="sm"
+            variant="quiet"
+            disabled={settling}
+            aria-busy={settling || undefined}
+            onClick={() => settle("reopen")}
+          >
+            {m["shell.deliverable.reopen"]()}
+          </Button>
+        ) : null}
+        {freezable ? (
+          <Button
+            size="sm"
+            variant="primary"
+            icon="verified"
+            disabled={settling}
+            aria-busy={settling || undefined}
+            onClick={() => settle("freeze")}
+          >
+            {m["shell.deliverable.freeze"]({ version: data.version ?? "" })}
+          </Button>
+        ) : null}
         {data.canWrite && onCreate && createLabel && section && !address.item && !address.query ? (
           <Button size="sm" icon="add" onClick={() => onCreate(section.id, openGroup)}>
             {t(createLabel)}
@@ -277,6 +338,11 @@ export function DeliverableWindow({
           />
         ) : null}
         {overview.error ? <Failed words={words} onRetry={overview.reload} /> : null}
+        {settled ? (
+          <p role={settled.refused ? "alert" : "status"} style={{ margin: 0, fontSize: 15 }}>
+            {settled.text}
+          </p>
+        ) : null}
         {proposal.notice ? (
           <ProposalNoticeView
             words={words}
