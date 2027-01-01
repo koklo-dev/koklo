@@ -132,7 +132,9 @@ export const listScreens = defineOperation({
     ]);
     // A mockup follows its screen's versions (KO-810): each screen's mockup as the version holds it.
     const held = await Promise.all(
-      screens.screens.map((screen) => mockupAt(ctx, screen.id, version, { mockups, documents: [] })),
+      screens.screens.map((screen) =>
+        mockupAt(ctx, screen.id, version, { mockups, documents: [] }),
+      ),
     );
     const lines = journeysOf({
       screens: screens.screens,

@@ -46,7 +46,11 @@ function contextOf(
     spec: {
       list: async (kind: string) =>
         kind === "mockups.mockup"
-          ? (options.mockups ?? []).map((data) => ({ key: String((data as { screen: string }).screen), version: 1, data }))
+          ? (options.mockups ?? []).map((data) => ({
+              key: String((data as { screen: string }).screen),
+              version: 1,
+              data,
+            }))
           : [],
     },
     db: { select },

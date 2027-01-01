@@ -222,8 +222,7 @@ export const compareMockups = defineOperation({
         ]);
         return {
           screen,
-          changed:
-            before?.key !== after?.key || before?.side.revision !== after?.side.revision,
+          changed: before?.key !== after?.key || before?.side.revision !== after?.side.revision,
           before: before?.side ?? null,
           after: after?.side ?? null,
         };
