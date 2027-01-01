@@ -177,11 +177,37 @@ pnpm --filter @koklo/e2e exec playwright test -c playwright.design.config.ts
 6. The thirteen other screens are drawn (`mockups.push`), sent and validated over `/rpc`; S-05's sheet in the Design shows
    its drawn mockup, "validée par Marie"; Awa presses "Figer pour v0.1.0": "Figé pour v0.1.0."
 
-`test:journey` runs it sixth, and fails if any of the six journeys does. Its screenshots are in
+`test:journey` runs it sixth. Its screenshots are in
 `e2e/journey-screenshots/mockups/`. Its boards are `FinMaquettes*` and `FinMarieEcran*`.
 
 ```sh
 pnpm --filter @koklo/e2e exec playwright test -c playwright.mockups.config.ts
+```
+
+### The deliverables journey of sprint 13 (KO-1312)
+
+`journey/deliverables.spec.ts` runs on the same stack with the preview modules `framing`, `functional`, `review`,
+`versions`, `data` and `technical` (`playwright.deliverables.config.ts`), in French:
+
+1. As the versions journey does in short: Awa creates the project, publishes the idea and invites Marie; Koklo proposes
+   the Functional spec, Awa accepts it in the Review and freezes it.
+2. The Data's empty window welcomes her; Koklo proposes `L’essentiel` (6 tables in 4 domains) and the window offers
+   "Relire 6 propositions". Awa accepts each domain in the Review, whose Data page then says "Les Données peuvent
+   maintenant être figées pour v0.1.0"; she freezes the Data from its window, and Koklo writes the summary for the client.
+3. The same for the Technical (which reads the Data); then she opens `Réserver un créneau` in the API: its generated
+   contract types `creneau_id` as a uuid from the Data, with no warning. She freezes it; Koklo writes its summary.
+4. v0.1.0 goes to Marie. Her sidebar holds one `Comment l’agence le construit` (KO-1265) over `Vos données` and
+   `La technique`; she reads both summaries, with nothing to validate there, validates the six groups and signs.
+5. v0.2.0 is opened; a field is planned for it in the frozen table `rendez_vous` over `/rpc` (the window does not offer it
+   yet, KO-1256). v0.2.0's Changes tab says one change in one deliverable, `rendez_vous` modified, and its before and
+   after holds the field.
+
+Two people polling for a minute or two read more than a session is allowed: the config raises the person's and the
+organization's limits. `test:journey` runs it seventh, and fails if any of the seven journeys does. Its screenshots are
+in `e2e/journey-screenshots/deliverables/`. Its boards are `FinDonnees*`, `FinTechnique*` and `FinMarie{Donnees,Technique}`.
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test -c playwright.deliverables.config.ts
 ```
 
 ### Screenshots of the journey and the boards
