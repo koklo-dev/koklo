@@ -928,7 +928,7 @@ input.
 
 ### KO-1311 · Give the coding agent the fields and operations of the deliverables
 
-**Module** `design`, `mockups`, `data`, `technical` · **Size** S · **Status** To do · **Depends on** KO-1310
+**Module** `design`, `mockups`, `data`, `technical` · **Size** S · **Status** In review · **Depends on** KO-1310
 
 **Screens**: `FinDesignFiche`, `FinMaquettesADessiner`.
 
@@ -944,6 +944,48 @@ input.
 **Acceptance criteria**
 
 - Given `Créneau.début` in Data, then S-04's sheet and `koklo design pull S-04` give it typed.
+
+**Built** (decisions to confirm with Jo):
+
+- **The brief reads Data through its own operations.** `design.brief` asks `data.diagram` whether Data holds a table,
+  then `data.fieldsFor` with the sheet's names, both with the person's own rights (`ctx.call`). `data` is now
+  `{ from, fields, typed, missing }`: `from: "data"` with each name's Data field (`table`, `tableTitle`, `field`,
+  `type`, `required`, `note`, `reference`, `personal`, in the sheet's order; a table named alone gives all its fields)
+  and the names Data does not hold in `missing`; `from: "screen"`, `typed` and `missing` empty where Data is off,
+  holds no table or cannot be read, so the brief is as before (closes KO-1223). The sheet keeps its own list of names:
+  Data types them, it does not replace them.
+- **A sheet names entities, Data names tables.** `data.fieldsFor` now ignores accents in a field's name and takes a
+  table in the singular (each word loses a final `s` or `x`): `Créneau.début` is `creneaux.debut`, `Employée.prénom`
+  `employees.prenom`. It also answers `matched` (name by name, the table and fields each resolved to), which the brief
+  needs to type the sheet's own names. On S-04, `Créneau.libre` and `Prestation.durée` (the salon's field is
+  `duree_min`) are flagged: the board's words, not the salon's model.
+- **The operations the screen calls** are those of the features it serves: a new read, `technical.operationsFor`
+  (`technical.read`, three doors), gives the API's operations whose sheet names one of the features given, with their
+  call, who and access, in key order. `design.brief` gives them as `operations` (empty where Technical is off). The
+  format holds no link from an operation to a screen, so features are the only bridge.
+- **The Design's sheet**: `Données affichées` shows, where read from Data, one name a line with its field and type in
+  mono (`creneaux.debut · timestamp`) or an amber `absent des Données`; a new row `Opérations appelées`
+  (`cre.list · GET /creneaux Lister les créneaux libres`) shows only when there are operations. Without Data and
+  Technical the rows are exactly as before.
+- **The Mockups Agent tab** says `les champs du livrable Données` when the brief reads them from Data, each field typed
+  in mono under it and `absents des Données : …` (closes KO-1235); otherwise the sheet's line as before.
+- **`koklo design pull`** writes them in `brief.md`: `## Data shown` says `From the Data deliverable, typed:` then
+  ``- Créneau.début → `creneaux.debut`: timestamp, required``, a name Data lacks `not in the Data deliverable: ask
+  before adding it`; a new `## Operations it calls` tells the agent to call these operations and only these, and that
+  `technical.contract` gives each one's contract. `brief.json` holds all of it. These are the instructions the ticket
+  asks to name the operations: the Mockups' drawing instructions (`instructions.md`) are about drawing and stay as
+  they are.
+- **Boards unchanged**: FinDesignFiche and FinMaquettesADessiner run on `/dev/shell`, whose demo project has no Data or
+  Technical module, so the brief keeps `from: "screen"` and both compare as before. FinMaquettesADessiner's data drift
+  now points to KO-1312 (a demo state with Data on) with the new reason; the board's line is what the tab says once
+  Data is on.
+- **Tests**: `modules/data` (Créneau.début and Employée.prénom found, the others unknown, `matched`), `modules/technical`
+  (`operationsFor` for F-004 to F-006), `modules/design` (the brief typed from Data, Data empty or refused, the
+  operations; the sheet's rows, axe), `modules/mockups` (the Agent tab's line and fields, axe), `apps/cli` (`koklo design
+  pull S-04` writes `creneaux.debut` typed and the operations), and `apps/api/test/brief-deliverables.integration.test.ts`
+  (over Postgres with the salon's Data and API: S-04 typed, `rdv.create` called; Data empty; modules off).
+- Found and left: the brief reads every table and operation whatever version they are planned for (KO-1276); the
+  sheet's data are typed by hand, with no suggestion from Data (KO-1277).
 
 ---
 
