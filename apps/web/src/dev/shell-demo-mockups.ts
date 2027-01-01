@@ -16,7 +16,8 @@ import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-desig
  * `&mockups=nokey` answers `Dessiner avec Koklo` as an organization without an AI key; elsewhere Koklo's drawing
  * answers after a moment and, the demo keeping nothing, leaves the screen as it was. KO-806: `Valider, envoyer à Marie`
  * answers as the module would (refused for `phoneonly`, Marie validating on the desktop too); "Jouer" on S-05 follows
- * its button to S-06, not drawn.
+ * its button to S-06, not drawn. KO-807: a retouch by hand or asked of an agent answers as the module would, the demo
+ * keeping nothing; `&mockups=retouchfail` refuses the retouch by hand (the mockup changed in the meantime).
  */
 export type MockupsDemo =
   | "board"
@@ -31,9 +32,11 @@ export type MockupsDemo =
   | "silent"
   | "noagent"
   | "koklo"
-  | "nokey";
+  | "nokey"
+  | "retouchfail";
 
 const DEMOS: readonly MockupsDemo[] = [
+  "retouchfail",
   "koklo",
   "nokey",
   "drawing",
@@ -54,6 +57,7 @@ export const mockupsDemoOf = (value: string | null): MockupsDemo =>
 /** Where the window opens: on S-05 for the drawn demos, else on the screen it picks (S-06). */
 export const mockupsDemoAt = (demo: MockupsDemo): string | undefined =>
   demo === "drawn" ||
+  demo === "retouchfail" ||
   demo === "phoneonly" ||
   demo === "faults" ||
   demo === "unchecked" ||
@@ -102,6 +106,7 @@ function kokloRead() {
         endedAt: null,
         lastActivityAt: at,
         silent: false,
+        retouch: null,
       },
     ],
   };
@@ -143,6 +148,7 @@ function drawingRead(demo: MockupsDemo) {
         endedAt: null,
         lastActivityAt: step,
         silent,
+        retouch: null,
       },
     ],
   };
@@ -304,6 +310,46 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
           changed: true,
           notified: 1,
           client: "Marie",
+        } as Output);
+      }
+      // KO-807: a retouch answers as the module would, after a moment, and the demo keeps nothing.
+      if (operation === "mockups.retouch") {
+        const { screenId } = input as { screenId: string };
+        if (demo === "retouchfail") {
+          return Promise.reject(
+            new MockupsDemoError("mockups.error.revisionChanged", { id: screenId, revision: 3 }),
+          );
+        }
+        return new Promise<Output>((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                screen: screenId,
+                revision: 3,
+                changed: ["phone", "desktop"],
+                holding: ["phone", "desktop"],
+                previousState: "to_review",
+                check: { lines: [] },
+              } as Output),
+            800,
+          ),
+        );
+      }
+      if (operation === "mockups.askRetouch") {
+        const { screenId, drawer } = input as { screenId: string; drawer: string };
+        if (drawer === "koklo") {
+          return new Promise<Output>((resolve) =>
+            setTimeout(
+              () => resolve({ screen: screenId, drawer, drawing: null, drawn: { revision: 3 } } as Output),
+              1500,
+            ),
+          );
+        }
+        return Promise.resolve({
+          screen: screenId,
+          drawer,
+          drawing: drawingRead("drawing").drawings[0],
+          drawn: null,
         } as Output);
       }
       // The demo keeps nothing: launching, relaunching and abandoning answer as the module would, and change nothing.

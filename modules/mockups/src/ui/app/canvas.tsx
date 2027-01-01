@@ -5,7 +5,7 @@ import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
 import type { FrameGeometry } from "../render/frames.ts";
 import { fitOn, frameGeometry, roomOn } from "../render/frames.ts";
-import type { Box, GotoLink } from "../render/layout.ts";
+import type { Box, GotoLink, KeyedElement } from "../render/layout.ts";
 import { MockupFrame } from "../render/mockup-frame.tsx";
 import { skeletonDocument } from "../render/skeleton.ts";
 import { CANVAS_GROUND, MONO } from "./styles.ts";
@@ -244,6 +244,7 @@ export function Canvas({
   inline,
   outlines = [],
   play = null,
+  select = null,
   m,
 }: {
   screen: MockupScreen;
@@ -261,6 +262,8 @@ export function Canvas({
   outlines?: readonly Box[];
   /** "Jouer" (KO-806): the page's links to lay hit areas on, and what a press on one opens; null when not playing. */
   play?: { readonly links: readonly GotoLink[]; onGo(screen: string): void } | null;
+  /** The Retouche tab (KO-807): the page's elements to select, the one selected and its name; null elsewhere. */
+  select?: SelectProps | null;
   m: Messages;
 }) {
   const { ref, size } = useSize();
@@ -399,6 +402,9 @@ export function Canvas({
         {geometry && drawn !== null && play ? (
           <PlayLayer geometry={geometry} scale={fit.scale} play={play} m={m} />
         ) : null}
+        {geometry && drawn !== null && !play && select ? (
+          <SelectLayer geometry={geometry} scale={fit.scale} select={select} m={m} />
+        ) : null}
       </section>
     </div>
   );
@@ -475,6 +481,96 @@ function PlayLayer({
           />
         ))}
       </nav>
+    </div>
+  );
+}
+
+export interface SelectProps {
+  readonly elements: readonly KeyedElement[];
+  /** The selected element's `data-k`, or null. */
+  readonly selected: string | null;
+  onSelect(key: string): void;
+  /** What the element is called (`Bouton « Continuer vers le paiement »`). */
+  nameOf(element: KeyedElement): string;
+}
+
+/** The blue of the selected element's outline (board FinMaquettesRetouche), on the mockup's own light page. */
+const SELECTED_BLUE = "#2563eb";
+
+/**
+ * Selecting an element of the mockup in the Retouche tab (KO-807). As for "Jouer", the frame the team sees runs no
+ * script and has an opaque origin, so a layer of the window lies over the page and each element with a `data-k` gets
+ * a hit area of its own, laid where the hidden measuring copy puts it (an element inside another comes after it, so a
+ * press finds the innermost). The selected element wears the board's blue outline, a white line between it and the
+ * element. The hit areas are buttons, reached with Tab, pressed to select.
+ */
+function SelectLayer({
+  geometry,
+  scale,
+  select,
+  m,
+}: {
+  geometry: FrameGeometry;
+  scale: number;
+  select: SelectProps;
+  m: Messages;
+}) {
+  const top = geometry.edge + (geometry.bar ? geometry.bar.height + geometry.bar.line : 0);
+  const chosen = select.elements.find((element) => element.key === select.selected);
+  return (
+    <div
+      data-select-layer=""
+      style={{
+        position: "absolute",
+        insetInlineStart: geometry.edge * scale,
+        insetBlockStart: top * scale,
+        inlineSize: geometry.page.width * scale,
+        blockSize: geometry.page.height * scale,
+        cursor: "pointer",
+      }}
+    >
+      <nav aria-label={m["mockups.retouch.elements"]()} style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+        {select.elements.map((element) => (
+          <button
+            key={element.key}
+            type="button"
+            data-k={element.key}
+            aria-pressed={element.key === select.selected}
+            aria-label={m["mockups.retouch.pick"]({ name: select.nameOf(element) })}
+            onClick={() => select.onSelect(element.key)}
+            style={{
+              position: "absolute",
+              insetInlineStart: element.box.x * scale,
+              insetBlockStart: element.box.y * scale,
+              inlineSize: element.box.width * scale,
+              blockSize: element.box.height * scale,
+              padding: 0,
+              border: 0,
+              borderRadius: 4,
+              background: "transparent",
+              cursor: "pointer",
+            }}
+          />
+        ))}
+      </nav>
+      {chosen ? (
+        <span
+          aria-hidden="true"
+          data-selected={chosen.key}
+          style={{
+            position: "absolute",
+            insetInlineStart: chosen.box.x * scale - 4,
+            insetBlockStart: chosen.box.y * scale - 4,
+            inlineSize: chosen.box.width * scale + 8,
+            blockSize: chosen.box.height * scale + 8,
+            boxSizing: "border-box",
+            border: `2px solid ${SELECTED_BLUE}`,
+            borderRadius: chosen.radius * scale + 4,
+            boxShadow: "inset 0 0 0 2px #fff",
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
     </div>
   );
 }

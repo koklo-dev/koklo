@@ -423,3 +423,172 @@ describe("reviewing a drawn screen (KO-806, boards FinMaquettes and FinMaquettes
     expect(screen.queryByRole("navigation", { name: "Liens de la maquette" })).toBeNull();
   });
 });
+
+describe("retouching a drawn screen (KO-807, board FinMaquettesRetouche)", () => {
+  const TOKEN = { id: "0f8e1c2d-3b4a-4c5d-8e6f-7a8b9c0d1e2f", name: "Claude Code · poste de Léa" };
+
+  /** jsdom neither reads `srcdoc` nor lays out: each copy is given its page, every element where the phone draws it. */
+  async function laidOut(view: ReturnType<typeof render>) {
+    const probes = await loadProbes(view);
+    const pages = [
+      '<main data-k="page"><label data-k="sms-reminder"><svg></svg> Me rappeler par SMS la veille</label><button data-k="cta" data-component="Bouton principal" style="margin-top: 24px">Continuer vers le paiement</button></main>',
+      '<main data-k="page"><button data-k="cta" data-component="Bouton principal">Continuer vers le paiement</button></main>',
+    ];
+    probes.forEach((probe, index) => {
+      const inner = probe.contentWindow as (Window & typeof globalThis) | null;
+      const copy = probe.contentDocument;
+      if (!inner || !copy) throw new Error("no copy");
+      copy.body.innerHTML = pages[index] ?? "";
+      inner.Element.prototype.getBoundingClientRect = () => new DOMRect(28, 760, 334, 68);
+    });
+  }
+
+  it("says to touch an element, selects the button, and saves its new text as a retouch", async () => {
+    const retouched = vi.fn(() => ({ screen: "S-05", revision: 3 }));
+    const { view, user, call } = open(
+      { check: checkOut(S05_CHECK) },
+      {
+        "design.system": () => ({
+          system: { components: [{ name: "Bouton principal" }, { name: "Lien" }] },
+        }),
+        "agents.listTokens": () => [{ ...TOKEN, revokedAt: null }],
+        "mockups.retouch": retouched,
+      },
+    );
+    await laidOut(view);
+    await user.click(await screen.findByRole("tab", { name: "Retouche" }));
+    expect(screen.getByText("Touchez un élément de la maquette.")).toBeTruthy();
+    const elements = await screen.findByRole("navigation", { name: "Éléments de la maquette" });
+    await user.click(
+      within(elements).getByRole("button", {
+        name: "Sélectionner Bouton « Continuer vers le paiement »",
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Bouton « Continuer vers le paiement »" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Sélectionné sur la maquette")).toBeTruthy();
+    expect(view.container.querySelector('[data-selected="cta"]')).not.toBeNull();
+    const text = screen.getByLabelText("Texte") as HTMLInputElement;
+    expect(text.value).toBe("Continuer vers le paiement");
+    expect((screen.getByLabelText("Composant") as HTMLSelectElement).value).toBe(
+      "Bouton principal",
+    );
+    // Nothing changed yet: no save button.
+    expect(screen.queryByRole("button", { name: "Enregistrer la retouche" })).toBeNull();
+    await user.clear(text);
+    await user.type(text, "Payer l’acompte");
+    await user.click(screen.getByRole("button", { name: "Enregistrer la retouche" }));
+    expect(call).toHaveBeenCalledWith("mockups.retouch", {
+      projectId: "p1",
+      screenId: "S-05",
+      element: "cta",
+      revision: 2,
+      text: "Payer l’acompte",
+    });
+    await waitFor(() => expect(retouched).toHaveBeenCalled());
+  });
+
+  it("says when the element is on one support only, and shows a refusal in the module's words", async () => {
+    const { view, user } = open(
+      { check: checkOut(S05_CHECK) },
+      {
+        "design.system": () => ({ system: { components: [] } }),
+        "agents.listTokens": () => [],
+        "mockups.retouch": () => {
+          throw { key: "mockups.error.revisionChanged", params: { id: "S-05", revision: 3 } };
+        },
+      },
+    );
+    await laidOut(view);
+    await user.click(await screen.findByRole("tab", { name: "Retouche" }));
+    const elements = await screen.findByRole("navigation", { name: "Éléments de la maquette" });
+    await user.click(
+      within(elements).getByRole("button", {
+        name: "Sélectionner Texte « Me rappeler par SMS la veille »",
+      }),
+    );
+    expect(
+      screen.getByText("Seulement sur téléphone : la retouche ne change que ce support."),
+    ).toBeTruthy();
+    const margin = screen.getByLabelText("Marge au-dessus") as HTMLInputElement;
+    await user.clear(margin);
+    await user.type(margin, "32");
+    await user.click(screen.getByRole("button", { name: "Enregistrer la retouche" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "La maquette a changé entre-temps (version 3) : relisez-la avant de la retoucher.",
+    );
+  });
+
+  it("sends the retouch described to the agent that drew the screen, then follows it in the Agent tab", async () => {
+    const asked = vi.fn(() => ({ screen: "S-05", drawer: "agent", drawing: null, drawn: null }));
+    const { view, user, call } = open(
+      { check: checkOut(S05_CHECK) },
+      {
+        "design.system": () => ({ system: { components: [] } }),
+        "agents.listTokens": () => [{ ...TOKEN, revokedAt: null }],
+        "mockups.askRetouch": asked,
+        "mockups.drawings": () => ({ drawings: [] }),
+      },
+    );
+    await laidOut(view);
+    await user.click(await screen.findByRole("tab", { name: "Retouche" }));
+    const request = screen.getByPlaceholderText(
+      "Par exemple : sur téléphone, le bouton reste visible en bas.",
+    );
+    await user.type(request, "Le bouton reste visible en bas.");
+    await waitFor(() =>
+      expect((screen.getByRole("combobox", { name: "Agent" }) as HTMLSelectElement).value).toBe(
+        TOKEN.id,
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: "Envoyer à l’agent" }));
+    expect(call).toHaveBeenCalledWith("mockups.askRetouch", {
+      projectId: "p1",
+      screenId: "S-05",
+      request: "Le bouton reste visible en bas.",
+      element: null,
+      drawer: "agent",
+      tokenId: TOKEN.id,
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Agent" }).getAttribute("aria-selected")).toBe("true"),
+    );
+  });
+
+  it("has Koklo draw the retouch from the current revision, for the element selected", async () => {
+    const asked = vi.fn(() => ({ screen: "S-05", drawer: "koklo", drawing: null, drawn: { revision: 3 } }));
+    const { view, user, call } = open(
+      { check: checkOut(S05_CHECK) },
+      {
+        "design.system": () => ({ system: { components: [] } }),
+        "agents.listTokens": () => [],
+        "mockups.askRetouch": asked,
+        "mockups.drawings": () => ({ drawings: [] }),
+      },
+    );
+    await laidOut(view);
+    await user.click(await screen.findByRole("tab", { name: "Retouche" }));
+    const elements = await screen.findByRole("navigation", { name: "Éléments de la maquette" });
+    await user.click(
+      within(elements).getByRole("button", {
+        name: "Sélectionner Bouton « Continuer vers le paiement »",
+      }),
+    );
+    expect(screen.getByText("Ou décrivez la retouche à l’agent")).toBeTruthy();
+    // Without a local agent, Koklo is the one chosen.
+    expect((screen.getByRole("combobox", { name: "Agent" }) as HTMLSelectElement).value).toBe(
+      "koklo",
+    );
+    await user.type(screen.getByRole("textbox", { name: "Ou décrivez la retouche à l’agent" }), "Plus haut");
+    await user.click(screen.getByRole("button", { name: "Envoyer à l’agent" }));
+    expect(call).toHaveBeenCalledWith("mockups.askRetouch", {
+      projectId: "p1",
+      screenId: "S-05",
+      request: "Plus haut",
+      element: "cta",
+      drawer: "koklo",
+    });
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+  });
+});

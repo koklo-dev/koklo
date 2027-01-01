@@ -1,5 +1,5 @@
 import { Tabs } from "@koklo/ui";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { MockupScreen } from "../../domain/screens.ts";
 import { capitalized, type Messages } from "./words.ts";
 
@@ -18,8 +18,8 @@ const NOTE: CSSProperties = {
 /**
  * The screen's pane: the tabs "Agent", "Retouche" and "Avis" (board FinMaquettesADessiner). Beside the canvas it is the
  * window's end column, under its title bar's line (rule "one window, one block"); in a narrow window it comes under the
- * canvas. Retouche (KO-807) and Avis (KO-809) say what they will hold until then; `Demander une retouche` (KO-806)
- * opens Retouche.
+ * canvas. The window holds which tab is open: the Retouche tab (KO-807) turns the canvas into a picker of the mockup's
+ * elements, and `Demander une retouche` (KO-806) opens it. Avis (KO-809) says what it will hold until then.
  */
 export function ScreenPane({
   screen,
@@ -27,11 +27,19 @@ export function ScreenPane({
   inline,
   agent,
   footer,
+  retouch,
+  tab,
+  onTab,
   m,
 }: {
   screen: MockupScreen;
   client: string;
   inline: boolean;
+  /** The Retouche tab (KO-807): the selected element and the retouches; left out, what it will hold. */
+  retouch?: ReactNode;
+  /** The tab open, held by the window. */
+  tab: Tab;
+  onTab(tab: Tab): void;
   /**
    * The Agent tab: what the agent reads before drawing (KO-804), the drawing in progress (KO-804), or who drew a drawn
    * screen and Koklo's check of it (KO-803, KO-806).
@@ -44,7 +52,6 @@ export function ScreenPane({
   footer?: ReactNode | ((open: (tab: Tab) => void) => ReactNode);
   m: Messages;
 }) {
-  const [tab, setTab] = useState<Tab>("agent");
   return (
     <aside
       aria-label={m["mockups.pane.label"]({ id: screen.id })}
@@ -78,7 +85,7 @@ export function ScreenPane({
           appearance="segmented"
           listClassName="ko-segmented--bar"
           value={tab}
-          onValueChange={(value) => setTab(value as Tab)}
+          onValueChange={(value) => onTab(value as Tab)}
           items={[
             {
               value: "agent",
@@ -88,7 +95,7 @@ export function ScreenPane({
             {
               value: "retouch",
               label: m["mockups.tab.retouch"](),
-              content: <p style={NOTE}>{m["mockups.retouch.nothing"]()}</p>,
+              content: retouch ?? <p style={NOTE}>{m["mockups.retouch.nothing"]()}</p>,
             },
             {
               value: "comments",
@@ -101,7 +108,7 @@ export function ScreenPane({
         />
         {footer && tab === "agent" ? (
           <div style={{ marginBlockStart: inline ? 24 : "auto", paddingBlockStart: 16 }}>
-            {typeof footer === "function" ? footer(setTab) : footer}
+            {typeof footer === "function" ? footer(onTab) : footer}
           </div>
         ) : null}
       </div>

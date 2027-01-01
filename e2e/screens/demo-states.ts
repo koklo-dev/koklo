@@ -1003,6 +1003,65 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinMaquettesRetouche: the Retouche tab on S-05, `Continuer vers le paiement` selected on the phone (KO-807): its
+   * name, its text, its component, its margin above, then the retouch described to the agent.
+   */
+  mockupsRetouche: {
+    path: "/dev/shell?open=mockups&mockups=drawn",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
+      await page.getByRole("tab", { name: "Retouche" }).click();
+      await page
+        .getByRole("button", { name: "Sélectionner Bouton « Continuer vers le paiement »" })
+        .click();
+      await page.locator("[data-selected]").waitFor();
+      await page.getByRole("option", { name: "Bouton principal" }).waitFor({ state: "attached" });
+      await parkPointer(page);
+    },
+  },
+  /** The Retouche tab with nothing selected (KO-807, no board): `Touchez un élément de la maquette`. */
+  mockupsRetoucheRien: {
+    path: "/dev/shell?open=mockups&mockups=drawn",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
+      await page.getByRole("tab", { name: "Retouche" }).click();
+      await page.getByText("Touchez un élément de la maquette.").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** The SMS reminder, drawn on the phone only, selected (KO-807, no board): the retouch changes the phone only. */
+  mockupsRetoucheUnSupport: {
+    path: "/dev/shell?open=mockups&mockups=drawn",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
+      await page.getByRole("tab", { name: "Retouche" }).click();
+      await page
+        .getByRole("button", { name: "Sélectionner Texte « Me rappeler par SMS la veille »" })
+        .click();
+      await page.getByText("Seulement sur téléphone").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** A retouch by hand refused: the mockup changed in the meantime (KO-807, no board). */
+  mockupsRetoucheErreur: {
+    path: "/dev/shell?open=mockups&mockups=retouchfail",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
+      await page.getByRole("tab", { name: "Retouche" }).click();
+      await page
+        .getByRole("button", { name: "Sélectionner Bouton « Continuer vers le paiement »" })
+        .click();
+      await page.getByLabel("Texte", { exact: true }).fill("Payer l’acompte");
+      await page.getByRole("button", { name: "Enregistrer la retouche" }).click();
+      await page.getByRole("alert").filter({ hasText: "La maquette a changé" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** The Mockups app before the team validated the list of screens (KO-801; no board). */
   mockupsNoList: {
     path: "/dev/shell?open=mockups&mockups=nolist",
@@ -1439,6 +1498,11 @@ const DESIGN_DARK = [
   // Reviewing and playing a drawn screen (KO-806).
   "mockupsJouer",
   "mockupsRefus",
+  // Retouching a screen (KO-807).
+  "mockupsRetouche",
+  "mockupsRetoucheRien",
+  "mockupsRetoucheUnSupport",
+  "mockupsRetoucheErreur",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
