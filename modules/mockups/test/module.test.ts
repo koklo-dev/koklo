@@ -69,6 +69,7 @@ describe("the Mockups module (KO-801)", () => {
     ).toEqual([
       ["mockups.screens", "design.read", "read"],
       ["mockups.mockup", "design.read", "read"],
+      ["mockups.check", "design.read", "read"],
     ]);
   });
 });

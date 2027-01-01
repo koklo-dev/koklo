@@ -1,15 +1,18 @@
 import { defineApp, defineModule, z } from "@koklo/kit";
 import { mockupsComments, mockupsDrawings } from "./src/db/tables.ts";
 import { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
+import { readCheck } from "./src/operations/check.ts";
 import { readMockup } from "./src/operations/mockup.ts";
 import { listScreens } from "./src/operations/screens.ts";
 import { privacy } from "./src/privacy.ts";
 import { mockupsSeed } from "./src/seed.ts";
 
+export { type CheckInput, checkMockup, type MockupCheck } from "./src/domain/check.ts";
 export { sanitizeDocument } from "./src/domain/sanitize.ts";
 export { type SaveInput, type SaveResult, saveMockup } from "./src/domain/save.ts";
 export { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 export { mockupsMessages } from "./src/messages.ts";
+export type { CheckRead } from "./src/operations/check.ts";
 export type { MockupRead } from "./src/operations/mockup.ts";
 export type { ScreensRead } from "./src/operations/screens.ts";
 
@@ -35,7 +38,7 @@ export const mockups = defineModule({
   // Every operation uses the Design's permissions (the sprint's decision): reading a mockup is reading the Design.
   permissions: [],
   requires: ["design"],
-  operations: [listScreens, readMockup],
+  operations: [listScreens, readMockup, readCheck],
   tables: [mockupsDrawings, mockupsComments],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,

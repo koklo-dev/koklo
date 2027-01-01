@@ -3,25 +3,20 @@
  * and the retouches (KO-807). It is internal to the module, not an operation of its own: each caller is an operation
  * with its own permission (`design.write`) and door, and calls this in its transaction. A save sanitizes each support's
  * document (refusing one above 512 KB), writes the next revision of `design/mockups/S-nn.yaml` and the documents beside
- * it in the operation's one spec transaction, emits `mockups.revised`, and sets the screen back to "to review"
+ * it in the operation's one spec transaction with Koklo's check of the revision (KO-803), emits `mockups.revised`, and sets the screen back to "to review"
  * through the Design (`design.markScreenDrawn`, last, so a refusal there rolls the whole save back). A support the
  * revision does not draw again keeps its document from the previous revision.
  */
 import { Invalid, type OperationContext } from "@koklo/kit";
+import { type CheckInput, checkMockup, type MockupCheck } from "./check.ts";
 import { DOCUMENT_MAX_BYTES, sanitizeDocument } from "./sanitize.ts";
 import { SUPPORT_IDS, type SupportId } from "./screens.ts";
 import { DOCUMENT_KIND, documentKeyOf, MOCKUP_KIND } from "./spec.ts";
 
 export type Drawer = { readonly kind: "agent" | "koklo" | "person"; readonly name: string };
 
-/** Koklo's check as the revision stores it (KO-803 computes it). */
-export type StoredCheck = {
-  readonly lines: readonly {
-    readonly id: string;
-    readonly status: "passed" | "warning";
-    readonly detail?: string;
-  }[];
-};
+/** Koklo's check as the revision stores it (KO-803, `check.ts`). */
+export type StoredCheck = MockupCheck;
 
 /** `design/mockups/S-05.yaml` as the spec holds it. */
 export interface MockupData {
@@ -47,7 +42,6 @@ export interface SaveInput {
   readonly at?: string;
   /** The page's address in the browser's bar (`reserver.salon-lumiere.fr`); left out, the previous revision's. */
   readonly address?: string;
-  readonly check?: StoredCheck;
 }
 
 export interface SaveResult {
@@ -58,6 +52,8 @@ export interface SaveResult {
   readonly removed: Partial<Record<SupportId, string[]>>;
   /** The screen's state before: "to_review" again after. */
   readonly previousState: string;
+  /** Koklo's check of the revision, as stored with it (KO-803): the push prints it, Koklo retries on it. */
+  readonly check: StoredCheck;
 }
 
 /** `mockups.revised`: a screen has a new revision of its mockup. */
@@ -71,6 +67,51 @@ export interface RevisedEvent {
 }
 
 const kb = (bytes: number) => Math.ceil(bytes / 1024);
+
+interface BriefRead {
+  readonly texts: readonly string[];
+  readonly states: readonly string[];
+  readonly features: readonly { readonly id: string; readonly criteria: number | null }[];
+}
+
+interface SystemRead {
+  readonly system: {
+    readonly colors: readonly { readonly value: string }[];
+    readonly typography: {
+      readonly titles: { readonly font: string; readonly fallback: string };
+      readonly text: { readonly font: string; readonly fallback: string };
+    };
+  } | null;
+}
+
+/**
+ * What the check compares a revision with, read through the Design's own operations: the screen's sheet
+ * (`design.brief`: its exact texts, its states to code, its features and their criteria counts) and the charte
+ * (`design.system`). What cannot be read is left out of the check rather than failing the save.
+ */
+async function checkBasisOf(
+  ctx: OperationContext,
+  screen: string,
+): Promise<Omit<CheckInput, "documents">> {
+  const projectId = ctx.projectId;
+  const [brief, system] = await Promise.all([
+    ctx.call<BriefRead>("design.brief", { projectId, screenId: screen }).catch(() => null),
+    ctx.call<SystemRead>("design.system", { projectId }).catch(() => null),
+  ]);
+  const charte = system?.system ?? null;
+  return {
+    charte: charte
+      ? {
+          colors: charte.colors.map((color) => color.value),
+          fonts: [charte.typography.titles.font, charte.typography.text.font],
+          fallbacks: [charte.typography.titles.fallback, charte.typography.text.fallback],
+        }
+      : null,
+    texts: brief?.texts ?? [],
+    features: brief?.features ?? [],
+    states: brief?.states ?? [],
+  };
+}
 
 export async function saveMockup(ctx: OperationContext, input: SaveInput): Promise<SaveResult> {
   const drawn = SUPPORT_IDS.filter((id) => typeof input.documents[id] === "string");
@@ -105,6 +146,18 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
     (id) => cleaned.has(id) || (previous?.supports.includes(id) ?? false),
   );
   const revision = (previous?.revision ?? 0) + 1;
+  // The check reads every support of the revision: the ones drawn now, and the ones kept from the revision before.
+  const kept = new Map(
+    documents
+      .filter((item) => item.key.startsWith(`${input.screen}/`))
+      .map((item) => [String(item.data.support), String(item.data.html ?? "")]),
+  );
+  const check = checkMockup({
+    ...(await checkBasisOf(ctx, input.screen)),
+    documents: Object.fromEntries(
+      supports.map((support) => [support, cleaned.get(support) ?? kept.get(support) ?? ""]),
+    ),
+  });
   const pushedBy = input.pushedBy ?? (ctx.actor.kind === "system" ? "koklo" : ctx.actor.userId);
   const data: MockupData = {
     screen: input.screen,
@@ -117,7 +170,7 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
       ? { address: input.address ?? previous?.address }
       : {}),
     ...(Object.keys(removed).length > 0 ? { removed } : {}),
-    ...(input.check ? { check: input.check } : {}),
+    check,
   };
   const yaml = data as unknown as Record<string, unknown>;
   await (current
@@ -156,5 +209,12 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
     projectId: ctx.projectId,
     screenId: input.screen,
   });
-  return { screen: input.screen, revision, supports, removed, previousState: marked.previous };
+  return {
+    screen: input.screen,
+    revision,
+    supports,
+    removed,
+    previousState: marked.previous,
+    check,
+  };
 }

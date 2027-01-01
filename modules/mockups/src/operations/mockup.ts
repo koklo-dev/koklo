@@ -3,6 +3,7 @@ import { sanitizeDocument, utf8Bytes } from "../domain/sanitize.ts";
 import type { MockupData } from "../domain/save.ts";
 import { SUPPORT_IDS } from "../domain/screens.ts";
 import { DOCUMENT_KIND, documentKeyOf, MOCKUP_KIND } from "../domain/spec.ts";
+import { CheckLineOut, checkOut } from "./check.ts";
 import { refuseClient } from "./screens.ts";
 
 const SCREEN_ID = /^S-\d{2,4}$/;
@@ -30,17 +31,7 @@ export const MockupOut = z.object({
         tablet: z.array(z.string()).optional(),
       }),
       /** Koklo's check of the revision (KO-803); null while none was computed. */
-      check: z
-        .object({
-          lines: z.array(
-            z.object({
-              id: z.string(),
-              status: z.enum(["passed", "warning"]),
-              detail: z.string().optional(),
-            }),
-          ),
-        })
-        .nullable(),
+      check: z.object({ lines: z.array(CheckLineOut) }).nullable(),
       /** One per support drawn, in order: its HTML as the sanitizer leaves it, or `tooLarge` without it. */
       documents: z.array(
         z.object({
@@ -89,7 +80,7 @@ export const readMockup = defineOperation({
         removed: Object.fromEntries(
           Object.entries(data.removed ?? {}).map(([support, list]) => [support, [...(list ?? [])]]),
         ),
-        check: data.check ? { lines: data.check.lines.map((line) => ({ ...line })) } : null,
+        check: checkOut(data.check),
         documents: SUPPORT_IDS.filter((id) => data.supports.includes(id)).flatMap((support) => {
           const held = documents.find(
             (item) => item.key === documentKeyOf(input.screenId, support),

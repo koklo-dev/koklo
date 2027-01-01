@@ -73,3 +73,19 @@ export const FIN_SUPPORTS = [
   { id: "desktop", priority: "then", width: 1440, clientValidates: true },
   { id: "phone", priority: "first", width: 390, clientValidates: true },
 ] as const;
+
+/** What `design.brief` and `design.system` answer for board FinMaquettes' S-05 (the parts the check reads). */
+export const S05_BRIEF = {
+  texts: [],
+  states: ["Message « téléphone mal écrit »"],
+  features: [{ id: "F-007", title: "Coordonnées sans compte", criteria: 4 }],
+};
+export const S05_SYSTEM = {
+  system: {
+    colors: ["#4A2545", "#F3D9D6", "#FBF6F1", "#C08A3E", "#1D1B1F"].map((value) => ({ value })),
+    typography: {
+      titles: { font: "Fraunces", fallback: "Georgia" },
+      text: { font: "Inter", fallback: "system-ui" },
+    },
+  },
+};
