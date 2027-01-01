@@ -5,7 +5,9 @@ import {
   loadWebFonts,
   useWebFonts,
   WEB_FONT_NAMES,
+  webFontFaces,
   webFontStack,
+  webFontsNamedIn,
 } from "./web-fonts.ts";
 
 afterEach(() => {
@@ -76,5 +78,16 @@ describe("web fonts", () => {
     withFonts();
     render(<Sample />);
     await waitFor(() => expect(screen.getByText("ready")).toBeTruthy());
+  });
+
+  it("finds the served fonts a mockup names in its CSS (KO-802)", () => {
+    const css =
+      ":root{--t:\"Fraunces\", Georgia, serif; --x: Inter, system-ui} p{font-family:'Source Serif 4'}";
+    expect(webFontsNamedIn(css)).toEqual(["fraunces", "source serif 4", "inter"]);
+    expect(webFontsNamedIn("p{font-family:Georgia}")).toEqual([]);
+  });
+
+  it("gives no font faces outside a browser that can draw them (KO-802)", async () => {
+    expect(await webFontFaces(["Fraunces"])).toBe("");
   });
 });
