@@ -449,6 +449,11 @@ export interface KitDraftRequest {
   readonly sources?: readonly string[];
   /** The earlier proposal this one replaces, written out: data, so Koklo takes another direction. */
   readonly replaces?: string;
+  /**
+   * `document` for a long answer (KO-805: the HTML of a screen's mockup on each support): the platform gives the call a
+   * larger output and prompt budget. Absent, the budget of one element such as a design system.
+   */
+  readonly size?: "document";
 }
 
 /** What the agent answers: the object (unchecked: the module validates it), or a refusal for a pasted AI key. */
@@ -471,7 +476,9 @@ export interface KitAgent {
   propose(request: KitProposalRequest): Promise<KitProposalOutcome>;
   /**
    * One element written by Koklo (KO-702), for an operation declared with `asksKoklo`. Throws an `Invalid`
-   * (`kit.error.agentUnavailable`, `kit.error.aiBudgetReached`, `kit.error.agentFailed`) when it cannot answer.
+   * (`kit.error.agentUnavailable`, `kit.error.aiBudgetReached`, `kit.error.agentRefused` when the provider refused the
+   * call, `kit.error.agentTooLong` when the answer did not fit its budget or time, `kit.error.agentFailed`) when it
+   * cannot answer.
    */
   draft?(request: KitDraftRequest): Promise<KitDraftOutcome>;
 }

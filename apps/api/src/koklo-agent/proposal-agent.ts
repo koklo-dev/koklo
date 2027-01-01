@@ -1,6 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { type Database, pgCredentialLookup, routingStoreOf } from "@koklo/db";
-import type { AiEventSink, AiUsage, LlmProvider, LlmProviderId } from "@koklo/domain";
+import {
+  type AiEventSink,
+  type AiUsage,
+  LlmAuthError,
+  LlmBudgetExceededError,
+  LlmContextTooLongError,
+  type LlmProvider,
+  type LlmProviderId,
+  LlmQuotaExceededError,
+  LlmRateLimitedError,
+  LlmRefusedError,
+  LlmTimeoutError,
+} from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
 import {
   Invalid,
@@ -13,6 +25,7 @@ import {
   AiCapReachedError,
   AiNotConfiguredError,
   completerFor,
+  DRAFT_BUDGETS,
   type MonthlyBudget,
   PROPOSAL_BUDGETS,
   runDraft,
@@ -66,6 +79,19 @@ const completerOf = (options: ProposalAgentOptions, scope: ProposalScope, usage:
     usage,
   );
 
+/** The provider said no: its key, its quota, its rate or its rules (KO-805: "the provider refused"). */
+const refusedByProvider = (error: unknown) =>
+  error instanceof LlmAuthError ||
+  error instanceof LlmQuotaExceededError ||
+  error instanceof LlmRateLimitedError ||
+  error instanceof LlmRefusedError;
+
+/** The answer did not fit: cut by the output cap, past the call's time, or a prompt too long for the model. */
+const tooLong = (error: unknown) =>
+  error instanceof LlmTimeoutError ||
+  error instanceof LlmContextTooLongError ||
+  (error instanceof LlmBudgetExceededError && error.limit !== "cost");
+
 const noKey = (error: unknown) =>
   new Invalid({
     key: "kit.error.agentUnavailable",
@@ -114,9 +140,10 @@ export function proposalAgentOf(options: ProposalAgentOptions, scope: ProposalSc
 
     /**
      * One element Koklo writes (KO-702, an `asksKoklo` operation): the agent core's `runDraft` with the organization's
-     * credential, within its monthly budget. The budget running out stays `AiCapReachedError` (the doors answer it with
-     * `kit.error.aiBudgetReached`); a provider that fails or answers out of shape is `kit.error.agentFailed`, so the
-     * module keeps what it had and says why.
+     * credential, within its monthly budget and the draft's own budget by size (`DRAFT_BUDGETS`). The budget running
+     * out stays `AiCapReachedError` (the doors answer it with `kit.error.aiBudgetReached`); a provider that refuses is
+     * `kit.error.agentRefused`, an answer too long for the call `kit.error.agentTooLong` (KO-805), any other failure or
+     * an answer out of shape `kit.error.agentFailed`, so the module keeps what it had and says why.
      */
     async draft(request): Promise<KitDraftOutcome> {
       const usage = USAGE_OF_MODULE[request.module] ?? DEFAULT_USAGE;
@@ -129,7 +156,7 @@ export function proposalAgentOf(options: ProposalAgentOptions, scope: ProposalSc
           sources: request.sources ?? [],
           replaces: request.replaces,
           schema: request.schema,
-          budget: CALL_BUDGET,
+          budget: DRAFT_BUDGETS[request.size === "document" ? "document" : "element"],
           correlationId: randomUUID(),
         });
         if (result.status === "refused") {
@@ -144,6 +171,20 @@ export function proposalAgentOf(options: ProposalAgentOptions, scope: ProposalSc
       } catch (error) {
         if (error instanceof AiNotConfiguredError) throw noKey(error);
         if (error instanceof AiCapReachedError || isKitError(error)) throw error;
+        if (refusedByProvider(error)) {
+          throw new Invalid({
+            key: "kit.error.agentRefused",
+            message: "The AI provider refused the call.",
+            cause: error,
+          });
+        }
+        if (tooLong(error)) {
+          throw new Invalid({
+            key: "kit.error.agentTooLong",
+            message: "Koklo's answer did not fit the call's budget or time.",
+            cause: error,
+          });
+        }
         logger.warn(
           { module: request.module, organizationId: scope.organizationId, error: String(error) },
           "koklo draft failed",

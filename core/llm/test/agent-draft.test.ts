@@ -1,14 +1,27 @@
-import { llmCredential, trusted } from "@koklo/domain";
+import {
+  LlmBudgetExceededError,
+  LlmRefusedError,
+  type LlmResponse,
+  llmCredential,
+  trusted,
+} from "@koklo/domain";
 import { FakeLlm } from "@koklo/domain/testing";
 import { describe, expect, it } from "vitest";
 import {
+  DRAFT_BUDGETS,
   DRAFT_PURPOSE,
   type DraftRequest,
   type ProposalCompleter,
   runDraft,
   SOURCE_LEFT_OUT_MESSAGE_KEY,
 } from "../src/index.ts";
-import { KOKLO_PROPOSAL_ANSWERS, SIMULATED_MODEL, SimulatedLlm } from "../src/testing/index.ts";
+import {
+  DRAWING_INSTRUCTIONS_MARK,
+  KOKLO_PROPOSAL_ANSWERS,
+  SIMULATED_MODEL,
+  SimulatedLlm,
+  sheetOf,
+} from "../src/testing/index.ts";
 
 const BUDGET = {
   maxOutputTokens: 4000,
@@ -104,6 +117,66 @@ describe("runDraft (KO-702)", () => {
   it("refuses an answer that is not a JSON object", async () => {
     const { complete } = scripted(["not", "an", "object"]);
     await expect(runDraft(complete, base)).rejects.toThrow();
+  });
+
+  it.each([
+    ["max-tokens", LlmBudgetExceededError],
+    ["refusal", LlmRefusedError],
+  ] as const)("says an answer stopped by %s with its typed error (KO-805)", async (stop, type) => {
+    const complete: ProposalCompleter = async () =>
+      ({
+        output: undefined,
+        stop,
+        usage: { inputTokens: 1, outputTokens: 1 },
+        provider: "anthropic",
+        model: "m",
+      }) as unknown as LlmResponse;
+    await expect(runDraft(complete, base)).rejects.toBeInstanceOf(type);
+  });
+
+  it("gives a long document a larger budget than one element, within the domain's ceilings (KO-805)", () => {
+    expect(DRAFT_BUDGETS.document.maxOutputTokens).toBeGreaterThan(
+      DRAFT_BUDGETS.element.maxOutputTokens,
+    );
+    expect(DRAFT_BUDGETS.document.maxOutputTokens).toBeLessThanOrEqual(32_000);
+    expect(DRAFT_BUDGETS.document.timeoutMs).toBeLessThanOrEqual(120_000);
+  });
+
+  it("draws the screen of the framed data on the simulated AI, with the charte's colours and every criterion (KO-805)", async () => {
+    const llm = new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS);
+    const complete: ProposalCompleter = (call) =>
+      llm.complete({
+        model: SIMULATED_MODEL,
+        credential: llmCredential("simulated-credential-01"),
+        prompt: call.prompt,
+        output: call.output,
+        budget: call.budget,
+        trace: call.trace,
+      });
+    const data = [
+      "# Screen S-06 · Paiement de l’acompte\nPurpose: L’acompte de 10 €, par Stripe.\nJourney: Réserver\n\n## Exact texts, in reading order\n- Payer maintenant\n\n## States to code\n- Carte refusée",
+      '# The charte\n## Colours\n- Prune: #5A2D55 (Boutons)\n- Rose: #F3D9D6\n- Crème: #FBF6F1\n- Or: #C08A3E\n- Encre: #1D1B1F\n## Fonts\n- Titles: "Fraunces", fallback Georgia\n- Text: "Inter", fallback system-ui',
+      "# Features and their acceptance criteria\n## F-016\n- F-016.1: Un acompte de 10 €.\n- F-016.2: Le reste au salon.",
+      "# Supports to draw, the main one first\n- phone: 390 px wide (main)\n- desktop: 1440 px wide",
+      "# Neighbouring screen S-07 · Confirmation (the screen after): not drawn yet",
+    ];
+    const result = await runDraft(complete, {
+      ...base,
+      moduleInstructions: trusted`You draw the mockup of one screen of a software product.`,
+      schema: {},
+      sources: data,
+    });
+    if (result.status !== "draft") throw new Error("expected a draft");
+    const documents = result.output.documents as Record<string, string>;
+    expect(Object.keys(documents)).toEqual(["phone", "desktop"]);
+    expect(documents.phone).toContain("--action: #5a2d55");
+    expect(documents.phone).toContain('data-criterion="F-016.2"');
+    expect(documents.phone).toContain('data-state="carte-refusee"');
+    expect(documents.phone).toContain("Payer maintenant");
+    expect(documents.phone).toContain('data-goto="S-07"');
+    expect(documents.desktop).toContain('content="width=1440"');
+    expect(DRAWING_INSTRUCTIONS_MARK).toBe("You draw the mockup of one screen");
+    expect(sheetOf(data.join("\n\n")).criteria).toHaveLength(2);
   });
 
   it("answers with the demo's design system on the simulated AI, and a soberer one when asked", async () => {
