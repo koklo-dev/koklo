@@ -834,6 +834,18 @@ button.ko-shell-crumb-badge--waiting:hover {
   color: var(--ko-muted);
 }
 
+/*
+ * Sections that share one header (KO-1265): the window draws it once above them, and hides it while none of them shows
+ * an entry. The block lays out as if its header and its sections stood in the sidebar themselves (a phone's strip too).
+ */
+.ko-shell-sidebar__shared {
+  display: contents;
+}
+
+.ko-shell-sidebar__shared:not(:has(.ko-shell-sidebar__item)) > .ko-shell-sidebar__items {
+  display: none;
+}
+
 .ko-shell-sidebar__item {
   display: flex;
   align-items: center;
