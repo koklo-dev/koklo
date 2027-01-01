@@ -22,6 +22,13 @@ requires: the instance refuses `mockups` without it; see [preview modules](../..
 | `mockups.mockup`   | `design/mockups/S-nn.yaml`           | the current revision: supports drawn, who drew it, when, the address, removals, check |
 | `mockups.document` | `design/mockups/S-nn/<support>.html` | the sanitized HTML drawn on one support (512 KB at most)                              |
 
+A screen changed for a later version keeps that version's mockup in the version's own folder (KO-810):
+`design/mockups/v0.2.0/S-14.yaml` (it says `evolution: "0.2.0"`) and `design/mockups/v0.2.0/S-14/<support>.html`. A
+mockup is an HTML document the spec's evolutions cannot carry, so it is not plannable itself: it follows its screen's
+versions (ADR 0003). Read at a version, a screen's mockup is the one of the highest version folder at or below it, else
+its own (`mockupAt`, `src/domain/stored.ts`; `mockupVersionAt`, `src/domain/versions.ts`). Nothing moves these folders
+when a version is renumbered, deleted or signed yet (KO-1248).
+
 The codecs are `mockupCodec` and `mockupDocumentCodec` in `core/sync` (design specs: synced while the Design is
 previewed; writing the first mockup raises a project at `spec_version: 4` to 5); the schemas are `MockupSchema` and
 `MockupDocumentSchema` in `core/spec-format` (`mockup.ts`). The format is described in the
@@ -36,7 +43,12 @@ revision (yaml + the documents that changed, in the caller's spec transaction; t
 document) with Koklo's check of every support of the revision (below), emits `mockups.revised` (screen, revision, supports, drawer's kind, how much was removed) and sets the screen
 back to `to_review` through `design.markScreenDrawn`, called before the spec writes (`ctx.call` runs it in its own
 transaction, which would wait on the caller's spec lock; so the save is not atomic until KO-1236). It returns the check, for the push to print it (KO-804)
-and Koklo to retry on it (KO-805). The client's validation (`validated`, KO-808) is carried over to the next revision:
+and Koklo to retry on it (KO-805). With `versionId` (KO-810), `design.markScreenDrawn` decides the version the revision
+is for: the one asked when the screen changes for it, the next open version when the screen's own is locked (its Design
+frozen or signed: a retouch after the freeze is a change for the next version), else the screen's own; the revision is
+written in that version's folder, the supports not redrawn copied from the mockup read at that version, and the check
+is made against `design.brief` at that version. The results and `mockups.revised` carry `versionId` (null for the
+screen's own). The client's validation (`validated`, KO-808) is carried over to the next revision:
 it stays the validation of the revision it names, and a screen she validated then redrawn or retouched goes back to
 `to_review`, then to her when the team sends it again.
 
@@ -78,7 +90,12 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
 - `mockups.mockup` (read, `design.read`, KO-802): a screen's current mockup (`screen`), or `null` before it is drawn:
   its revision, supports, who drew it and pushed it, when, the page's address, what was removed, Koklo's check, and
   per support its HTML, sanitized again as it is read (`drawn`), or `tooLarge` with its size. The client is refused
-  (her own read comes with KO-808).
+  (her own read comes with KO-808). `versionId` (KO-810) reads the mockup drawn for that version, or the one it
+  follows; `mockup.versionId` says which folder it came from (null: the screen's own).
+- `mockups.compare` (read, `design.read`, KO-810): for `screenIds` (at most 200), each screen's mockup at `from` and at
+  `to` on its main support (support, width, sanitized HTML or null when too large, address, revision), and whether
+  they differ. The Design's `design.diff` calls it to give a screen's mockup before and after to Versions' Changes tab
+  (Kit contract `versionDiffChange.mockup`). The client is refused.
 - `mockups.check` (read, `design.read`, KO-803): Koklo's check stored with a screen's current revision (`revision`
   left out, or the current one; an earlier one is refused, `mockups.error.noRevision`: it is in the spec's history),
   `null` for a revision saved before the check existed. A screen not drawn is refused (`mockups.error.notDrawn`), so
@@ -210,6 +227,15 @@ so the development stack and the design journey draw S-06 "Paiement de l'acompte
 
 Every write emits `mockups.drawingChanged` (the session, its screen, state and number of steps), which reaches the
 open windows live (`module.event` on `/events`): the Agent tab follows the steps without reloading.
+
+### Versions (KO-810)
+
+`mockups.push`, `mockups.retouch`, `mockups.askRetouch`, `mockups.draw`, `mockups.check`, `mockups.sendToClient` and
+`mockups.screens` take an optional `versionId` (such as `0.2.0`): the screen is read, drawn, checked or sent as that
+version has it, and the save goes where `design.markScreenDrawn` says (above). On a locked version with no later open
+version, a retouch is refused (`design.error.noLaterVersion`). The client's operations (`mockups.clientScreen`,
+`mockups.validate`, `mockups.requestChange`, the Avis words), `koklo design push` and the drawing sessions read the
+screen's own mockup only (KO-1249).
 
 ## Window
 

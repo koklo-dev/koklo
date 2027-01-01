@@ -743,7 +743,7 @@ error, dark.
 
 ### KO-810 · Show the mockup in the Design and follow it across versions
 
-**Module** `design`, `mockups`, `versions` · **Size** M · **Status** To do · **Depends on** KO-806
+**Module** `design`, `mockups`, `versions` · **Size** M · **Status** In review · **Depends on** KO-806
 
 **Screens**: `FinDesign` (banner "L'écran … est dessiné"), `FinDesignFiche` (the mockup), `FinDesignV2`, the Changes
 tab (before and after of a screen).
@@ -768,6 +768,47 @@ changes.
 **States to cover**: not drawn, drawn, changed in a later version, dark.
 
 **Operations**: `design.brief` (read, extended), `mockups.mockup` with `versionId`.
+
+**Built** (decisions to confirm with Jo):
+- **Where a later version's mockup lives.** A mockup is not made plannable: an HTML document cannot carry the spec's
+  `planned_for` and evolutions, and a mockup belongs to its screen. A screen changed for a later version keeps that
+  version's mockup in the version's own folder, `design/mockups/v0.2.0/S-14.yaml` (it says `evolution: "0.2.0"`) and
+  `design/mockups/v0.2.0/S-14/<support>.html`, every support of the revision (those not redrawn copied). Read at a
+  version, a screen's mockup is the one of the highest version folder at or below it, else its own (`mockupAt`,
+  `modules/mockups/src/domain/stored.ts`). The format stays at `spec_version: 5` (an optional field and folder; the
+  codecs in `core/sync` know them). Nothing moves the folders when a version is renumbered, deleted or signed (KO-1248).
+- **The Design decides the version.** `design.markScreenDrawn` and `design.markScreenSent` take `versionId`: the state
+  goes on the screen's evolution for that version when it is above the screen's own; when the screen's own version is
+  locked (its Design frozen, or signed), on the next open version; with none, `design.error.noLaterVersion`. The save
+  (`saveMockup`) calls it first and stores the revision where it says (`versionId` in the results and in
+  `mockups.revised`). So on a frozen v0.1.0 a retouch of S-06 becomes S-06's change for v0.2.0, to review, then sent to
+  Marie for v0.2.0, S-06 staying validated in v0.1.0. `mockups.mockup`, `push`, `retouch`, `askRetouch`, `draw`,
+  `check`, `sendToClient` and `screens` take `versionId`; the client's operations, `koklo design push` and the drawing
+  sessions read the screen's own mockup only (KO-1249).
+- **Changes tab.** New read `mockups.compare` (`from`, `to`, `screenIds`): each screen's main support at both versions
+  and whether they differ. `design.diff` calls it (by id, no import) and adds the field `mockup` with both sides; the
+  Kit contract `versionDiffChange` gains an optional `mockup: { before, after }` (support, width, sanitized HTML, address,
+  revision). The list says "La maquette"; the before/after page draws both documents side by side in the shared
+  sandboxed renderer (`MockupFrame`, `@koklo/ui`), and the lines only when something else changed too.
+- **Design screens.** The sheet draws the mockup of its main support scaled to the column (`data-mockup="drawn"`), its
+  Maquette row "Version 2, téléphone et ordinateur, chez Marie" (or "à relire", "validée par Marie"). The overview's
+  `drawn` (`design.overview`) is the screen to review drawn last at the version followed, read through `mockups.mockup`:
+  the banner "L’écran Vos coordonnées est dessiné", "Claude Code l’a dessiné sur le poste de Léa, sur téléphone et
+  ordinateur. Relisez-le avant de l’envoyer à Marie." (a person: "Awa l’a retouché…"), and "Ouvrir dans Maquettes"
+  where the desktop holds the Mockups app. Checked by eye in light, dark and at 800 px.
+- **Freeze reachable.** `apps/api/test/mockups.integration.test.ts` runs it with real operations: every screen pushed,
+  sent and validated by Marie, the overview says `canFreeze`, `framing.freeze` freezes the Design, a retouch is refused
+  until v0.2.0 exists, then saved for v0.2.0; `versions.diff` lists S-06 with field `mockup` and both sides, and
+  `design.screens` at v0.2.0 reads S-06 with Marie while v0.1.0 keeps it validated.
+- **Boards.** FinDesign: the banner is a drift for the full width only (its words, sizes and height match), "Comment
+  se fait le Design" compared at the board's place. FinDesignFiche: the phone is a drift (KO-1226, the board draws
+  S-04's page with taller rows than the shared sample), the table a full-width drift. FinChangementsS11 moves to
+  compared (demo state `versionsChangeS11`): the phones are drifts (the shared frame's thinner edge, no green ring on
+  the changed bubble), as are the line without "· suit F-020" and the phones' lower part with the captions one scroll
+  down (KO-1247). FinChangements lists S-11 ("La maquette" where the board says "Le texte du SMS"). FinDesignV2 is
+  unchanged.
+- **Follow-ups**: KO-1247 (mark what changed; "suit F-020"; the phone's height), KO-1248 (later mockups when versions
+  change), KO-1249 (the client side and the CLI for a later version), KO-1226 extended to FinDesignFiche's phone.
 
 ---
 

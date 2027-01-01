@@ -129,7 +129,10 @@ The window's pages (`pathInUrl`: the page is in the address):
   one element. Back to the list, "F-020 · Recevoir un rappel par SMS la veille", where it sits and "demandée par Marie
   le 8 févr.", its change, then its lines in each version ("Dans v0.1.0 · en ligne", "Dans v0.2.0 · en cadrage"): the
   removed line struck on red, the new one bold on green, each named for a screen reader. "Ce que ce changement touche
-  aussi" is left out until a module links an element to a feature (KO-1216).
+  aussi" is left out until a module links an element to a feature (KO-1216). A screen whose mockup changed
+  (`FinChangementsS11`, KO-810: field `mockup`, "La maquette" in the list) shows its main support's document in each
+  version side by side, in the shared sandboxed renderer of `@koklo/ui`, captioned "v0.1.0 · en ligne" and "v0.2.0 · en
+  cadrage"; its lines show under them only when something else changed too.
 - A signed version (`FinVersionsSignee`, KO-605): the steps say "signée le 9 févr." and "à découper en tickets", the
   card "Signée par Marie le 9 févr." says its content no longer moves and that any change goes to the next version
   (its number, or "une version suivante"), and the tag line (KO-606) says "Version signée : Koklo a posé le repère
@@ -181,10 +184,10 @@ draws them. A planned go-live date comes with Delivery (KO-1213):
 "Mise en ligne" says "à prévoir" until then.
 
 Each board of this module (`FinVersions*`, `FinParToutes`, `FinParNouvelle`, `FinParV3`, `FinParPlusTard`,
-`FinParMenu`, `FinParBureauV2`, `FinParSombre`, `FinChangements`, `FinChangementsF020`, `FinChangementsSombre`, and
+`FinParMenu`, `FinParBureauV2`, `FinParSombre`, `FinChangements`, `FinChangementsF020`, `FinChangementsSombre`,
+`FinChangementsS11` (KO-810: the phones and the line under the title are drifts, KO-1247), and
 Marie's `FinParMarieGroupe` and `FinParMarieSombre`) is compared by `pnpm e2e:screens` in its demo state (regions and
-declared drifts in `docs/screens/index.json`, follow-ups in KO-1207, KO-1211, KO-1213, KO-1215 and KO-1216);
-`FinChangementsS11` waits for the Design and Mockups modules (sprints 7 and 8).
+declared drifts in `docs/screens/index.json`, follow-ups in KO-1207, KO-1211, KO-1213, KO-1215, KO-1216 and KO-1247).
 `e2e/journey/validation.spec.ts` runs the review and validation journey against the real API (KO-509), and
 `e2e/journey/versions.spec.ts` the versions journey (KO-609): v0.2.0 opened from "Nouvelle version", a change planned
 in it from a feature's sheet, Marie's signature of v0.1.0, the `spec-v0.1.0` tag set by the worker on the stack's local

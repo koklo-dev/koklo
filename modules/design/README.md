@@ -62,7 +62,11 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
 - `design.overview` (read, `design.read`): what the overview shows. It gives `empty`, the design system's state, steps
   and colours, the supports, the list's state, the screen counts (total, validated, with the client, to review; set-aside
   screens left out) and the journeys with their counts. It also gives the current version, the version the Design is
-  frozen for, the client's first name (from the design system's validation) and the logo.
+  frozen for, the client's first name (from the design system's validation) and the logo. `drawn` (KO-810) is the
+  screen to review drawn last at the version followed, read through `mockups.mockup` (no import of the module): its
+  number and title, who drew it (an agent, Koklo or a person), who pushed it and the supports drawn; null where none is
+  or the Mockups app is off. The overview shows it as the banner "L’écran Vos coordonnées est dessiné" with "Ouvrir dans
+  Maquettes" where the person's desktop holds the Mockups app.
 - `design.system` (read, `design.read`): the whole design system, null while there is none. It also gives the client's
   first name, her change requests (KO-703) and `product`, the client's company (`Charte de Salon Lumière`, KO-704; read
   from the project's people, null when she has none).
@@ -88,13 +92,18 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   to `to_review` ("À relire"). The Mockups module calls it, last, when it saves a revision (`saveMockup`). A missing or
   still proposed screen is `design.error.noScreen`, a set-aside one `design.error.screenDismissed`, a locked Design
   refused as the other writes; the client is refused. It gives the state before and whether it changed, and logs
-  "Écran S-05 à relire : sa maquette est redessinée" when it did.
+  "Écran S-05 à relire : sa maquette est redessinée" when it did. With `versionId`, or once the screen's own version is
+  locked (its Design frozen, or signed), the screen changes for a later version instead (KO-810): the state is written
+  on its evolution for the version asked when that is above the screen's own, else for the next open version
+  (`design.error.noLaterVersion` when there is none). It gives that `versionId` (null for the screen itself), for the
+  Mockups module to store the mockup in that version's folder, and logs "… pour v0.2.0".
 - `design.markScreenSent` (write, `design.write`, KO-806): the team sent a reviewed screen to the client, so a screen
   `to_review` goes to `with_client` ("Chez Marie"); one already with her stays (`changed: false`). The Mockups module
   calls it from `mockups.sendToClient`, which first checks that every support the client validates on is drawn and
   then tells her. A screen to draw is `design.error.screenNotDrawn`, a validated one `design.error.screenValidated`,
   a missing one, a set-aside one and a locked Design refused as above; the client is refused. Nobody is told here. It
-  logs "Écran S-05 envoyé au client pour validation".
+  logs "Écran S-05 envoyé au client pour validation". `versionId` (KO-810) sends the screen's change for that version,
+  and a locked version's screen is sent for the next open one, as `design.markScreenDrawn` decides.
 - `design.markScreenValidated` and `design.markScreenChangeRequested` (write, `design.validate`, KO-808): the client
   validated a screen with her (`with_client` to `validated`), or asked for a change (back to `to_review`, "À relire").
   The Mockups module calls them from `mockups.validate` and `mockups.requestChange`, which keep her validation and her
@@ -103,7 +112,9 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   locked Design refused as above. Both are logged.
 - `design.brief` (read, `design.read`, KO-709, `src/operations/brief.ts`): a screen's sheet as structured data, what
   the coding agent receives. The screen (number, title, purpose, journey, state, `plannedFor`, and `baseVersion` and
-  `locked` for an edit), the mockup (`not_drawn` until the Mockups app stores one, sprint 8) with the supports kept,
+  `locked` for an edit), the mockup (`not_drawn` until the Mockups app stores one; once drawn, `drawn` with its revision
+  and each support's sanitized HTML, read through `mockups.mockup` at the version read, KO-804, KO-810) with the
+  supports kept,
   the first one first, the components it names, each with its role and whether the design system holds one of that name
   (`Liste déroulante` is expected, not in the charte), the system's revision, state and colours, the exact texts, the
   states to code, the data shown (`from: "screen"`: the screen's own list; the Data spec is not written in Koklo yet),
@@ -118,7 +129,9 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   "design" }`, the Kit contract of KO-607). It compares the screens of two versions (a signed one as its snapshot has
   them): new, modified and retired screens, by journey, a screen's features as its items (`unit: "feature"`) and its
   own fields (`purpose`, `journey`, `states`, `data`, `notes`, `title`). A row opens `/screen/S-nn?at=<version>`. The
-  Versions app's Changes tab shows them as it shows features, without importing the module.
+  Versions app's Changes tab shows them as it shows features, without importing the module. A screen whose mockup
+  differs between the two versions (`mockups.compare`, KO-810) has the field `mockup` and its main support's document
+  on each side (`mockup.before`, `mockup.after`, null where it is not drawn), which the Changes tab draws side by side.
 - `design.journeys` (read, `design.read`): the journeys in order, with their live screens and counts.
 - `design.setSupports` (write, `design.write`, KO-706): the supports the screens are drawn and validated on. For each
   support named (phone, desktop, tablet): its priority (`first`, `then`, `excluded`), whether the client validates every
@@ -304,9 +317,10 @@ light, dark and at phone width.
 `/screen/$screen` (`src/ui/app/sheet.tsx`, board `FinDesignFiche`) reads `design.brief` (as a later version has it
 with `?at=0.2.0`, from the Changes tab, or `?for=`): "S-04 · Réserver · prévu pour v0.1.0" (`Plus tard`, `· tel qu’en
 v0.2.0`) with the screen's state as a chip ("Chez Marie", "À relire", "Validé par Marie"…), the title and purpose, the
-mockup on the main support and "Ce que l’agent de code reçoit": Maquette ("Pas encore dessinée, téléphone et
-ordinateur"), Composants de la charte, Textes exacts ("9 textes, dont « Choisissez un créneau » et « Continuer »": the
-count, the first and the last), États à coder, Données affichées, Fonctionnalités ("F-004, F-005, F-006 · 8 critères",
+mockup on the main support (once drawn, its document in the shared sandboxed renderer of `@koklo/ui`, KO-810; else
+"Pas encore dessiné" in an empty frame) and "Ce que l’agent de code reçoit": Maquette ("Pas encore dessinée, téléphone
+et ordinateur"; drawn, "Version 2, téléphone et ordinateur, chez Marie"), Composants de la charte, Textes exacts
+("9 textes, dont « Choisissez un créneau » et « Continuer »": the count, the first and the last), États à coder, Données affichées, Fonctionnalités ("F-004, F-005, F-006 · 8 critères",
 the ids alone when the Functional spec cannot count them) and Selon le support ("Téléphone : … Ordinateur : …"). What is
 not said yet reads "Pas encore dit". Then the command `koklo design pull S-04` "ou par le serveur MCP, avec les droits de
 la personne", and "À la pull request, un écart de plus de 4 px avec cet écran bloque."
@@ -455,7 +469,9 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
 - `pnpm seed --state design-accepted` writes board `FinDesignPropositionAcceptee`'s Design: the system accepted by Léa,
   not sent yet. `design-sent` has it sent by Awa. `design-change-requested` adds Marie's request ("Le rose poudré est un
   peu pâle…").
-- `/dev/shell?open=design` opens the window on the same data (`designOverview` in `e2e/screens/demo-states.ts`),
+- `/dev/shell?open=design` opens the window on the same data (`designOverview` in `e2e/screens/demo-states.ts`), with
+  the banner of S-05 drawn (KO-810; `&design=sheet` draws S-04's version 2 in its sheet, from the Mockups module's
+  sample),
   `&design=empty` before anything is proposed (`designEmpty`), and `&design=proposed` on the proposed system
   (`designProposition`, opened at `/system`); proposing again and Écarter act in memory there. `&design=accepted`
   (`designPropositionAcceptee`), `&design=sent` and `&design=change` show the accepted system, the system with Marie and
@@ -505,6 +521,13 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
 
 ## Boards
 
+- `FinDesign` (demo state `designOverview`, KO-701, KO-810): compared. The banner "L’écran Vos coordonnées est dessiné"
+  shows (S-05 drawn by Léa's Claude Code); its words, sizes and height match the board, the region a drift for the
+  full width (its button stays at the window's end). "Comment se fait le Design" is compared at the board's place.
+- `FinDesignFiche` (demo state `designFiche`, KO-709, KO-810): compared. S-04's version 2 is drawn on the phone and the
+  Maquette row says "Version 2, téléphone et ordinateur, chez Marie"; the phone is a drift (KO-1226: the board draws
+  S-04's page with taller rows than the shared sample), the table a drift for the full width.
+- `FinDesignV2` (KO-708): compared, unchanged by KO-810.
 - `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre` (KO-808): compared. The back button, title and purpose,
   and the buttons (or the validated line) match where they now stand (`one-window-rule`: 20 px further left). The two
   frames are drifts (KO-1226: the board draws S-04 in other fonts), the top bar's badge and the dock as in
