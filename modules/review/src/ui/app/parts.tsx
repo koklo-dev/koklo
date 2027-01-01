@@ -1,7 +1,7 @@
 import type { ReviewGroups } from "@koklo/kit";
 import { Button, Icon, Pagination, SearchField, SearchNoResults, Table } from "@koklo/ui";
 import type { ReactNode } from "react";
-import { type Messages, paginationLabels } from "./labels.ts";
+import { type Messages, paginationLabels, shownId } from "./labels.ts";
 import {
   ACTIONS,
   ELLIPSIS,
@@ -134,6 +134,15 @@ const STATES = {
   modified: { label: "review.state.modified", color: "var(--ko-green-text)" },
 } as const satisfies Record<ReviewItem["state"], { label: keyof Messages; color: string }>;
 
+/**
+ * The number column: as wide as the boards draw it for `F-004`, wider for an engine deliverable's keys (`rendez_vous`,
+ * KO-1306) so that none is cut.
+ */
+const numberWidth = (items: readonly ReviewItem[]): string => {
+  const longest = Math.max(0, ...items.map((item) => shownId(item.id).length));
+  return `${Math.max(102, Math.ceil(60 + 8.5 * longest))}px`;
+};
+
 /** The proposals of a group, or those the words found (board FinRelectureGroupe), ten a page. */
 export function ProposalsTable({
   items,
@@ -169,8 +178,8 @@ export function ProposalsTable({
             {
               id: "number",
               header: m["review.group.colNumber"](),
-              width: "102px",
-              cell: (item) => <span style={NUMBER}>{item.id}</span>,
+              width: numberWidth(items),
+              cell: (item) => <span style={NUMBER}>{shownId(item.id)}</span>,
             },
             {
               id: "proposal",

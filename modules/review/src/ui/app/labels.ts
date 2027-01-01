@@ -7,6 +7,15 @@ export type Messages = ReturnType<typeof bindMessages<typeof reviewMessages>>;
 export const nameOf = (m: Messages, id: ReviewableDeliverable): string =>
   m[`review.deliverable.${id}`]();
 
+/**
+ * A proposal's number as the team reads it: `F-016`, or an engine deliverable's item key without its section
+ * (`tables.rendez_vous` reads `rendez_vous`, KO-1306).
+ */
+export const shownId = (id: string): string => {
+  const dot = id.indexOf(".");
+  return dot > 0 ? id.slice(dot + 1) : id;
+};
+
 export const paginationLabels = (m: Messages, navigation: string) => ({
   navigation,
   previous: m["review.page.previous"](),
