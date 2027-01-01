@@ -219,6 +219,13 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
     expect(isModuleEnabled("technical", ["framing"])).toBe(false);
     expect(isModuleEnabled("technical", ["framing", "technical"])).toBe(true);
   });
+
+  it("turns Architecture on with the framing whose folder opens it (KO-1310)", () => {
+    expect(previewModulesOf("framing,architecture")).toEqual(["framing", "architecture"]);
+    expect(() => previewModulesOf("architecture")).toThrow(/"architecture" needs "framing"/);
+    expect(isModuleEnabled("architecture", ["framing"])).toBe(false);
+    expect(isModuleEnabled("architecture", ["framing", "architecture"])).toBe(true);
+  });
 });
 
 describe("isSignable and nextAbove (KO-605)", () => {
