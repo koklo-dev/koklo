@@ -1,5 +1,5 @@
 /**
- * Koklo draws a screen (KO-805, "Dessiner avec Koklo"): with the organization's AI, Koklo reads the screen's brief (the
+ * Koklo draws a screen (KO-805, `Dessiner avec Koklo`): with the organization's AI, Koklo reads the screen's brief (the
  * charte, the features and their criteria, the data, the neighbouring screens' mockups) and writes the HTML of each
  * support kept. The drawing is a drawing session by Koklo (`mockups_drawings`, drawer `koklo`): the Agent tab says
  * "Koklo dessine" with its steps, live, as for a local agent (KO-804). The result goes through `saveMockup` (sanitizer,
@@ -218,7 +218,7 @@ function sheetOf(brief: BriefRead): DrawSheet {
   };
 }
 
-/** The steps of what Koklo read: "A lu la charte validée", "A lu F-016, F-011 et 5 critères", the neighbours. */
+/** The steps of what Koklo read: `A lu la charte validée`, "A lu F-016, F-011 et 5 critères", the neighbours. */
 function readSteps(m: Words, brief: DrawBrief, charteValidated: boolean): Step[] {
   const { charte, features, neighbours } = brief;
   const criteria = features.reduce((sum, feature) => sum + (feature.criteria?.length ?? 0), 0);

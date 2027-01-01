@@ -5,6 +5,8 @@ import type { MockupScreen } from "../../domain/screens.ts";
 import type { DrawingRead } from "../../operations/drawings.ts";
 import type { Messages } from "./words.ts";
 
+/** The command a local agent runs to send its drawing: not a text to translate. */
+const pushCommand = (screen: string) => `koklo design push ${screen}`;
 /** The Settings app, whose Agents page makes a personal agent token (KO-709). */
 const SETTINGS_APP = "settings";
 
@@ -91,7 +93,7 @@ export function useDrawing(screenId: string | undefined) {
   return { drawing, reload: read.reload };
 }
 
-/** "Dessiner avec Koklo" (KO-805) on the window: idle, Koklo drawing a screen, or why it could not. */
+/** `Dessiner avec Koklo` (KO-805) on the window: idle, Koklo drawing a screen, or why it could not. */
 export type KokloDraw =
   | { readonly kind: "idle" }
   | { readonly kind: "running"; readonly screen: string; readonly since: string }
@@ -256,8 +258,8 @@ export function AgentBrief({
 
 /**
  * The bottom of the Agent tab of a screen to draw (board FinMaquettesADessiner): the person's local agents (her agent
- * tokens, KO-709) and "Lancer le dessin", which opens a drawing session for the one chosen; without a token, how to
- * make one. "Dessiner avec Koklo" (KO-805) has Koklo draw the screen with the organization's AI; when it cannot, the
+ * tokens, KO-709) and `Lancer le dessin`, which opens a drawing session for the one chosen; without a token, how to
+ * make one. `Dessiner avec Koklo` (KO-805) has Koklo draw the screen with the organization's AI; when it cannot, the
  * tab says why in Koklo's words, with the Settings when there is no AI key.
  */
 export function AgentLaunch({
@@ -271,7 +273,7 @@ export function AgentLaunch({
   onStarted(): void;
   /** Koklo's drawing of this window (KO-805). */
   koklo: KokloDraw;
-  /** "Dessiner avec Koklo". */
+  /** `Dessiner avec Koklo`. */
   onDraw(): void;
   m: Messages;
 }) {
@@ -646,7 +648,7 @@ export function DrawingCard({
             color: "var(--ko-text)",
           }}
         >
-          {`koklo design push ${drawing.screen}`}
+          {pushCommand(drawing.screen)}
         </code>
       )}
     </div>

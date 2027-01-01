@@ -13,7 +13,7 @@ import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-desig
  * `&mockups=drawing` opens S-05 while Claude Code draws it on Léa's machine (board FinMaquettesEnCours), its steps
  * reported, nothing pushed yet; `&mockups=silent` the same session with no step for 42 minutes; `&mockups=noagent` has
  * no agent token. KO-805: `&mockups=koklo` opens S-06 while Koklo draws it at Awa's request, its steps reported;
- * `&mockups=nokey` answers "Dessiner avec Koklo" as an organization without an AI key; elsewhere Koklo's drawing
+ * `&mockups=nokey` answers `Dessiner avec Koklo` as an organization without an AI key; elsewhere Koklo's drawing
  * answers after a moment and, the demo keeping nothing, leaves the screen as it was.
  */
 export type MockupsDemo =
