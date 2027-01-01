@@ -15762,9 +15762,30 @@
       "tickets": ["KO-809"],
       "source": "engine",
       "variants": ["light"],
-      "status": "pending",
+      "seedState": "mockups-avis",
+      "demoState": "mockupsAvis",
+      "status": "compared",
+      "tolerance": 0.01,
       "reason": "Built in sprint 8 (Mockups).",
-      "ticket": "KO-809"
+      "ticket": "KO-809",
+      "regions": [
+        { "name": "top bar, Koklo mark and breadcrumb", "x": 20, "y": 16, "width": 695, "height": 44, "status": "compared" },
+        { "name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared" },
+        { "name": "left bar, the journeys and their screens, S-04 current", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn" },
+        { "name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn" },
+        { "name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared" },
+        { "name": "window trail Maquettes › S-04 · Choix du créneau", "x": 305, "y": 96, "width": 300, "height": 26, "status": "compared", "shift": { "x": -20 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "S-04, Choix du créneau and the chip Chez Marie", "x": 300, "y": 155, "width": 300, "height": 34, "status": "compared", "shift": { "x": -19 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "supports Téléphone (current), Ordinateur and Jouer", "x": 785, "y": 150, "width": 300, "height": 46, "status": "compared" },
+        { "name": "the screen bar's line", "x": 300, "y": 196, "width": 800, "height": 12, "status": "compared" },
+        { "name": "phone frame, S-04 drawn in it and pin 1 on Continuer", "x": 555, "y": 212, "width": 290, "height": 580, "status": "drift", "ticket": "KO-1226", "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it. The frame's edge and size are the board's, 10 px further left as the sidebar is inside the window; pin 1 is the board's dot (22 px, #0e7490, a white ring, its number in white), laid at the top right corner of Continuer where the hidden measuring copy puts the button. Follow-up: redraw the Mockups boards in the charte's own fonts" },
+        { "name": "pane tabs Agent, Retouche, Avis (current)", "x": 1120, "y": 150, "width": 240, "height": 50, "status": "compared" },
+        { "name": "Marie · hier · point 1", "x": 1160, "y": 206, "width": 170, "height": 26, "status": "compared" },
+        { "name": "her word, Léa · ce matin and the answer", "x": 1160, "y": 232, "width": 250, "height": 140, "status": "compared" },
+        { "name": "Résoudre at the end of the thread's first line", "x": 1335, "y": 206, "width": 75, "height": 26, "status": "drift", "ticket": "KO-1245", "reason": "the ticket lets the team mark a thread resolved and the board draws no control for it: a quiet underlined Résoudre (Rouvrir once resolved) ends the thread's first line. Follow-up: redraw the board with the resolve action" },
+        { "name": "the avatars of Marie and Léa", "x": 1124, "y": 206, "width": 36, "height": 140, "status": "drift", "ticket": "avatar-tone", "reason": "a person's avatar takes its tone from her name everywhere in Koklo (avatarToneOf, as in the Team app): Marie Lefèvre is amber and Léa Martin teal, the boards paint Marie teal and Léa pink (the shell demo sets their accounts' tones by hand). The initials, the size and the place are the board's" },
+        { "name": "Répondre and the note Marie laisse un mot…", "x": 1120, "y": 372, "width": 290, "height": 100, "status": "compared" }
+      ]
     },
     "FinMaquettesOrdinateur": {
       "title": "Maquettes · S-05 sur ordinateur",
