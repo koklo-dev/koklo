@@ -16,6 +16,7 @@ import {
 import { mockups } from "@koklo/mockups";
 import { review } from "@koklo/review";
 import { team } from "@koklo/team";
+import { technical } from "@koklo/technical";
 import { versions } from "@koklo/versions";
 
 /** The modules this API serves. Empty until the first module is written with the Kit. */
@@ -28,6 +29,7 @@ export const installedModules: readonly AnyModule[] = [
   design,
   mockups,
   data,
+  technical,
   team,
 ];
 

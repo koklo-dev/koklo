@@ -34,6 +34,7 @@
     "@koklo/review": "workspace:*",
     "@koklo/sync": "workspace:*",
     "@koklo/team": "workspace:*",
+    "@koklo/technical": "workspace:*",
     "@koklo/versions": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@opentelemetry/api": "1.10.0",
