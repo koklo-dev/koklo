@@ -64,6 +64,8 @@ const pairs: [fg: string, bg: string][] = [
   ["on-ink", "ink"],
   ["on-koklo", "koklo"],
   ["on-danger", "danger"],
+  ["danger-text", "raised"],
+  ["danger-text", "sunken"],
   ["koklo-text", "raised"],
   ["koklo-text", "koklo-bg"],
   ["green-text", "green-bg"],

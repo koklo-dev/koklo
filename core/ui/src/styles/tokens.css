@@ -35,6 +35,8 @@
   /* States. */
   --ko-danger: light-dark(#c62828, #c93131);
   --ko-on-danger: #ffffff;
+  /* An error said in words: the danger red in light mode, a lighter red that reads on the dark surfaces (KO-811). */
+  --ko-danger-text: light-dark(#c62828, #fca5a5);
   --ko-green: light-dark(#16a34a, #4ade80);
   --ko-green-bg: light-dark(#e6f6ea, rgb(74 222 128 / 14%));
   --ko-green-text: light-dark(#166534, #86efac);

@@ -84,7 +84,7 @@ export function LogoPicker({
           {logo ? m["design.logo.set"]() : m["design.logo.none"]()}
         </p>
         {error ? (
-          <p role="alert" style={{ margin: 0, fontSize: 14, color: "var(--ko-danger)" }}>
+          <p role="alert" style={{ margin: 0, fontSize: 14, color: "var(--ko-danger-text)" }}>
             {error}
           </p>
         ) : null}

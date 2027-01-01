@@ -2001,7 +2001,7 @@ a.ko-shell-sync__label:hover {
 }
 
 .ko-shell-sync--error {
-  color: var(--ko-danger);
+  color: var(--ko-danger-text);
 }
 
 .ko-shell-sync--error .ko-shell-sync__dot {

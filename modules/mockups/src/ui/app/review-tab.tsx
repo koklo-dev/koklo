@@ -253,7 +253,7 @@ export function ReviewActions({
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       {refused ? (
-        <p role="alert" style={{ ...LINE, marginBlockEnd: 10, color: "var(--ko-danger)" }}>
+        <p role="alert" style={{ ...LINE, marginBlockEnd: 10, color: "var(--ko-danger-text)" }}>
           {refused}
         </p>
       ) : null}

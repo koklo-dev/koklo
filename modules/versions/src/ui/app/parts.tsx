@@ -748,7 +748,7 @@ export function SubmitDialog({
         />
         <p style={{ ...LEAD, fontSize: 14 }}>{m["versions.submit.note"]({ client: firstName })}</p>
         {form.error ? (
-          <p role="alert" style={{ margin: 0, color: "var(--ko-danger)" }}>
+          <p role="alert" style={{ margin: 0, color: "var(--ko-danger-text)" }}>
             {form.error}
           </p>
         ) : null}
@@ -950,7 +950,7 @@ export function AnswerDialog({
           />
           <p style={{ ...LEAD, fontSize: 14 }}>{m["versions.answer.note"]({ client })}</p>
           {error ? (
-            <p role="alert" style={{ margin: 0, color: "var(--ko-danger)" }}>
+            <p role="alert" style={{ margin: 0, color: "var(--ko-danger-text)" }}>
               {error}
             </p>
           ) : null}

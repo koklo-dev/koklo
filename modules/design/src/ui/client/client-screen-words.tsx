@@ -269,7 +269,7 @@ function WordField({
         }}
       />
       {failed ? (
-        <p role="alert" style={{ ...SMALL, fontSize: 13, color: "var(--ko-danger)" }}>
+        <p role="alert" style={{ ...SMALL, fontSize: 13, color: "var(--ko-danger-text)" }}>
           {m["design.clientScreen.wordFailed"]()}
         </p>
       ) : null}

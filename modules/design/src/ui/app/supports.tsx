@@ -174,7 +174,7 @@ function SupportSheet({
           <p
             id={ids.error}
             role="alert"
-            style={{ margin: 0, fontSize: 14, color: "var(--ko-danger)" }}
+            style={{ margin: 0, fontSize: 14, color: "var(--ko-danger-text)" }}
           >
             {failure}
           </p>

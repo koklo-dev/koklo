@@ -407,7 +407,7 @@ export function AgentLaunch({
           {failed ? (
             <p
               role="alert"
-              style={{ ...ITEM_LINE, marginBlockStart: 6, color: "var(--ko-danger)" }}
+              style={{ ...ITEM_LINE, marginBlockStart: 6, color: "var(--ko-danger-text)" }}
             >
               {m["mockups.agent.failed"]()}
             </p>
@@ -427,7 +427,7 @@ export function AgentLaunch({
       </Button>
       {kokloFailed ? (
         <div role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <p style={{ ...ITEM_LINE, color: "var(--ko-danger)" }}>
+          <p style={{ ...ITEM_LINE, color: "var(--ko-danger-text)" }}>
             {kokloFailure(m, kokloFailed.key)}
           </p>
           {kokloFailed.key === "kit.error.agentUnavailable" ||
@@ -648,7 +648,7 @@ export function DrawingCard({
           </div>
         ) : null}
         {failed ? (
-          <p role="alert" style={{ ...ITEM_LINE, marginBlockStart: 8, color: "var(--ko-danger)" }}>
+          <p role="alert" style={{ ...ITEM_LINE, marginBlockStart: 8, color: "var(--ko-danger-text)" }}>
             {m["mockups.drawing.actionFailed"]()}
           </p>
         ) : null}
