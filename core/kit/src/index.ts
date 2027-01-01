@@ -109,6 +109,7 @@ export {
   type DeliverableOverview,
   type DeliverableSectionDefinition,
   type DeliverableSectionKind,
+  type DeliverableSheetContext,
   type DeliverableSheetRow,
   type DeliverableTable,
   defineDeliverable,

@@ -86,8 +86,11 @@ export interface DeliverableItemDefinition {
   title?(data: ItemData): string;
   /** Its second line in lists; by default its `summaryField`, else nothing. */
   summary?(data: ItemData): string;
-  /** Its sheet's rows, as the item's page, the Review and the diff show it. */
-  sheet?(data: ItemData): readonly DeliverableSheetRow[];
+  /**
+   * Its sheet's rows, as the item's page, the Review and the diff show it. `context.group` is the title of its group
+   * (`Réservations`), null while it is in none.
+   */
+  sheet?(data: ItemData, context: DeliverableSheetContext): readonly DeliverableSheetRow[];
   /** Its table, when it holds one (a data table's fields). */
   table?(data: ItemData): DeliverableTable | null;
   /**
@@ -111,6 +114,11 @@ export interface DeliverableItemDefinition {
    * `keysOf(kind)` the keys of the items of a kind that exist now (deleted ones left out).
    */
   check?(data: ItemData, context: DeliverableCheckContext): void | Promise<void>;
+}
+
+/** What an item's sheet is given besides its data. */
+export interface DeliverableSheetContext {
+  readonly group: string | null;
 }
 
 /** What an item kind's `check` may read of the other items. */
@@ -407,9 +415,13 @@ export function defineDeliverable<const ModuleId extends string>(
     item.title?.(data) ?? (text(data[item.titleField ?? "title"]) || key);
   const summaryOf = (item: DeliverableItemDefinition, data: ItemData) =>
     item.summary?.(data) ?? (item.summaryField ? text(data[item.summaryField]) : "");
-  const sheetOf = (item: DeliverableItemDefinition, data: ItemData): ReviewSheet =>
+  const sheetOf = (
+    item: DeliverableItemDefinition,
+    data: ItemData,
+    group: string | null = null,
+  ): ReviewSheet =>
     reviewSheet.parse({
-      rows: (item.sheet?.(data) ?? []).map((row) => ({
+      rows: (item.sheet?.(data, { group }) ?? []).map((row) => ({
         label: row.label,
         value: row.value,
       })),
@@ -781,12 +793,13 @@ export function defineDeliverable<const ModuleId extends string>(
       ]);
       const row = rowOf(item, versions);
       const file = await ctx.spec.file(item.kind, item.key).catch(() => null);
+      const group =
+        (groups.sections[item.section.id] ?? []).find((known) => known.id === row.group) ?? null;
       return {
         item: row,
-        group:
-          (groups.sections[item.section.id] ?? []).find((group) => group.id === row.group) ?? null,
+        group,
         data: { ...item.data },
-        sheet: sheetOf(item.definition, item.data),
+        sheet: sheetOf(item.definition, item.data, group?.title ?? null),
         file,
         canWrite: canWrite && row.state !== "frozen",
       };
@@ -1306,7 +1319,7 @@ export function defineDeliverable<const ModuleId extends string>(
           id: proposalId(item),
           title: titleOf(item.definition, item.data, item.key),
           summary: summaryOf(item.definition, item.data),
-          sheet: sheetOf(item.definition, item.data),
+          sheet: sheetOf(item.definition, item.data, text(item.data.group) ? group.title : null),
           plannedFor: item.plannedFor,
           kind: "new" as const,
           state: reviewStateOf(item),
@@ -1437,8 +1450,8 @@ export function defineDeliverable<const ModuleId extends string>(
     return held;
   }
 
-  const linesOf = (item: Stored): { id: string; text: string }[] => {
-    const sheet = sheetOf(item.definition, item.data);
+  const linesOf = (item: Stored, group: string | null): { id: string; text: string }[] => {
+    const sheet = sheetOf(item.definition, item.data, group);
     return [
       ...sheet.rows.map((row) => ({ id: row.label, text: row.value })),
       ...(sheet.table?.rows ?? []).map((cells, index) => ({
@@ -1485,6 +1498,9 @@ export function defineDeliverable<const ModuleId extends string>(
           ? { id: group.id, title: group.title }
           : { id: item.section.id, title: ctx.t(item.section.title) };
       };
+      const groupTitleOf = (item: Stored) =>
+        (file.sections[item.section.id] ?? []).find((known) => known.id === item.data.group)
+          ?.title ?? null;
       const changes: VersionDiffChange[] = [];
       /** Each change's section, by its rank among the deliverable's sections: the diff is ordered by section first. */
       const sectionRank: number[] = [];
@@ -1492,8 +1508,8 @@ export function defineDeliverable<const ModuleId extends string>(
         const old = before.get(id);
         const now = after.get(id);
         const shown = (now ?? old) as Stored;
-        const oldLines = old ? linesOf(old) : [];
-        const newLines = now ? linesOf(now) : [];
+        const oldLines = old ? linesOf(old, groupTitleOf(old)) : [];
+        const newLines = now ? linesOf(now, groupTitleOf(now)) : [];
         const change = !old ? "new" : !now ? "retired" : null;
         const { group: _a, reviewed: _b, toReview: _c, ...oldRest } = old?.data ?? {};
         const { group: _d, reviewed: _e, toReview: _f, ...newRest } = now?.data ?? {};
