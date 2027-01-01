@@ -150,7 +150,8 @@ export function finDesign(client: string, year = 2027) {
     purpose,
     journey: `P-${journey}`,
     features,
-    states: [],
+    // S-05's one state to code, the message Koklo's check finds not drawn (board FinMaquettes, KO-803).
+    states: id === "S-05" ? ["Message « téléphone mal écrit »"] : [],
     data: [],
     notes: {},
     state: stateOf(id),

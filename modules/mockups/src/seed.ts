@@ -1,5 +1,5 @@
 import { defineSeed } from "@koklo/kit";
-import { S05_DESKTOP, S05_MOCKUP, S05_PHONE } from "./demo/fin-mockups.ts";
+import { S05_CHECK, S05_DESKTOP, S05_MOCKUP, S05_PHONE } from "./demo/fin-mockups.ts";
 import { sanitizeDocument } from "./domain/sanitize.ts";
 import { DOCUMENT_KIND, MOCKUP_KIND } from "./domain/spec.ts";
 
@@ -29,6 +29,8 @@ export const mockupsSeed = defineSeed({
           supports: [...S05_MOCKUP.supports],
           pushedBy: world.people.lea.id,
           at: new Date(Date.now() - 4 * 60_000).toISOString(),
+          // Koklo's check as the save stored it (KO-803): three lines passed, the message not drawn.
+          check: S05_CHECK,
         });
         await spec.create(DOCUMENT_KIND, {
           screen: "S-05",

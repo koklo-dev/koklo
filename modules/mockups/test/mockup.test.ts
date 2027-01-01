@@ -1,9 +1,10 @@
 import { type KitSpecChange, type OperationContext, runOperation } from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
 import { mockups } from "../koklo.module.ts";
-import { S05_DESKTOP, S05_PHONE } from "../src/demo/fin-mockups.ts";
+import { S05_CHECK, S05_DESKTOP, S05_PHONE } from "../src/demo/fin-mockups.ts";
 import { saveMockup } from "../src/domain/save.ts";
 import { readMockup } from "../src/operations/mockup.ts";
+import { S05_BRIEF, S05_SYSTEM } from "./fin.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const LEA = "5d2f1b7e-0c4a-4e8b-9f3a-1b2c3d4e5f60";
@@ -16,11 +17,14 @@ interface Stored {
 }
 
 /** The spec in memory, keyed as the codecs key it; the Design's state change answered by a stand-in. */
-function contextOf(options: { team?: boolean; markFails?: boolean } = {}) {
+function contextOf(options: { team?: boolean; markFails?: boolean; design?: boolean } = {}) {
   const store: Stored[] = [];
   const writes: KitSpecChange[] = [];
   const emit = vi.fn(async () => undefined);
   const call = vi.fn(async (operation: string) => {
+    // The sheet and the charte Koklo's check reads (KO-803): board FinMaquettes' S-05, unless the Design is unreadable.
+    if (operation === "design.brief" && options.design !== false) return S05_BRIEF;
+    if (operation === "design.system" && options.design !== false) return S05_SYSTEM;
     if (operation !== "design.markScreenDrawn") throw new Error(`Unexpected ${operation}`);
     if (options.markFails) throw new Error("locked");
     return { previous: "with_client", state: "to_review", changed: true };
@@ -83,6 +87,7 @@ describe("saveMockup (KO-802)", () => {
       supports: ["phone"],
       removed: { phone: ["<script>", "onclick"] },
       previousState: "with_client",
+      check: expect.objectContaining({ lines: expect.any(Array) }),
     });
     const yaml = store.find((item) => item.kind === "mockups.mockup")?.data;
     expect(yaml).toEqual({
@@ -93,6 +98,7 @@ describe("saveMockup (KO-802)", () => {
       pushedBy: LEA,
       at: "2027-02-05T09:30:00.000Z",
       removed: { phone: ["<script>", "onclick"] },
+      check: out.check,
     });
     const html = String(store.find((item) => item.key === "S-05/phone")?.data.html);
     expect(html).not.toMatch(/script|onclick/);
@@ -135,6 +141,36 @@ describe("saveMockup (KO-802)", () => {
       drawnBy: { kind: "person", name: "Awa" },
     });
     expect(store.find((item) => item.key === "S-05/phone")?.data.html).toContain("Payer l’acompte");
+  });
+
+  it("stores Koklo's check of every support of the revision, the kept ones included (KO-803)", async () => {
+    const { ctx, store, call } = contextOf();
+    await saveMockup(ctx, { screen: "S-05", documents: { phone: S05_PHONE }, drawnBy: AGENT });
+    const out = await saveMockup(ctx, {
+      screen: "S-05",
+      documents: { desktop: S05_DESKTOP },
+      drawnBy: AGENT,
+    });
+    // Board FinMaquettes' lines: the charte and F-007's criteria passed, the message not drawn.
+    expect(out.check).toEqual(S05_CHECK);
+    expect(store.find((item) => item.kind === "mockups.mockup")?.data.check).toEqual(S05_CHECK);
+    expect(call).toHaveBeenCalledWith("design.brief", { projectId: PROJECT, screenId: "S-05" });
+    expect(call).toHaveBeenCalledWith("design.system", { projectId: PROJECT });
+    // The screen's state changes last, after the check has read the Design.
+    expect(call.mock.calls.at(-1)?.[0]).toBe("design.markScreenDrawn");
+  });
+
+  it("still saves when the Design cannot be read: the check says what it could not compare", async () => {
+    const { ctx } = contextOf({ design: false });
+    const out = await saveMockup(ctx, {
+      screen: "S-05",
+      documents: { phone: S05_PHONE },
+      drawnBy: AGENT,
+    });
+    expect(out.revision).toBe(1);
+    expect(out.check.lines.map((line) => [line.id, line.status])).toEqual([
+      ["nocharte", "warning"],
+    ]);
   });
 
   it("refuses a document above 512 KB, and a revision with no document", async () => {
@@ -185,7 +221,7 @@ describe("mockups.mockup (KO-802)", () => {
       at: "2027-02-05T09:30:00.000Z",
       address: "reserver.salon-lumiere.fr",
       removed: {},
-      check: null,
+      check: { lines: expect.any(Array) },
     });
     expect(read.mockup?.documents.map((document) => [document.support, document.state])).toEqual([
       ["phone", "drawn"],

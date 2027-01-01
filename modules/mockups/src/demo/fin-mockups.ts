@@ -6,6 +6,8 @@
  * support's width: the board draws the phone's page 252 px wide and the desktop's 598 px wide.
  */
 
+import { type CheckInput, checkMockup } from "../domain/check.ts";
+
 /** The charte's tokens as CSS variables, and the fonts the frame serves (`docs/guides/mockup-format.md`). */
 const TOKENS = `:root {
   --prune: #4a2545;
@@ -119,6 +121,45 @@ ${fields("    ")}
 </body>
 </html>
 `;
+
+/**
+ * What Koklo checks S-05 against (KO-803): the salon's charte (board FinDesign: Prune, Rose poudré, Crème, Or, Encre;
+ * Fraunces on Georgia, Inter on system-ui), F-007 and its 4 criteria, no exact texts said, and the one state to code,
+ * the message shown when the phone number is badly written, which the agent did not draw.
+ */
+export const S05_CHECK_INPUT: Omit<CheckInput, "documents"> = {
+  charte: {
+    colors: ["#4A2545", "#F3D9D6", "#FBF6F1", "#C08A3E", "#1D1B1F"],
+    fonts: ["Fraunces", "Inter"],
+    fallbacks: ["Georgia", "system-ui"],
+  },
+  texts: [],
+  features: [{ id: "F-007", criteria: 4 }],
+  states: ["Message « téléphone mal écrit »"],
+};
+
+/** Board FinMaquettes' check of S-05: the charte and F-007's criteria passed, the message not drawn. */
+export const S05_CHECK = checkMockup({
+  ...S05_CHECK_INPUT,
+  documents: { phone: S05_PHONE, desktop: S05_DESKTOP },
+});
+
+/**
+ * S-05 on the phone with what Koklo warns about (KO-803, no board): the button in a red outside the charte, a title
+ * too long for its line and cut, and the SMS reminder without its criterion. The demo `&mockups=faults` shows it.
+ */
+export const S05_FAULTS_PHONE = S05_PHONE.replace(
+  '<h1 data-k="title">Vos coordonnées</h1>',
+  '<h1 data-k="title" style="white-space: nowrap; overflow: hidden">Vos coordonnées pour la réservation</h1>',
+)
+  .replace(".cta { display: flex;", ".cta { outline: 3px solid #e5302a; display: flex;")
+  .replace(' data-criterion="F-007.4"', "");
+
+/** Koklo's check of S-05 with its faults, on the phone and the desktop. */
+export const S05_FAULTS_CHECK = checkMockup({
+  ...S05_CHECK_INPUT,
+  documents: { phone: S05_FAULTS_PHONE, desktop: S05_DESKTOP },
+});
 
 /** The revision the board shows: version 2, drawn by Claude Code, sent by Léa 4 minutes ago. */
 export const S05_MOCKUP = {
