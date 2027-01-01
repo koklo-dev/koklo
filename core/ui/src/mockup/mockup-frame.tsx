@@ -3,10 +3,15 @@ import { webFontFaces, webFontsNamedIn } from "../fonts/web-fonts.ts";
 import { FRAME_SANDBOX, frameDocument } from "./frame-document.ts";
 import type { FrameGeometry } from "./frames.ts";
 
-/** The frame's edge and page as the boards draw them: the phone's dark edge, the browser's pale window. */
+/**
+ * The frame's edge and page as the boards draw them: the phone's dark edge, the browser's pale window. In the dark
+ * theme the boards keep the phone's edge at #1D1B1F, which hardly shows on the dark canvas (KO-810): it takes the
+ * theme's strong border there, so the phone keeps its outline (KO-811).
+ */
+const DARK_EDGE = "light-dark(#1D1B1F, #4a4756)";
 const LOOK = {
-  phone: { edge: "#1D1B1F", ground: "#FBF6F1", shadow: "rgba(40,30,60,.18)" },
-  tablet: { edge: "#1D1B1F", ground: "#FBF6F1", shadow: "rgba(40,30,60,.18)" },
+  phone: { edge: DARK_EDGE, ground: "#FBF6F1", shadow: "rgba(40,30,60,.18)" },
+  tablet: { edge: DARK_EDGE, ground: "#FBF6F1", shadow: "rgba(40,30,60,.18)" },
   desktop: { edge: "#d9d4dc", ground: "#FBF6F1", shadow: "rgba(40,30,60,.16)" },
 } as const;
 
