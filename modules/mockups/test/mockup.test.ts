@@ -181,7 +181,9 @@ describe("saveMockup (KO-802)", () => {
     expect(call).toHaveBeenCalledWith("design.system", { projectId: PROJECT });
     // The screen's state changes first (KO-810): the Design says which version the drawing is for.
     const order = call.mock.calls.map((args) => args[0]);
-    expect(order.lastIndexOf("design.markScreenDrawn")).toBeLessThan(order.lastIndexOf("design.brief"));
+    expect(order.lastIndexOf("design.markScreenDrawn")).toBeLessThan(
+      order.lastIndexOf("design.brief"),
+    );
   });
 
   it("still saves when the Design cannot be read: the check says what it could not compare", async () => {
@@ -258,7 +260,10 @@ describe("a mockup follows its screen's versions (KO-810)", () => {
       evolution: "0.2.0",
       html: first.store.find((item) => item.key === "S-05/desktop")?.data.html,
     });
-    expect(emit).toHaveBeenCalledWith("mockups.revised", expect.objectContaining({ versionId: "0.2.0" }));
+    expect(emit).toHaveBeenCalledWith(
+      "mockups.revised",
+      expect.objectContaining({ versionId: "0.2.0" }),
+    );
     const read = (versionId?: string) =>
       runOperation(
         readMockup,

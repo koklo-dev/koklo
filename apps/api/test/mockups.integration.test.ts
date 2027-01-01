@@ -652,15 +652,18 @@ describe("every screen validated by Marie, the Design frozen, a mockup for the n
       deliverable: "design",
       change: "modified",
       what: { fields: ["mockup"] },
-      mockup: { before: { support: "phone", revision: 1 }, after: { support: "phone", revision: 2 } },
+      mockup: {
+        before: { support: "phone", revision: 1 },
+        after: { support: "phone", revision: 2 },
+      },
     });
     // Sent to Marie for v0.2.0, v0.1.0's screen untouched.
     await ok("awa", "mockups.sendToClient", { screenId: "S-06", versionId: "0.2.0" });
     const screens = await ok("awa", "design.screens", { versionId: "0.2.0" });
-    expect(
-      screens.screens.find((item: { id: string }) => item.id === "S-06"),
-    ).toMatchObject({ state: "with_client", change: "modified" });
+    expect(screens.screens.find((item: { id: string }) => item.id === "S-06")).toMatchObject({
+      state: "with_client",
+      change: "modified",
+    });
     expect((await ok("awa", "design.brief", { screenId: "S-06" })).screen.state).toBe("validated");
   });
 });
-

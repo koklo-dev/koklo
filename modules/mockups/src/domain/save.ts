@@ -203,7 +203,10 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
   const revision = (previous?.revision ?? 0) + 1;
   // The check reads every support of the revision: the ones drawn now, and the ones kept from the revision before.
   const kept = new Map(
-    [...before.documents.entries()].map(([support, item]) => [support, String(item.data.html ?? "")]),
+    [...before.documents.entries()].map(([support, item]) => [
+      support,
+      String(item.data.html ?? ""),
+    ]),
   );
   const check = checkMockup({
     ...(await checkBasisOf(ctx, input.screen, target)),
@@ -243,13 +246,19 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
   const written = new Map(cleaned);
   if (before.evolution !== target) {
     for (const support of supports) {
-      if (!written.has(support) && kept.has(support)) written.set(support, kept.get(support) as string);
+      if (!written.has(support) && kept.has(support))
+        written.set(support, kept.get(support) as string);
     }
   }
   for (const [support, html] of written) {
     const documentKey = versionedDocumentKeyOf(input.screen, support, target);
     const held = documents.find((item) => item.key === documentKey);
-    const document = { screen: input.screen, ...(target ? { evolution: target } : {}), support, html };
+    const document = {
+      screen: input.screen,
+      ...(target ? { evolution: target } : {}),
+      support,
+      html,
+    };
     if (!held) await ctx.spec.write({ op: "create", kind: DOCUMENT_KIND, data: document });
     else if (held.data.html !== html) {
       await ctx.spec.write({
