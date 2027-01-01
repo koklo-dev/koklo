@@ -220,8 +220,9 @@ export function howLines(m: Messages, data: DesignOverview, day: DayOf): HowLine
 }
 
 /**
- * Who drew the screen of the banner and on what (KO-810): "Claude Code l’a dessiné sur le poste de Léa, sur téléphone
- * et ordinateur. Relisez-le avant de l’envoyer à Marie." A local agent reads as its token's name before " · ", Koklo as
+ * Who drew the screen of the banner and on what (KO-810):
+ * `Claude Code l’a dessiné sur le poste de Léa, sur téléphone et ordinateur. Relisez-le avant de l’envoyer à Marie.`
+ * A local agent reads as its token's name before " · ", Koklo as
  * itself, a person who retouched it by her first name.
  */
 export function drawnLine(

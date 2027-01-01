@@ -612,7 +612,7 @@ describe("every screen validated by Marie, the Design frozen, a mockup for the n
     const before = await ok("awa", "design.overview", {});
     expect(before.screens).toMatchObject({ total: 14, validated: 14 });
     expect(before.canFreeze).toBe(true);
-    // The Framing freezes the Design for v0.1.0, as "Figer pour v0.1.0" on the overview does.
+    // The Framing freezes the Design for v0.1.0, as `Figer pour v0.1.0` on the overview does.
     expect(await ok("awa", "framing.freeze", { deliverable: "design" })).toMatchObject({
       version: "0.1.0",
       state: "frozen",
