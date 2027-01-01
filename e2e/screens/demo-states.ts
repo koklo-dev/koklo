@@ -191,6 +191,34 @@ function clientScreens(theme?: "dark"): DemoState {
 }
 
 /**
+ * A screen sent to her, open from `Les écrans` (FinMarieEcran, FinMarieEcranValide, FinMarieEcranSombre, KO-808): S-04
+ * "Choix du créneau" on the phone and the computer, each support's mockup in its frame with its fonts drawn;
+ * `validated`, the one she validated on 6 February.
+ */
+function clientScreen(options: { theme?: "dark"; validated?: boolean } = {}): DemoState {
+  const design = options.validated ? "screen-validated" : "screens";
+  return {
+    path: `/dev/shell?who=marie&stage=validation&open=idea&design=${design}${options.theme ? `&theme=${options.theme}` : ""}`,
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: "Votre projet", exact: true });
+      await window.getByRole("heading", { level: 1, name: "Ce que fera votre site" }).waitFor();
+      await window.getByRole("button", { name: /^Les écrans/ }).click();
+      await window.getByRole("button", { name: /^Choix du créneau/ }).click();
+      await window.getByRole("heading", { level: 1, name: "Choix du créneau" }).waitFor();
+      for (const support of ["Sur téléphone", "Sur ordinateur"]) {
+        const title = `Choix du créneau, ${support}`;
+        await page.getByTitle(title).waitFor();
+        const frame = page.frameLocator(`iframe[title="${title}"]`);
+        await frame.locator("main").waitFor();
+        await frame.locator("body").evaluate(() => document.fonts.ready.then(() => undefined));
+      }
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  };
+}
+
+/**
  * "Votre projet" open on "Ce qui change" (FinMarieCeQuiChange, FinMarieCeQuiChangeSombre, KO-608): v0.2.0 handed to her
  * after v0.1.0, which she signed; the page opened from the window's sidebar.
  */
@@ -1046,6 +1074,17 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** Marie's change request on S-05, back to review, in the Avis tab (KO-808, no board: KO-809 draws the tab). */
+  mockupsDemande: {
+    path: "/dev/shell?open=mockups&mockups=asked",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
+      await page.getByRole("tab", { name: "Avis" }).click();
+      await page.getByRole("list", { name: "Les changements demandés" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** A retouch by hand refused: the mockup changed in the meantime (KO-807, no board). */
   mockupsRetoucheErreur: {
     path: "/dev/shell?open=mockups&mockups=retouchfail",
@@ -1171,6 +1210,12 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   /** FinMarieEcrans: `Les écrans` in "Votre projet", by journey (KO-710); dark for the sprint's dark check. */
   "client-screens": clientScreens(),
   "client-screens-dark": clientScreens("dark"),
+  /** FinMarieEcran: S-04 waiting for her, on the phone and the computer, her answer's buttons (KO-808). */
+  "client-screen": clientScreen(),
+  /** FinMarieEcranValide: S-04 she validated on 6 February, on the computer and the phone (KO-808). */
+  "client-screen-validated": clientScreen({ validated: true }),
+  /** FinMarieEcranSombre: S-04 waiting for her, in the dark theme (KO-808). */
+  "client-screen-dark": clientScreen({ theme: "dark" }),
   "client-spec": clientSpec(),
   "client-spec-dark": clientSpec({ theme: "dark" }),
   /** FinMarieValiderGroupe: the group left to validate, with its features and the buttons to answer (KO-507). */
@@ -1503,6 +1548,8 @@ const DESIGN_DARK = [
   "mockupsRetoucheRien",
   "mockupsRetoucheUnSupport",
   "mockupsRetoucheErreur",
+  // Marie's change request in the Avis tab (KO-808).
+  "mockupsDemande",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {

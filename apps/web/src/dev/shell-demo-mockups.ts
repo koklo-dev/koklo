@@ -17,7 +17,8 @@ import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-desig
  * answers after a moment and, the demo keeping nothing, leaves the screen as it was. KO-806: `Valider, envoyer à Marie`
  * answers as the module would (refused for `phoneonly`, Marie validating on the desktop too); "Jouer" on S-05 follows
  * its button to S-06, not drawn. KO-807: a retouch by hand or asked of an agent answers as the module would, the demo
- * keeping nothing; `&mockups=retouchfail` refuses the retouch by hand (the mockup changed in the meantime).
+ * keeping nothing; `&mockups=retouchfail` refuses the retouch by hand (the mockup changed in the meantime). KO-808:
+ * `&mockups=asked` has Marie's change request on S-05, back to review, in the Avis tab.
  */
 export type MockupsDemo =
   | "board"
@@ -33,9 +34,11 @@ export type MockupsDemo =
   | "noagent"
   | "koklo"
   | "nokey"
-  | "retouchfail";
+  | "retouchfail"
+  | "asked";
 
 const DEMOS: readonly MockupsDemo[] = [
+  "asked",
   "retouchfail",
   "koklo",
   "nokey",
@@ -57,6 +60,7 @@ export const mockupsDemoOf = (value: string | null): MockupsDemo =>
 /** Where the window opens: on S-05 for the drawn demos, else on the screen it picks (S-06). */
 export const mockupsDemoAt = (demo: MockupsDemo): string | undefined =>
   demo === "drawn" ||
+  demo === "asked" ||
   demo === "retouchfail" ||
   demo === "phoneonly" ||
   demo === "faults" ||
@@ -220,6 +224,20 @@ async function s05Read(demo: MockupsDemo) {
   ];
   return {
     screen: "S-05",
+    // Marie asked for a change on version 2 yesterday (KO-808): the Avis tab reads it.
+    requests:
+      demo === "asked"
+        ? [
+            {
+              id: "00000000-0000-4000-8000-000000000808",
+              revision: 2,
+              text: "Pourquoi pas « Choisir ce créneau » sur le bouton ? « Continuer » ne dit pas grand-chose.",
+              at: new Date(Date.now() - 26 * 60 * 60_000).toISOString(),
+              author: "Marie Lefèvre",
+            },
+          ]
+        : [],
+    validated: null,
     mockup: {
       revision: 2,
       supports: supportsOf(demo),
@@ -365,7 +383,12 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
       if (operation === "mockups.mockup") {
         const { screenId } = input as { screenId: string };
         if (screenId !== "S-05" || drawingDemo(demo))
-          return Promise.resolve({ screen: screenId, mockup: null } as Output);
+          return Promise.resolve({
+            screen: screenId,
+            requests: [],
+            validated: null,
+            mockup: null,
+          } as Output);
         return s05Read(demo) as Promise<Output>;
       }
       if (operation !== "mockups.screens") return host.call<Output>(operation, input);
