@@ -24,11 +24,16 @@ const design = defineModule({
   permissions: ["design.read", "design.write", "design.validate"],
   requires: ["framing"],
   operations: [],
-  // The states the Mockups' demo starts from (KO-802, KO-808).
+  // The states the Mockups' demo starts from (KO-802, KO-808, KO-811).
   seed: defineSeed({
     states: [
       { name: "design-overview", summary: "Board FinDesign.", run: async () => undefined },
       { name: "design-marie-ecrans", summary: "Board FinMarieEcrans.", run: async () => undefined },
+      {
+        name: "design-marie-ecran-valide",
+        summary: "Board FinMarieEcranValide.",
+        run: async () => undefined,
+      },
     ],
   }),
 });
