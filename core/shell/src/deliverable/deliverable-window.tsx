@@ -1,4 +1,9 @@
-import { DELIVERABLE_NO_GROUP, type DeliverableGroups, type DeliverableOverview } from "@koklo/kit";
+import {
+  DELIVERABLE_NO_GROUP,
+  type DeliverableGroups,
+  type DeliverableOverview,
+  type DeliverableSummaryRead,
+} from "@koklo/kit";
 import {
   Button,
   DeliverableHeader,
@@ -45,6 +50,7 @@ import {
   proposingText,
   useDeliverableProposal,
 } from "./proposal.tsx";
+import { SummarySection } from "./summary.tsx";
 import { useRead } from "./use-read.ts";
 import type { DeliverableKinds, DeliverableTranslate, DeliverableView } from "./view.ts";
 
@@ -52,7 +58,7 @@ export interface DeliverableWindowProps extends AppWindowProps {
   readonly view: DeliverableView;
   /** The module's words (`deliverableTranslate(bindMessages(messages, locale))`). */
   readonly t: DeliverableTranslate;
-  /** The section kinds the module draws (`diagram`, `summary`). */
+  /** The section kinds the module draws (`diagram`; the window draws `summary` itself unless given one). */
   readonly kinds?: DeliverableKinds;
   /**
    * `Proposer avec Koklo` in place of the window's own (KO-1305): the window opens its choice dialog and calls
@@ -191,16 +197,17 @@ export function DeliverableWindow({
       .then(
         () => {
           const version = data.version ?? "";
-          setSettled({
-            text:
-              operation === "freeze"
-                ? m["shell.deliverable.frozenNow"]({ app, version })
-                : m["shell.deliverable.reopenedNow"]({ app, version }),
-            refused: false,
-          });
+          const text =
+            operation === "freeze"
+              ? m["shell.deliverable.frozenNow"]({ app, version })
+              : m["shell.deliverable.reopenedNow"]({ app, version });
+          setSettled({ text, refused: false });
           // The counts move everywhere at once: this window, the Framing folder, the Review, the desktop.
           if (host.changed) host.changed();
           overview.reload();
+          if (operation === "freeze" && sections.some((item) => item.kind === "summary")) {
+            void summariseAfterFreeze(text);
+          }
         },
         (error: unknown) =>
           setSettled({
@@ -209,6 +216,28 @@ export function DeliverableWindow({
           }),
       )
       .finally(() => setSettling(false));
+  };
+  /**
+   * Once frozen, Koklo writes the client's summary (KO-1307), unless the team wrote it: a summary someone changed by
+   * hand stays as it is, `Réécrire le résumé` replaces it on request.
+   */
+  const summariseAfterFreeze = async (frozen: string) => {
+    try {
+      const read = await call<DeliverableSummaryRead>("summary");
+      if (!read.canWrite || !read.hasContent || (read.summary && !read.summary.byKoklo)) return;
+      setSettled({
+        text: `${frozen} ${m["shell.deliverable.summaryAfterFreeze"]()}`,
+        refused: false,
+      });
+      await call("writeSummary");
+      setSettled({ text: `${frozen} ${m["shell.deliverable.summaryWritten"]()}`, refused: false });
+      if (host.changed) host.changed();
+    } catch (error) {
+      setSettled({
+        text: `${frozen} ${host.proposalErrorText(error) ?? m["shell.deliverable.summaryFailed"]()}`,
+        refused: true,
+      });
+    }
   };
   const end: End = {
     status: statusOf(data, m, format.date),
@@ -584,7 +613,16 @@ function SectionPage({
     return (
       <>
         {head}
-        {Kind ? (
+        {!Kind && section.kind === "summary" ? (
+          <SummarySection
+            host={host}
+            call={call}
+            words={words}
+            clientPlace={m["shell.deliverable.clientPlace"]({
+              title: view.client ? t(view.client.title) : app,
+            })}
+          />
+        ) : Kind ? (
           <Kind
             module={view.module}
             section={shown}

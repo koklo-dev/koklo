@@ -19,6 +19,18 @@ export interface DeliverableView {
    * and an example of a line of guidance. The shell's generic words where left out.
    */
   readonly propose?: DeliverableProposeView;
+  /**
+   * What the client reads of it in her `Votre projet` (KO-1307), message keys: the page's title (`Vos données`) and the
+   * header of her sidebar's group (`Comment l’agence le construit`). The `summary` section says where she reads it.
+   */
+  readonly client?: DeliverableClientView;
+}
+
+export interface DeliverableClientView {
+  readonly title: string;
+  readonly group: string;
+  /** Its icon in her sidebar (`storage`). */
+  readonly icon: string;
 }
 
 export interface DeliverableProposeView {
