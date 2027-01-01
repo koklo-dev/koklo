@@ -10,7 +10,7 @@
  * - `texts`, when the sheet says its exact texts: each one is written in the mockup (whitespace aside).
  * - `states`, when the sheet lists states to code: each one is drawn by an element marked `data-state` with the state's
  *   name, as written or as a slug (`data-state="telephone-mal-ecrit"`). A state written `Message « … »` (or only in
- *   guillemets) is a message the screen shows: the line says "Le message « … » n'est pas dessiné".
+ *   guillemets) is a message the screen shows: the line says `Le message « … » n'est pas dessiné`.
  *
  * Whether a text is cut or overlaps another is not here: only a browser lays the page out, so the canvas measures it
  * (`ui/render/layout.ts`) and adds its line to the card.
