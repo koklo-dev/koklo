@@ -537,6 +537,8 @@
   "design.sheet.rowTexts": "Exact texts",
   "design.sheet.rowStates": "States to code",
   "design.sheet.rowData": "Data shown",
+  "design.sheet.dataMissing": "not in Data",
+  "design.sheet.rowOperations": "Operations called",
   "design.sheet.rowFeatures": "Features",
   "design.sheet.rowNotes": "Per support",
   "design.sheet.mockupNotDrawn": "Not drawn yet",
