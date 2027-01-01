@@ -648,7 +648,10 @@ export function DrawingCard({
           </div>
         ) : null}
         {failed ? (
-          <p role="alert" style={{ ...ITEM_LINE, marginBlockStart: 8, color: "var(--ko-danger-text)" }}>
+          <p
+            role="alert"
+            style={{ ...ITEM_LINE, marginBlockStart: 8, color: "var(--ko-danger-text)" }}
+          >
             {m["mockups.drawing.actionFailed"]()}
           </p>
         ) : null}

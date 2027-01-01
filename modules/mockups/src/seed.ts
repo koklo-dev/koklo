@@ -40,7 +40,13 @@ async function s04WithMarie(
     // Sent yesterday; a week ago when she validated it since.
     at: new Date(Date.now() - (validated ? 7 : 1) * 24 * 60 * 60_000).toISOString(),
     ...(validated
-      ? { validated: { ...validated, revision: S04_MOCKUP.revision, supports: ["phone", "desktop"] } }
+      ? {
+          validated: {
+            ...validated,
+            revision: S04_MOCKUP.revision,
+            supports: ["phone", "desktop"],
+          },
+        }
       : {}),
   });
   for (const [support, html] of [
