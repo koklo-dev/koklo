@@ -15734,9 +15734,27 @@
       "tickets": ["KO-807"],
       "source": "engine",
       "variants": ["light"],
-      "status": "pending",
+      "demoState": "mockupsRetouche",
+      "status": "compared",
+      "tolerance": 0.01,
       "reason": "Built in sprint 8 (Mockups).",
-      "ticket": "KO-807"
+      "ticket": "KO-807",
+      "regions": [
+        { "name": "top bar, Koklo mark and breadcrumb", "x": 20, "y": 16, "width": 695, "height": 44, "status": "compared" },
+        { "name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared" },
+        { "name": "left bar, the journeys and their screens, S-05 current", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn" },
+        { "name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn" },
+        { "name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared" },
+        { "name": "window trail Maquettes › S-05 · Vos coordonnées", "x": 305, "y": 96, "width": 300, "height": 26, "status": "compared", "shift": { "x": -20 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "S-05, Vos coordonnées and the chip À relire", "x": 300, "y": 155, "width": 280, "height": 34, "status": "compared", "shift": { "x": -19 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "supports Téléphone (current), Ordinateur and Jouer", "x": 785, "y": 150, "width": 300, "height": 46, "status": "compared" },
+        { "name": "the screen bar's line", "x": 300, "y": 196, "width": 800, "height": 12, "status": "compared" },
+        { "name": "phone frame, S-05 drawn in it and the selected button's blue outline", "x": 555, "y": 212, "width": 290, "height": 580, "status": "drift", "ticket": "KO-1226", "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-05's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it. The frame's edge and size are the board's, 10 px further left as the sidebar is inside the window; the blue outline around Continuer vers le paiement, its white line and its radius are the board's, laid where the button stands in the frame. Follow-up: redraw the Mockups boards in the charte's own fonts" },
+        { "name": "pane tabs Agent, Retouche (current), Avis", "x": 1120, "y": 150, "width": 240, "height": 50, "status": "compared" },
+        { "name": "Bouton « Continuer vers le paiement », Sélectionné sur la maquette, Texte, Composant, Marge au-dessus", "x": 1120, "y": 205, "width": 290, "height": 270, "status": "compared" },
+        { "name": "Ou décrivez la retouche à l’agent, its field, Envoyer à l’agent and the note", "x": 1120, "y": 482, "width": 290, "height": 218, "status": "compared" },
+        { "name": "the agent picker under the note", "x": 1120, "y": 705, "width": 290, "height": 90, "status": "drift", "ticket": "KO-1241", "reason": "the ticket sends the retouch to the agent chosen, a local agent or Koklo, and the board draws no picker: a compact Agent select under the note lists the person's local agents and Koklo, the one that drew the current revision first. Follow-up: redraw the board with the picker" }
+      ]
     },
     "FinMaquettesAvis": {
       "title": "Maquettes · S-04, avis de Marie épinglé",

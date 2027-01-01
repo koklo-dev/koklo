@@ -920,24 +920,26 @@ say it beforehand.
 
 ---
 
-### KO-1239 · Play a mockup taller than its support's screen
+### KO-1239 · Play and retouch a mockup taller than its support's screen
 
-**Module** `mockups` · **Size** S · **Status** To do · **Depends on** KO-806
+**Module** `mockups` · **Size** S · **Status** To do · **Depends on** KO-806, KO-807
 
 **Why**: "Jouer" (KO-806) lays the window's hit areas over the sandboxed frame from the hidden measuring copy, which
 is laid out at the support's screen size. While the journey plays, the window's layer catches every press and the page
 cannot scroll (the frame would scroll away from its hit areas and tells the window nothing), so a link below the fold
-of a long page cannot be played.
+of a long page cannot be played. The Retouche tab (KO-807) lays the same kind of layer to select an element, so an
+element below the fold cannot be selected either.
 
 **To build**
 
-- While playing, the page scrolls in a container of the window: the frame is laid out at the page's whole height as
-  the copy measures it, and the hit areas scroll with it; `100vh` layouts keep the screen's height.
+- While playing or retouching, the page scrolls in a container of the window: the frame is laid out at the page's
+  whole height as the copy measures it, and the hit areas scroll with it; `100vh` layouts keep the screen's height.
 
 **Acceptance criteria**
 
 - Given S-14 taller than the phone's screen with a `data-goto` link at its foot, when Awa plays it and scrolls, then
   the link opens its screen.
+- Given the same page in the Retouche tab, when Awa scrolls and touches the link, then it is selected.
 
 ---
 
@@ -960,6 +962,46 @@ check of its supports, without Marie being told, and without the person's confir
 
 - Given an agent token, when it calls `design.markScreenSent` over MCP, then the tool does not exist; sending S-05
   through `mockups.sendToClient` still works and asks the person to confirm.
+
+---
+
+### KO-1241 · Redraw board FinMaquettesRetouche with the agent picker and the manual save
+
+**Module** `mockups`, boards · **Size** S · **Status** To do · **Depends on** KO-807
+
+**Why**: the ticket asks for "the agent chosen (local token or Koklo)" and a manual edit that saves a new revision, but
+board FinMaquettesRetouche draws neither a picker of the agent nor a button that saves the fields. KO-807 adds a compact
+"Agent" select under the note (the person's local agents and Koklo, the one that drew the current revision first) and
+an "Enregistrer la retouche" button that appears under the fields once one changed; both are declared as drift.
+
+**To build**
+
+- Redraw the board with the agent picker (or decide where it goes: in the button as a split, or in the Agent tab) and
+  the state where a field changed with its save button; compare the regions again.
+
+**Acceptance criteria**
+
+- Given the redrawn board, when the screen comparison runs, then the Retouche tab's regions are all compared.
+
+---
+
+### KO-1242 · Give a local agent its retouch through `koklo design pull`
+
+**Module** `apps/cli`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-807
+
+**Why**: a retouch asked of a local agent (KO-807, `mockups.askRetouch`) is a drawing session whose `retouch` holds the
+person's request, the element selected and the revision to start from; an agent reads it over MCP
+(`mockups_drawings`), but `koklo design pull S-05` writes only the brief, the instructions and the current documents.
+
+**To build**
+
+- `koklo design pull S-05` writes `retouch.md` beside `brief.md` when a retouch waits for the token (the request, the
+  element's `data-k`, the revision), and `koklo design push` says when the pushed revision is not the next one after it.
+
+**Acceptance criteria**
+
+- Given a retouch of S-05 sent to Léa's agent, when it runs `koklo design pull S-05`, then `retouch.md` holds the request
+  and the element `cta`.
 
 ---
 

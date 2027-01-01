@@ -521,7 +521,7 @@ step by step.
 
 ### KO-807 · Retouch a screen by hand or by asking the agent
 
-**Module** `mockups` · **Size** L · **Status** To do · **Depends on** KO-806
+**Module** `mockups` · **Size** L · **Status** In review · **Depends on** KO-806
 
 **Screens**: `FinMaquettesRetouche`.
 
@@ -549,6 +549,54 @@ Marie validates again.
 error, dark.
 
 **Operations**: `mockups.retouch` (`design.write`), `mockups.askRetouch` (`design.write`, asks Koklo when Koklo draws).
+
+**Built** (decisions to confirm with Jo):
+- **Selecting on the canvas.** The frame keeps `sandbox=""`: while the Retouche tab is open on a drawn screen, a layer
+  of the window lies over the page, as for "Jouer", and each element with a `data-k` gets a hit area of its own, laid
+  where KO-803's hidden measuring copy puts it (`keyedElementsOf`, the probe's `elements()`: tag, text, `data-component`,
+  margin above and corner radius as laid out). An element inside another lies over it, so a press finds the innermost.
+  A hit area is at least 24 × 24 px around its element's centre (WCAG 2.2 target size, axe found lines of small text
+  drawn at the canvas's scale thinner than that); the outline keeps the element's own box.
+  The selected element wears the board's blue outline with a white line, its radius following the element's. The layer
+  is on only in the Retouche tab, not on every tab as the ticket says: it would stop the page from scrolling
+  everywhere else (the frame cannot be scrolled from the window). `Demander une retouche` (KO-806) opens the tab.
+  KO-1239 now covers pages taller than their screen here too.
+- **The tab.** The element's name is its kind, from its tag ("Bouton", "Champ", "Lien", "Titre", "Texte", "Image",
+  "Liste", "Bloc"), and its text ("Bouton « Continuer vers le paiement »"); "Seulement sur téléphone : la retouche ne
+  change que ce support." when no other support holds it. "Texte" is hidden for an element holding several texts (a
+  field with its label and value: each is retouched by its own key). "Composant" lists the charte's components and
+  "Aucun composant". "Marge au-dessus" shows the margin as laid out on the support shown (`24 px`). The board has no
+  button that saves the fields: "Enregistrer la retouche" appears under them once one changed.
+- **`mockups.retouch`** (`design.write`, three doors, `src/operations/retouch.ts`): the text (an input's `value`) and
+  the component change on every support whose document holds the element; the margin only on the support given (the
+  tab gives the one shown: each support has its own scale). A component is written as `data-component`, a new
+  optional key of the format, and, when the charte sets its look by hand (KO-705), drawn with it as inline style
+  (fill, text colour, size, weight, radius, height, inline padding); a component drawn from its tokens only changes
+  the name. The margin is an inline `margin-top`. The document is parsed with parse5, changed and written back, then
+  sanitized and checked again by `saveMockup`; the revision is drawn by `{ kind: "person" }` ("Retouché par Awa"; a
+  token's agent or Koklo when they call it). The revision read is sent back: a newer one refuses the retouch.
+- **`mockups.askRetouch`** (`design.write`, `asksKoklo`, three doors): for a local agent, a drawing session like
+  `Lancer le dessin` carrying the request, the element and the revision it starts from (table `mockups_drawings`,
+  migration `0002`; `retouch` in `mockups.drawings`, the instructions say to change only what is asked); the agent
+  pushes as for a drawing. For Koklo, `mockups.draw`'s work (now `kokloDrawing` and `saveKokloDrawing`) with the
+  request as the person's words and the current documents as data (`retouchData`), one retry on the check as for a
+  drawing. The Agent tab then follows the session; its card quotes the request.
+- **The agent chosen.** The board draws no choice, so a compact "Agent" select under the note lists the person's
+  local agents and Koklo; the one that drew the current revision comes first when it is hers (or Koklo), else her
+  first agent, else Koklo. A drift on the board (KO-1241).
+- **Back to "À relire".** `saveMockup` already sends a screen with Marie or validated back to `to_review`
+  (`design.markScreenDrawn`); her validation stays on the old revision in the spec's history. Telling her that a
+  screen she validated changed is KO-808's.
+- **Demo.** S-05's sample now names its button's component (`data-component="Bouton principal"`) and its margin above
+  on the phone (24 px, no visible change). Demo states `mockupsRetouche` (the board), `mockupsRetoucheRien`,
+  `mockupsRetoucheUnSupport` and `mockupsRetoucheErreur` (`&mockups=retouchfail`), with their dark twins, checked by
+  hand, as the narrow window (the pane under the canvas).
+- **Also fixed**: the i18n check failed on the push command written in the Agent tab's JSX since KO-804; it is now a
+  constant.
+- **Boards.** FinMaquettesRetouche compared: the tabs, the element's fields and the agent's part match (0.3 % and
+  0.5 %); the frame is a `KO-1226` drift, the agent picker a `KO-1241` drift.
+- **Follow-ups**: KO-1241 (redraw the board with the agent picker and the save button), KO-1242 (`koklo design pull`
+  writes the retouch); KO-1239 extended.
 
 ---
 

@@ -54,7 +54,9 @@ Whether a text is cut or overlaps another is measured by the canvas (below), not
 - `mockups_drawings`: a drawing session of a screen (KO-804): who draws it (`drawer`, the agent token and its name at
   launch, `agent_name`, the person who launched it), the steps it reports (each `done`, `current` or `next`), its state
   (`running` while it draws, then `pushed`, `failed` or `abandoned`) and when it started and ended. One running session
-  per screen; silent after 30 minutes without a report (`src/domain/drawings.ts`).
+  per screen; silent after 30 minutes without a report (`src/domain/drawings.ts`). A retouch asked of the drawer
+  (KO-807, migration `0002`) keeps the person's `request`, the element selected (`request_element`, its `data-k`) and
+  the revision it starts from (`from_revision`).
 - `mockups_comments`: a comment on a mockup's revision and support, on a point or an element, its replies
   (`parentId`), resolved or not and by whom.
 
@@ -106,6 +108,22 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   her screen in "Votre projet", `/design/ecrans/S-05`). Koklo's warnings never block. A screen already with her stays
   so and she is not told twice (`changed: false`). It tells the client, so an agent's call waits for its person's
   confirmation. `src/operations/send.ts`.
+- `mockups.retouch` (write, `design.write`, KO-807, the Retouche tab): a retouch by hand of the element whose `data-k`
+  is `element`: its `text` (an input's value; `mockups.error.noText` for an element holding several texts), its
+  `component` (a name of `design.system`'s components, written as `data-component` and drawn with the component's look
+  as inline style when the charte sets one; `mockups.error.noComponent` otherwise; null takes it away) and its
+  `marginAbove` in px on `support` (left out: every support). The text and the component change on every support whose
+  document holds the element (`retouchDocument`, `src/domain/retouch.ts`, parse5). It saves a new revision through
+  `saveMockup`, drawn by `{ kind: "person", name }` ("Retouché par Awa"), checked again, the screen back to
+  `to_review` (one with the client or validated too). `revision` is the one read: another saved since is refused
+  (`mockups.error.revisionChanged`). No support holding the element (`mockups.error.noElement`) or nothing changing
+  (`mockups.error.nothingChanged`) is refused. `src/operations/retouch.ts`.
+- `mockups.askRetouch` (write, `design.write`, `asksKoklo`, KO-807, "Envoyer à l'agent"): the person's `request` and
+  the element selected, if any. `drawer: "agent"` opens a drawing session for one of the caller's own tokens carrying
+  the retouch (`retouch` in `mockups.drawings`: request, element, revision); the agent starts from the current
+  documents and pushes. `drawer: "koklo"` has Koklo draw the next revision now, as `mockups.draw` does (below), with
+  the request and the current documents as data (`retouchData`), step "Retouche la version 2 sur téléphone et
+  ordinateur"; Koklo's door passes the `documents` it retouched itself. A screen not drawn is refused.
 
 ### Koklo draws a screen (KO-805)
 
@@ -160,7 +178,7 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   that loads nothing but what it carries (`src/ui/render/`): no script, no origin, no request, Koklo's included; the
   charte's fonts are handed to it as `data:` URLs (`webFontFaces` in `@koklo/ui`). "Pas encore dessiné" before a
   mockup, "Pas encore dessiné sur ordinateur" for a support not drawn yet, "Maquette trop lourde" above 512 KB.
-- The pane (310 px) holds the tabs Agent, Retouche and Avis (the last two come with KO-807 and KO-808). The Agent tab of
+- The pane (310 px) holds the tabs Agent, Retouche and Avis (Avis comes with KO-809); the window holds the tab open. The Agent tab of
   a screen to draw (KO-804, `src/ui/app/agent-tab.tsx`) says what the agent reads before drawing (the charte and who
   validated it, the features, the data of the sheet, the neighbouring screens, from `design.brief`), then "Agent
   local" with the person's agent tokens, "Lancer le dessin" and "Dessiner avec Koklo" (KO-805: Koklo draws the
@@ -192,6 +210,18 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   (`gotoLinksOf`, the probe's `links()`). A press opens that screen on the same support and keeps playing (a screen not
   drawn shows its placeholder); a press elsewhere shows the page's links for a moment; a link to a screen not in the
   list gets no button. "Quitter" or Escape leaves. The page stays at its top while playing (KO-1239).
+- The Retouche tab (KO-807, `src/ui/app/retouch-tab.tsx`): while it is open on a drawn screen (and the person holds
+  `design.write`), a layer of the window lies over the page as for "Jouer", each `data-k` element with a hit area of
+  its own (`keyedElementsOf`, the probe's `elements()`; an element inside another lies over it). A press selects the
+  element: the board's blue outline around it, and in the tab its name ("Bouton « Continuer vers le paiement »", from
+  its tag and its text), "Sélectionné sur la maquette", "Seulement sur téléphone…" when no other support holds it,
+  "Texte" (hidden for an element holding several texts), "Composant" (the charte's components, or "Aucun composant")
+  and "Marge au-dessus" (as laid out on the support shown, `24 px`). "Enregistrer la retouche" appears once a field
+  changed (`mockups.retouch`; a refusal says why under it). Then "Ou décrivez la retouche à l’agent" with its
+  placeholder, "Envoyer à l’agent" (`mockups.askRetouch`: the Agent tab then follows the session, whose card quotes
+  the request), the note "Une retouche crée une nouvelle version de l’écran. Marie la revalide." and "Agent": the
+  person's local agents and Koklo, the one that drew the current revision first. Nothing selected: "Touchez un élément
+  de la maquette." The page stays at its top under the layer (KO-1239).
 - Up and down on a screen of the sidebar open the screen above or below, the focus following it (KO-806).
 - The hidden copy is the same `srcdoc` with the same policy, off-screen, `inert` and `aria-hidden`, with
   `sandbox="allow-same-origin"` only: still no script can run in it (no `allow-scripts`), so its origin gives the
@@ -216,6 +246,9 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   Fraunces and Inter). "Dessiné par…", "Contrôle de Koklo" (KO-803: the demo gives the board's four lines) and the
   two buttons are compared (KO-806); the sender's avatar is a drift (`avatar-tone`).
   `mockupsUnSupport` (drawn on the phone only) is checked by hand.
+- `FinMaquettesRetouche` (demo state `mockupsRetouche`, KO-807): compared. The frame is a drift (KO-1226), the agent
+  picker under the note a drift (KO-1241: the board draws none). `mockupsRetoucheRien`, `mockupsRetoucheUnSupport`,
+  `mockupsRetoucheErreur` and the dark twins are checked by hand.
 - `FinMaquettesSombre`, `FinMarieEcran*`: pending (KO-808, KO-811). `mockupsADessinerDark` and `mockupsNoList(Dark)`
   are checked by hand until then.
 
@@ -232,7 +265,10 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   draws it (`mockupsKokloDessine`, KO-805), `&mockups=nokey` "Dessiner avec Koklo" without an AI key
   (`mockupsSansCle`; elsewhere the demo's drawing answers after a moment and keeps nothing); "Valider, envoyer à
   Marie" answers as the module would, refused for `phoneonly` (`mockupsRefus`, KO-806); "Jouer" on S-05 then its button
-  opens S-06, not drawn (`mockupsJouer`); the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
+  opens S-06, not drawn (`mockupsJouer`); the Retouche tab with the button selected (`mockupsRetouche`, KO-807),
+  nothing selected (`mockupsRetoucheRien`), the SMS reminder drawn on the phone only (`mockupsRetoucheUnSupport`), and
+  `&mockups=retouchfail` refusing the retouch by hand (`mockupsRetoucheErreur`); retouches answer as the module would
+  and keep nothing; the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
   (`mockupsNoList`), `&mockups=loading` and `&mockups=failed` for the loading and error states. Each has a `…Dark`
   twin with `&theme=dark`.
 
