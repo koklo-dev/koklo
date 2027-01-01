@@ -2,7 +2,7 @@ import { avatarToneOf, initialsOf, KokloTile, useModuleHost } from "@koklo/shell
 import { Button, useAnnounce, useFormat } from "@koklo/ui";
 import { type CSSProperties, useState } from "react";
 import { agentOf } from "../../domain/drawings.ts";
-import type { MockupScreen } from "../../domain/screens.ts";
+import type { MockupScreen, SupportId } from "../../domain/screens.ts";
 import type { MockupRead } from "../../operations/mockup.ts";
 import type { SendRead } from "../../operations/send.ts";
 import { firstName, since, useNow } from "./agent-tab.tsx";
@@ -81,6 +81,101 @@ export function ReviewHeader({ mockup, m }: { mockup: Mockup; m: Messages }) {
   );
 }
 
+/** `sur ordinateur et téléphone`: the supports she validated on, the last first as her page says it (board FinMarieEcranValide). */
+export function supportsWords(m: Messages, supports: readonly SupportId[]): string {
+  const names = [...supports].reverse().map((id) => m[SUPPORT_LOWER[id]]());
+  if (names.length <= 1) return names[0] ?? "";
+  return m["mockups.review.and"]({
+    first: names.slice(0, -1).join(", "),
+    second: names.at(-1) ?? "",
+  });
+}
+
+const SUPPORT_LOWER = {
+  phone: "mockups.support.phoneLower",
+  desktop: "mockups.support.desktopLower",
+  tablet: "mockups.support.tabletLower",
+} as const satisfies Record<SupportId, keyof Messages>;
+
+const WORDS: CSSProperties = {
+  margin: 0,
+  fontSize: 14,
+  lineHeight: "20px",
+  whiteSpace: "pre-wrap",
+  overflowWrap: "anywhere",
+};
+
+/**
+ * The changes the client asked on the screen (KO-808, "Demander un changement"), in the Avis tab, newest first: her
+ * avatar, "Marie · hier · demande un changement" (and the version she read, when an earlier one), then her words as she
+ * wrote them. Her pinned words and the answers are KO-809's.
+ */
+export function ChangeRequests({
+  requests,
+  revision,
+  client,
+  m,
+}: {
+  requests: MockupRead["requests"];
+  revision: number;
+  client: string;
+  m: Messages;
+}) {
+  const now = useNow();
+  const format = useFormat();
+  return (
+    <ul
+      aria-label={m["mockups.requests.label"]()}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 14,
+        margin: "2px 0 18px",
+        padding: 0,
+        listStyle: "none",
+      }}
+    >
+      {requests.map((request) => {
+        const name = firstName(request.author) ?? client;
+        const when =
+          now - Date.parse(request.at) >= DAYS_AGO
+            ? m["mockups.requests.on"]({
+                date: format.date(request.at, { day: "numeric", month: "short" }),
+              })
+            : m["mockups.requests.since"]({ since: since(m, request.at, now) });
+        return (
+          <li key={request.id} data-request={request.id} style={{ display: "flex", gap: 10 }}>
+            <span
+              aria-hidden="true"
+              className="ko-shell-avatar"
+              data-tone={avatarToneOf(request.author ?? client)}
+              style={{ inlineSize: 28, blockSize: 28, fontSize: 11, flex: "none" }}
+            >
+              {initialsOf(request.author ?? client)}
+            </span>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, minInlineSize: 0 }}>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: "20px" }}>
+                <b style={{ fontWeight: 600 }}>{name}</b>
+                <span style={{ color: "var(--ko-muted)" }}>
+                  {" · "}
+                  {when}
+                  {" · "}
+                  {request.revision === revision
+                    ? m["mockups.requests.asked"]()
+                    : m["mockups.requests.askedOn"]({ revision: request.revision })}
+                </span>
+              </p>
+              <p dir="auto" style={WORDS}>
+                {request.text}
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** A message of the module's catalog by its key, when the refusal carries one of the module's keys. */
 function refusalOf(
   m: Messages,
@@ -102,17 +197,21 @@ function refusalOf(
 export function ReviewActions({
   screen,
   client,
+  validated,
   onSent,
   onRetouch,
   m,
 }: {
   screen: MockupScreen;
   client: string;
+  /** Her validation of the current revision (KO-808): the day and the supports she validated it on. */
+  validated?: MockupRead["validated"];
   onSent(): void;
   onRetouch(): void;
   m: Messages;
 }) {
   const { projectId, call, can, errorOf } = useModuleHost();
+  const format = useFormat();
   const announce = useAnnounce();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -121,7 +220,15 @@ export function ReviewActions({
     return (
       <p data-review="sent" style={{ ...LINE, fontSize: 14, lineHeight: "20px" }}>
         {screen.state === "validated"
-          ? m["mockups.review.validated"]({ client })
+          ? validated
+            ? m["mockups.review.validatedOn"]({
+                client,
+                date: format
+                  .date(validated.at, { day: "numeric", month: "short" })
+                  .replace(/\.$/, ""),
+                supports: supportsWords(m, validated.supports),
+              })
+            : m["mockups.review.validated"]({ client })
           : m["mockups.review.withClient"]({ client })}
       </p>
     );

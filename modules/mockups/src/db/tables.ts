@@ -50,7 +50,9 @@ export const mockupsDrawings = defineTable(
 /**
  * The words pinned on a screen's mockup and their answers (sprint 8 decisions, KO-801's migration, used from KO-809): on
  * a revision and a support, on an element (`data-k`) or a point, by the client or the team; `parentId` is the word an
- * answer replies to. A word is its author's own and goes with her when she is erased.
+ * answer replies to. A word is its author's own and goes with her when she is erased. `kind` is `word` for a pinned
+ * word or an answer, `change` for the change the client asked on a revision she was sent (KO-808, "Demander un
+ * changement"), which is pinned nowhere: no support, no element, no point.
  */
 export const mockupsComments = defineTable(
   "mockups_comments",
@@ -58,7 +60,9 @@ export const mockupsComments = defineTable(
     projectId: uuid(),
     screen: text(),
     revision: integer(),
-    support: text(),
+    kind: text().default("word"),
+    /** The support it is pinned on; null for a change request. */
+    support: text().optional(),
     /** The element's `data-k`; null for a point. */
     elementKey: text().optional(),
     /** Where on the support, in its own px, when no element is there. */

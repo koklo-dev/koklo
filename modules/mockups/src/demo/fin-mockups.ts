@@ -169,3 +169,165 @@ export const S05_MOCKUP = {
   drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
   address: "reserver.salon-lumiere.fr",
 } as const;
+
+/** S-04's days and hours as the boards draw them: Tuesday 10 and 10:30 chosen, 9:45 and 16:15 taken. */
+const DAYS = [
+  ["lun.", "9"],
+  ["mar.", "10"],
+  ["mer.", "11"],
+  ["jeu.", "12"],
+  ["ven.", "13"],
+] as const;
+const HOURS = ["9:00", "9:45", "10:30", "11:15", "14:00", "14:45", "15:30", "16:15", "17:00"];
+const TAKEN = new Set(["9:45", "16:15"]);
+
+const days = (indent: string) =>
+  DAYS.map(
+    ([day, date]) =>
+      `${indent}<button type="button" class="day${date === "10" ? " on" : ""}" data-k="day-${date}"><span class="dow">${day}</span><span class="date">${date}</span></button>`,
+  ).join("\n");
+
+const hours = (indent: string) =>
+  HOURS.map((hour) => {
+    const kind = hour === "10:30" ? " on" : TAKEN.has(hour) ? " taken" : "";
+    return `${indent}<button type="button" class="hour${kind}" data-k="hour-${hour.replace(":", "h")}">${hour}</button>`;
+  }).join("\n");
+
+/** The slot's buttons, shared by both supports; sizes are set per support. */
+const SLOT_STYLES = `.day { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; background: #fff; box-shadow: inset 0 0 0 var(--line) var(--trait); color: var(--encre); font-family: var(--font-texte); }
+.dow { color: var(--encre-douce); }
+.date { font-weight: 700; }
+.day.on { background: var(--prune); box-shadow: none; color: #fff; }
+.day.on .dow { color: var(--rose-poudre); }
+.hour { display: flex; align-items: center; justify-content: center; border: 0; background: #fff; box-shadow: inset 0 0 0 var(--line) var(--trait); color: var(--encre); font-family: var(--font-texte); }
+.hour.on { background: var(--prune); box-shadow: none; color: #fff; font-weight: 600; }
+.hour.taken { background: transparent; color: #b8adb3; text-decoration: line-through; }`;
+
+/**
+ * S-04 "Choix du créneau" on the phone (boards FinMarieEcran and FinMaquettesAvis): the salon and the step, the title and
+ * the service, five days, nine hours in three columns, who does it, and "Continuer" at the bottom.
+ */
+export const S04_PHONE = `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>S-04 · Choix du créneau</title>
+<style>
+${TOKENS}
+:root { --line: 1.5px; }
+.page { display: flex; flex-direction: column; height: 100%; }
+.top { display: flex; justify-content: space-between; padding: 25px 28px 0; font-size: 17px; color: var(--encre-douce); }
+.brand { font-family: var(--font-titres); font-size: 20px; color: var(--prune); }
+.head { padding: 18.5px 28px 0; }
+h1 { margin: 0; font-family: var(--font-titres); font-size: 32px; font-weight: 400; line-height: 1.15; letter-spacing: -0.01em; }
+.service { margin: 6px 0 0; font-size: 18.5px; color: var(--encre-douce); }
+.days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 22px 28px 0; }
+.day { height: 75px; gap: 2px; border-radius: 14px; }
+.dow { font-size: 15px; }
+.date { font-size: 21.5px; }
+.hours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 22px 28px 0; }
+.hour { height: 51px; border-radius: 14px; font-size: 20px; }
+.who { display: flex; align-items: center; justify-content: space-between; height: 60px; margin: 23px 28px 0; padding: 0 20px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--trait); font-size: 20px; }
+.who .more { font-size: 15px; color: var(--encre-douce); }
+.bottom { margin-top: auto; padding: 0 28px 28px; }
+.cta { display: flex; align-items: center; justify-content: center; width: 100%; height: 68px; border: 0; border-radius: 21.5px; background: var(--prune); color: #fff; font: 600 21.5px var(--font-texte); }
+${SLOT_STYLES}
+</style>
+</head>
+<body>
+<main class="page" data-k="page">
+  <header class="top">
+    <span class="brand" data-k="brand">Salon Lumière</span>
+    <span data-k="step">Étape 2 sur 4</span>
+  </header>
+  <div class="head">
+    <h1 data-k="title">Choisissez un créneau</h1>
+    <p class="service" data-k="service">Coupe femme · 45 min · 38 €</p>
+  </div>
+  <div class="days" data-k="days">
+${days("    ")}
+  </div>
+  <div class="hours" data-k="hours">
+${hours("    ")}
+  </div>
+  <div class="who" data-k="who"><span>Avec : la première libre</span><span class="more">▼</span></div>
+  <div class="bottom">
+    <button type="button" class="cta" data-k="cta" data-component="Bouton principal" data-goto="S-05">Continuer</button>
+  </div>
+</main>
+</body>
+</html>
+`;
+
+/**
+ * S-04 on the desktop (board FinMarieEcran): the salon and the service's card on the left, the step under it; the title,
+ * the five days and the nine hours in five columns on the right, who does it and "Continuer" at the bottom.
+ */
+export const S04_DESKTOP = `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>S-04 · Choix du créneau</title>
+<style>
+${TOKENS}
+:root { --line: 2px; }
+.page { display: grid; grid-template-columns: 410px 1fr; column-gap: 55px; height: 100%; padding: 56px 64px 52px; }
+.side { display: flex; flex-direction: column; }
+.brand { font-family: var(--font-titres); font-size: 33.5px; color: var(--prune); }
+.card { display: flex; flex-direction: column; justify-content: center; height: 188px; margin-top: 40px; padding: 0 29px; border-radius: 27px; background: var(--rose-poudre); font-size: 29px; line-height: 43.5px; }
+.card b { font-weight: 600; }
+.card .deposit { color: var(--encre-douce); }
+.step { margin-top: 30px; font-size: 26.5px; color: var(--encre-douce); }
+.main { display: flex; flex-direction: column; }
+h1 { margin: 0; font-family: var(--font-titres); font-size: 58px; font-weight: 400; line-height: 1.15; }
+.days { display: grid; grid-template-columns: repeat(5, 1fr); gap: 19px; margin-top: 36px; }
+.day { height: 115px; gap: 4px; border-radius: 19px; }
+.dow { font-size: 21px; }
+.date { font-size: 30px; }
+.hours { display: grid; grid-template-columns: repeat(5, 1fr); gap: 23px 19px; margin-top: 32px; }
+.hour { height: 79px; border-radius: 19px; font-size: 29px; }
+.end { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
+.who { font-size: 26.5px; color: var(--encre-douce); }
+.cta { display: flex; align-items: center; justify-content: center; width: 265px; height: 105px; border: 0; border-radius: 32px; background: var(--prune); color: #fff; font: 600 34px var(--font-texte); }
+${SLOT_STYLES}
+</style>
+</head>
+<body>
+<main class="page" data-k="page">
+  <aside class="side">
+    <span class="brand" data-k="brand">Salon Lumière</span>
+    <div class="card" data-k="service">
+      <b>Coupe femme</b>
+      <span>45 min · 38 €</span>
+      <span class="deposit">Acompte de 10 €</span>
+    </div>
+    <span class="step" data-k="step">Étape 2 sur 4</span>
+  </aside>
+  <section class="main">
+    <h1 data-k="title">Choisissez un créneau</h1>
+    <div class="days" data-k="days">
+${days("      ")}
+    </div>
+    <div class="hours" data-k="hours">
+${hours("      ")}
+    </div>
+    <div class="end">
+      <span class="who" data-k="who">Avec : la première libre ▾</span>
+      <button type="button" class="cta" data-k="cta" data-component="Bouton principal" data-goto="S-05">Continuer</button>
+    </div>
+  </section>
+</main>
+</body>
+</html>
+`;
+
+/** The revision Marie reads (board FinMarieEcran): version 3 of S-04, sent to her by Léa. */
+export const S04_MOCKUP = {
+  screen: "S-04",
+  revision: 3,
+  supports: ["phone", "desktop"],
+  drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+  address: "reserver.salon-lumiere.fr",
+} as const;

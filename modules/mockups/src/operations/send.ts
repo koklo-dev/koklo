@@ -47,7 +47,7 @@ export type SendRead = z.infer<typeof SendOut>;
 export const sendToClient = defineOperation({
   id: "mockups.sendToClient",
   summary:
-    'The team validates a drawn screen and sends it to the client to validate (KO-806, "Valider, envoyer à Marie"): the screen goes from to_review to with_client (through design.markScreenSent) and the client is told in her bell, in her language; she validates it, or asks for a change, in her project. Refused while a support the client validates on (design.supports, clientValidates) is not drawn in the current revision (the error names it), for a screen not drawn yet, already validated, set aside or in a version signed or frozen. Koklo\'s warnings never block. A screen already with the client stays so and she is not told again. Team only; needs design.write.',
+    'The team validates a drawn screen and sends it to the client to validate (KO-806, "Valider, envoyer à Marie"): the screen goes from to_review to with_client (through design.markScreenSent) and the client is told in her bell, in her language; she validates it, or asks for a change, in her project. A screen she had validated and that was redrawn or retouched since goes back to her the same way, and she is told it comes back. Refused while a support the client validates on (design.supports, clientValidates) is not drawn in the current revision (the error names it), for a screen not drawn yet, already validated, set aside or in a version signed or frozen. Koklo\'s warnings never block. A screen already with the client stays so and she is not told again. Team only; needs design.write.',
   permission: "design.write",
   // It tells the client: from an agent, a person confirms it first.
   effect: "irreversible",
@@ -93,7 +93,8 @@ export const sendToClient = defineOperation({
         to: { holding: "design.validate" },
         app: "idea",
         path: clientScreenPath(input.screenId),
-        message: message("mockups.notice.sent", {
+        // A screen she had validated, redrawn or retouched since (KO-808): she is told it comes back to her.
+        message: message(data.validated ? "mockups.notice.resent" : "mockups.notice.sent", {
           person,
           named: person === "" ? "no" : "yes",
           title: marked.title,

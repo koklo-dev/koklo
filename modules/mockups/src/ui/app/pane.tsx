@@ -19,7 +19,8 @@ const NOTE: CSSProperties = {
  * The screen's pane: the tabs "Agent", "Retouche" and "Avis" (board FinMaquettesADessiner). Beside the canvas it is the
  * window's end column, under its title bar's line (rule "one window, one block"); in a narrow window it comes under the
  * canvas. The window holds which tab is open: the Retouche tab (KO-807) turns the canvas into a picker of the mockup's
- * elements, and `Demander une retouche` (KO-806) opens it. Avis (KO-809) says what it will hold until then.
+ * elements, and `Demander une retouche` (KO-806) opens it. Avis lists the changes the client asked (KO-808); her pinned
+ * words are KO-809's.
  */
 export function ScreenPane({
   screen,
@@ -28,6 +29,7 @@ export function ScreenPane({
   agent,
   footer,
   retouch,
+  comments,
   tab,
   onTab,
   m,
@@ -37,6 +39,8 @@ export function ScreenPane({
   inline: boolean;
   /** The Retouche tab (KO-807): the selected element and the retouches; left out, what it will hold. */
   retouch?: ReactNode;
+  /** The Avis tab: the changes the client asked (KO-808); left out, what the tab holds. */
+  comments?: ReactNode;
   /** The tab open, held by the window. */
   tab: Tab;
   onTab(tab: Tab): void;
@@ -101,7 +105,10 @@ export function ScreenPane({
               value: "comments",
               label: m["mockups.tab.comments"](),
               content: (
-                <p style={NOTE}>{m["mockups.comments.none"]({ client: capitalized(client) })}</p>
+                <>
+                  {comments}
+                  <p style={NOTE}>{m["mockups.comments.none"]({ client: capitalized(client) })}</p>
+                </>
               ),
             },
           ]}

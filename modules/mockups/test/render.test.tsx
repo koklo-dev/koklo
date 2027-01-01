@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ModuleHost } from "@koklo/shell";
-import { FormatProvider } from "@koklo/ui";
+import { FormatProvider, FRAME_CSP, FRAME_SANDBOX, PROBE_SANDBOX } from "@koklo/ui";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
@@ -12,13 +12,6 @@ import { checkOut } from "../src/operations/check.ts";
 import type { MockupRead } from "../src/operations/mockup.ts";
 import type { ScreensRead } from "../src/operations/screens.ts";
 import MockupsScreen from "../src/ui/app/mockups-screen.tsx";
-import {
-  FRAME_CSP,
-  FRAME_SANDBOX,
-  frameDocument,
-  PROBE_SANDBOX,
-} from "../src/ui/render/frame-document.ts";
-import { fitOn, frameGeometry, roomOn } from "../src/ui/render/frames.ts";
 import { FIN_JOURNEYS, FIN_SCREENS, FIN_SUPPORTS } from "./fin.ts";
 
 let current: ModuleHost;
@@ -74,6 +67,8 @@ type Options = {
 function mockupOf(options: Options = {}): MockupRead {
   return {
     screen: "S-05",
+    requests: [],
+    validated: null,
     mockup: {
       revision: 2,
       supports: options.phoneOnly ? ["phone"] : ["phone", "desktop"],
@@ -141,55 +136,6 @@ function open(
   );
   return { call, view, navigate, user: userEvent.setup() };
 }
-
-describe("the frame's document (KO-802)", () => {
-  it("puts the policy first in the head: nothing loads, no script, fonts and images inside only", () => {
-    const srcdoc = frameDocument(
-      html(S05_PHONE),
-      '@font-face{font-family:"Inter";src:url(data:font/woff2;base64,AA)}',
-    );
-    expect(FRAME_CSP).toBe(
-      "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action 'none'; base-uri 'none'",
-    );
-    expect(FRAME_CSP).not.toMatch(/script-src|'self'|https?:/);
-    const head = srcdoc.slice(srcdoc.indexOf("<head>") + 6);
-    expect(
-      head.startsWith(`<meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}">`),
-    ).toBe(true);
-    expect(head).toContain('<meta name="referrer" content="no-referrer">');
-    expect(head.indexOf("@font-face")).toBeLessThan(head.indexOf("<meta charset"));
-  });
-
-  it("keeps a font face from closing its style", () => {
-    expect(
-      frameDocument("<html><head></head><body></body></html>", "</style><script>x</script>"),
-    ).not.toContain("</style><script>");
-  });
-});
-
-describe("the supports' frames (KO-802)", () => {
-  it("lays a phone out at 390 px and fits it on the board's canvas as the board draws it", () => {
-    const phone = frameGeometry("phone", 390);
-    expect(phone.page).toEqual({ width: 390, height: 844 });
-    const fit = fitOn({ width: 821, height: 597 }, phone, roomOn(821, "phone"));
-    expect(fit.height).toBe(560);
-    expect(fit.width).toBeGreaterThanOrEqual(268);
-    expect(fit.width).toBeLessThanOrEqual(270);
-  });
-
-  it("lays the desktop out at the supports' width and draws its browser as the board does, never cropped", () => {
-    const desktop = frameGeometry("desktop", 1440);
-    expect(desktop.page).toEqual({ width: 1440, height: 990 });
-    expect(desktop.bar).not.toBeNull();
-    const fit = fitOn({ width: 821, height: 597 }, desktop, roomOn(821, "desktop"));
-    expect(Math.abs(fit.width - 600)).toBeLessThanOrEqual(6);
-    const narrow = fitOn({ width: 521, height: 560 }, desktop, roomOn(521, "desktop"));
-    expect(narrow.width).toBeLessThanOrEqual(521);
-    expect(narrow.width).toBeGreaterThan(460);
-    expect(frameGeometry("desktop", 1280).page).toEqual({ width: 1280, height: 880 });
-    expect(frameGeometry("tablet").page).toEqual({ width: 768, height: 1024 });
-  });
-});
 
 describe("the canvas renders a mockup safely (KO-802, boards FinMaquettes and FinMaquettesOrdinateur)", () => {
   it("shows S-05 on the phone in a frame that cannot run script nor reach Koklo's origin", async () => {

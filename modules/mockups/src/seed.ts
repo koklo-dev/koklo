@@ -1,5 +1,13 @@
 import { defineSeed } from "@koklo/kit";
-import { S05_CHECK, S05_DESKTOP, S05_MOCKUP, S05_PHONE } from "./demo/fin-mockups.ts";
+import {
+  S04_DESKTOP,
+  S04_MOCKUP,
+  S04_PHONE,
+  S05_CHECK,
+  S05_DESKTOP,
+  S05_MOCKUP,
+  S05_PHONE,
+} from "./demo/fin-mockups.ts";
 import { sanitizeDocument } from "./domain/sanitize.ts";
 import { DOCUMENT_KIND, MOCKUP_KIND } from "./domain/spec.ts";
 
@@ -13,7 +21,8 @@ const stored = (html: string) => {
 /**
  * The Mockups module's demo data (KO-802). `mockups-relire` reproduces boards FinMaquettes and FinMaquettesOrdinateur:
  * board FinDesign's Design (`design-overview`) and S-05 "Vos coordonnées" drawn by Claude Code on Léa's machine, version
- * 2, on the phone and the desktop, to review.
+ * 2, on the phone and the desktop, to review. `mockups-marie-ecran` reproduces board FinMarieEcran (KO-808): Marie's
+ * screens of board FinMarieEcrans and S-04 "Choix du créneau", version 3, on the phone and the desktop, waiting for her.
  */
 export const mockupsSeed = defineSeed({
   states: [
@@ -42,6 +51,27 @@ export const mockupsSeed = defineSeed({
           support: "desktop",
           html: stored(S05_DESKTOP),
         });
+      },
+    },
+    {
+      name: "mockups-marie-ecran",
+      summary:
+        "Board FinMarieEcran: Marie's screens of board FinMarieEcrans and S-04 drawn on phone and desktop, version 3, sent to her to validate.",
+      extends: "design-marie-ecrans",
+      async run({ world, spec }) {
+        if (!spec) return;
+        await spec.create(MOCKUP_KIND, {
+          ...S04_MOCKUP,
+          supports: [...S04_MOCKUP.supports],
+          pushedBy: world.people.lea.id,
+          at: new Date(Date.now() - 24 * 60 * 60_000).toISOString(),
+        });
+        for (const [support, html] of [
+          ["phone", S04_PHONE],
+          ["desktop", S04_DESKTOP],
+        ] as const) {
+          await spec.create(DOCUMENT_KIND, { screen: "S-04", support, html: stored(html) });
+        }
       },
     },
   ],

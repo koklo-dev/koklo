@@ -39,6 +39,8 @@ function contextOf(options: { team?: boolean; markFails?: boolean; design?: bool
       permission === "team.members" ? options.team !== false : true,
     call,
     emit,
+    // The client's change requests (KO-808): none here.
+    db: { unscoped: () => ({ select: async () => [] }) },
     people: {
       names: async (ids: string[]) =>
         new Map(ids.filter((id) => id === LEA).map((id) => [id, "Léa"])),
@@ -265,6 +267,8 @@ describe("mockups.mockup (KO-802)", () => {
     const { ctx } = contextOf();
     expect(await runOperation(readMockup, { projectId: PROJECT, screenId: "S-06" }, ctx)).toEqual({
       screen: "S-06",
+      requests: [],
+      validated: null,
       mockup: null,
     });
     await expect(
