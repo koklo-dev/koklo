@@ -96,6 +96,8 @@
   "mockups.agent.charteNone": "no design system yet",
   "mockups.agent.dataScreen": "the fields of the screen’s sheet",
   "mockups.agent.dataNone": "no data on the sheet",
+  "mockups.agent.dataDeliverable": "the fields of the Data deliverable",
+  "mockups.agent.dataMissing": "not in Data: {fields}",
   "mockups.agent.featuresNone": "no feature linked",
   "mockups.agent.local": "Local agent",
   "mockups.agent.noAgent": "No agent connected",
