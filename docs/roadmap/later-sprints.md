@@ -1308,6 +1308,48 @@ each version.
 
 ---
 
+### KO-1257 · Show an engine deliverable's items planned for another version
+
+**Module** `core/shell`, `core/kit` · **Size** S · **Status** To do · **Depends on** KO-1303
+
+**Screens**: `FinCadrageGroupe` (the "Prévu pour" choice), `FinDonneesGroupe`.
+
+**Why**: found while building KO-1303. The deliverable's window reads the version the desktop follows, as its counts
+do, so a table planned for "Plus tard" (or for another version) is listed nowhere in it; the interface rules ask for a
+Version column and a "Prévu pour" filter wherever items are versioned, as the Functional spec has them.
+
+**To build**
+
+- In `DeliverableWindow`, the "Prévu pour" choice (this version, later, all) above a group's items, and a Version column
+  in the lists; `<module>.items` taking `later` (items planned for no version).
+
+**Acceptance criteria**
+
+- Given a table planned for later, then "Prévu pour · Plus tard" lists it in its group, with no version.
+
+---
+
+### KO-1258 · Check the deliverable's window with axe in the shell's tests
+
+**Module** `core/shell` · **Size** S · **Status** To do · **Depends on** KO-1303
+
+**Screens**: none.
+
+**Why**: found while building KO-1303. `@koklo/shell` has no `axe-core` in its development dependencies, so the
+window's tests check its roles and names by hand; its pieces are checked by axe in `@koklo/ui` and on `/dev/ui`, the
+window as a whole only by the boards' comparison (KO-1312).
+
+**To build**
+
+- `axe-core` in the shell's development dependencies and an axe test of `DeliverableWindow` on each of its pages, light
+  and dark.
+
+**Acceptance criteria**
+
+- Given the window on a group, an item and its YAML, then axe finds no violation.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before

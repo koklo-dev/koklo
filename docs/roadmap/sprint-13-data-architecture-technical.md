@@ -263,7 +263,7 @@ the Design today.
 
 ### KO-1303 · Draw any deliverable: sections, groups, paginated items, sheet, YAML
 
-**Module** `core/ui` · **Size** M · **Status** To do · **Depends on** KO-1302
+**Module** `core/ui` · **Size** M · **Status** In review · **Depends on** KO-1302
 
 **Screens**: `FinDonneesTables`, `FinDonneesGroupe`, `FinDonneesTable`, `FinDonneesYaml`, `FinTechniqueEnv`.
 
@@ -292,6 +292,56 @@ never a page that stacks everything.
 **States to cover**: loading, error, empty deliverable, insufficient permissions, dark, narrow window.
 
 **Out of scope**: each module's content (KO-1304 and after).
+
+**Built** (decisions to confirm with Jo):
+
+- **Split along the boundaries.** The pieces that draw (no text of their own, labels as props, as every `@koklo/ui`
+  component) are in `core/ui/src/deliverable/`: `DeliverableHeader` (back, title 28 px, an item's key in mono, the line
+  under it, then the state, the actions and the search), `DeliverableStatus` (green `verified` chip "Figé le 6 févr. ·
+  dans v0.1.0", amber when set aside; no padlock), `DeliverableGroups` (Groupe, Contenu, Éléments; "1–4 sur 4" alone
+  on one page, the pager beyond 10), `DeliverableItems` (the section's columns, `name` / `mono` / `text` cells on one
+  line with an ellipsis, a chevron, the pager always), `DeliverableSheet` (rows as label and value, the table with its
+  key in mono and a `→ table` cell in the blue accent), `DeliverableCode` (the boards' dark block, "YAML · ce qui est
+  dans le dépôt"), `DeliverableViewSwitch` (Fiche / YAML on `.ko-segmented--bar`) and `DeliverableSectionPicker`;
+  styles in `styles/deliverable.css`. The window is in `@koklo/shell` (`src/deliverable/`), where the window's sidebar,
+  trail and host live: `DeliverableWindow`, with its words in the shell's catalog (`shell.deliverable.*`, fr and en).
+- **A module's screen** gives a `defineDeliverableView({ module, deliverable, title, sections })` (per section: icon,
+  title, lead, columns, the title of an item's table; every text a message key of the module), its words
+  (`useDeliverableTranslate(messages)`) and its kinds, so the Data screen is a few lines:
+  `<DeliverableWindow {...props} view={dataView} t={t} kinds={{ diagram: DataDiagram }} />`. Its app declares
+  `routes: deliverableRoutes(screen)` (new in the Kit: `/`, `/$section`, `/$section/$group`, `/$section/$group/$item`,
+  `-` for the items in no group, as a flat section's) with `dynamicSidebar: true` and no static sidebar.
+- **The registry of kinds** is the `kinds` prop: `diagram`, `summary`, and later `matrix` and `coverage` map to a
+  module's component (`DeliverableKindProps`: the section, the overview, `t`, `call(operation)` on the module's own
+  operations, `openItem`, `openSection`); the window draws `list` itself, and a kind nobody draws says "Cette section ne
+  s'affiche pas encore ici." instead of breaking.
+- **The window** (one window, one block): the sections, with their icons, in the window's sidebar (the items' count on a
+  grouped list, as the boards), the groups of the open section under it only, the section current only while no group
+  is open; the trail app › section › group › item key; a flat section goes straight to its items, a grouped one shows
+  the items in no group as a last "Sans groupe" row. The page's address keeps the group's `page`, the search (`q`,
+  `found`) and `view=yaml`; back from an item returns to the group at the page left. The search covers the open
+  section ("Rechercher dans Données"), results with a Group column, "Rien ne correspond." with "Demander à Koklo" and
+  "Effacer la recherche"; the field keeps the focus while the page under it changes. "Relire n propositions" opens the
+  Review at `/deliverable/<deliverable>` when there are proposals and the Review is installed; "Proposer avec Koklo"
+  shows where the module gives `onPropose` and the person may write (KO-1305 plugs it).
+- **States**: loading (the skeleton, "Chargement de Données"), a failure with "Réessayer" that reads again, an empty
+  deliverable ("Données est encore vide", Koklo's proposal for whoever may write, a plain sentence otherwise), no
+  `<module>.read` (nothing asked of the server) or a `kit.error.forbidden` ("Vous n'avez pas accès à Données"), an item
+  gone, a file not yet in the repository, dark (tokens only; the code block is dark in both modes), and a narrow
+  window: the shell already hides the entries a screen gives its sidebar below 620 px, so the page shows the section
+  picker there (container query).
+- **Kit**: an item kind may give `cells(data)`, the other cells of its row (`8 champs`, `clientes, creneaux`), and
+  `<module>.items` returns them on each row; `<module>.overview` says whether a section is `flat`; the outputs of
+  `overview`, `groups`, `items` and `item` are exported as types (`DeliverableOverview`, `DeliverableGroups`,
+  `DeliverableItemsPage`, `DeliverableItemPage`).
+- **Which items a list holds**: the version the desktop follows, else the overview's (as the sidebar's counts), every
+  item in a project without versions. Items planned for later are not listed yet: follow-up KO-1257.
+- **Tests**: `core/ui/src/deliverable/deliverable.test.tsx` (each piece, axe on the sheet, the picker shown only in a
+  narrow window), `core/shell/src/deliverable/deliverable-window.test.tsx` (sidebar and groups under the open section
+  only, page 2 of a group of 9 shows one item and "9–9 sur 9", the exact YAML of `rendez_vous`, a flat section, the
+  search, a kind, the picker, loading, failure and retry, empty, forbidden, the address), the Kit's `cells` and
+  `deliverableRoutes`, and a "Livrable" block on `/dev/ui` (checked by its axe test, light and dark). The shell has no
+  `axe-core`: follow-up KO-1258.
 
 ---
 
