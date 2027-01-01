@@ -2,6 +2,11 @@ import { slugOf } from "@koklo/domain";
 import { z } from "zod";
 import type { AppRoute, LoadComponent } from "./app.ts";
 import type { KitSpecItem, KitSpecVersion, MessageRef, OperationContext } from "./context.ts";
+import {
+  type DeliverableProposalDefinition,
+  deliverableProposalOperations,
+} from "./deliverable-proposal.ts";
+import { deliverableRunWriting } from "./deliverable-runs.ts";
 import type { DeliverableUnit } from "./deliverables.ts";
 import { Conflict, Invalid, NotFound } from "./errors.ts";
 import {
@@ -149,8 +154,16 @@ export interface DeliverableDefinition<ModuleId extends string> {
   readonly groupsKind?: string;
   /** The app its items open in (the diff's and the elements' `open`); the module's id by default. */
   readonly app?: string;
-  /** Koklo is writing the deliverable now (a run going on, KO-1305): freezing it waits. Never, by default. */
+  /**
+   * Koklo is writing the deliverable now (a run going on, KO-1305): freezing it waits. By default, the latest run of the
+   * `proposal` is `writing`; never without a proposal.
+   */
   writing?(ctx: OperationContext): Promise<boolean>;
+  /**
+   * Koklo proposes the deliverable (KO-1305): `<module>.propose` and `<module>.proposal` are generated from the module's
+   * runs table (`defineDeliverableRuns`), instructions, sources and the JSON schema of its items.
+   */
+  readonly proposal?: DeliverableProposalDefinition;
 }
 
 export interface DeliverableEngine<ModuleId extends string> {
@@ -245,6 +258,8 @@ const overviewOutput = z.object({
   toReview: z.number().int().min(0),
   /** The person may write it for this version (`<module>.write`, and the version is neither signed nor frozen). */
   canWrite: z.boolean(),
+  /** Koklo can propose it (`<module>.propose` exists): the window offers it to whoever may write. */
+  proposable: z.boolean(),
 });
 
 const groupsOutput = z.object({
@@ -411,6 +426,12 @@ export function defineDeliverable<const ModuleId extends string>(
   const itemOf = (section: { readonly item: string }) =>
     itemDefinitions.get(section.item) as DeliverableItemDefinition;
 
+  /** Koklo writes it now: the module says so, else its proposal's latest run. */
+  const isWriting = (ctx: OperationContext): Promise<boolean> =>
+    definition.writing?.(ctx) ??
+    (definition.proposal
+      ? deliverableRunWriting(ctx, definition.proposal.runs, ctx.projectId)
+      : Promise.resolve(false));
   const titleOf = (item: DeliverableItemDefinition, data: ItemData, key: string) =>
     item.title?.(data) ?? (text(data[item.titleField ?? "title"]) || key);
   const summaryOf = (item: DeliverableItemDefinition, data: ItemData) =>
@@ -688,6 +709,7 @@ export function defineDeliverable<const ModuleId extends string>(
         toReview: mine.filter((item) => item.data.toReview === true).length,
         canWrite:
           canWrite && !isLocked(version) && version?.deliverables?.[deliverable] !== "dismissed",
+        proposable: definition.proposal !== undefined,
       };
     },
   });
@@ -1569,7 +1591,7 @@ export function defineDeliverable<const ModuleId extends string>(
         versionFacts(ctx, input.version),
         storedItems(ctx),
         groupsFile(ctx),
-        definition.writing?.(ctx) ?? Promise.resolve(false),
+        isWriting(ctx),
       ]);
       const mine = inVersion(items, version?.number);
       const grouped = Object.values(file.sections).some((groups) => groups.length > 0);
@@ -1583,6 +1605,33 @@ export function defineDeliverable<const ModuleId extends string>(
       };
     },
   });
+
+  const proposalOperations = definition.proposal
+    ? deliverableProposalOperations(
+        {
+          module,
+          deliverable,
+          write,
+          lists,
+          items: itemDefinitions,
+          groupsFile,
+          writeGroups,
+          checkedFields: (kind, data) =>
+            checkedFields(itemDefinitions.get(kind) as DeliverableItemDefinition, data),
+          refuseSettled,
+          keyOf: (kind, data, used) => {
+            const item = itemDefinitions.get(kind) as DeliverableItemDefinition;
+            const key = (item.keyOf ?? defaultKey)(data, used);
+            if (!used.includes(key)) return key;
+            let rank = 2;
+            while (used.includes(`${key}_${rank}`)) rank += 1;
+            return `${key}_${rank}`;
+          },
+          logOf,
+        },
+        definition.proposal,
+      )
+    : undefined;
 
   const operations: AnyOperation[] = [
     overview,
@@ -1604,6 +1653,7 @@ export function defineDeliverable<const ModuleId extends string>(
     dismissProposed,
     diff,
     framingState,
+    ...(proposalOperations ? [proposalOperations.propose, proposalOperations.proposal] : []),
   ];
 
   return Object.freeze({

@@ -210,5 +210,11 @@
   "kit.deliverable.log.groupDeleted": "Group “{title}” deleted from {deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {the deliverable}}",
   "kit.deliverable.log.groupAccepted": "{count, plural, one {# proposal by Koklo accepted} other {# proposals by Koklo accepted}} in “{group}” ({deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {deliverable}})",
   "kit.deliverable.log.proposalAccepted": "Koklo's proposal “{title}” accepted ({deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {deliverable}})",
-  "kit.deliverable.log.proposalDismissed": "Koklo's proposal “{title}” set aside ({deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {deliverable}})"
+  "kit.deliverable.log.proposalDismissed": "Koklo's proposal “{title}” set aside ({deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {deliverable}})",
+  "kit.deliverable.log.proposed": "Koklo proposed {count, plural, =0 {no element} one {# element to review} other {# elements to review}} ({deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {deliverable}})",
+  "kit.deliverable.proposal.error.writing": "Koklo is already writing this deliverable: wait until it is done.",
+  "kit.deliverable.proposal.error.stalled": "Koklo stopped on the way: nothing was written. Try again.",
+  "kit.deliverable.proposal.leftOut.overLimit": "Beyond the essentials: ask for “Complete” to get it.",
+  "kit.deliverable.proposal.leftOut.exists": "Already in the deliverable: it stays as it is.",
+  "kit.deliverable.proposal.leftOut.checks": "Did not pass the deliverable's checks, even after a second try."
 }

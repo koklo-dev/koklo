@@ -210,5 +210,11 @@
   "kit.deliverable.log.groupDeleted": "Groupe « {title} » supprimé {deliverable, select, data {des Données} technical {de la Technique} architecture {de l’Architecture} security {de la Sécurité} quality {de la Qualité} other {du livrable}}",
   "kit.deliverable.log.groupAccepted": "{count, plural, one {# proposition de Koklo acceptée} other {# propositions de Koklo acceptées}} dans « {group} » ({deliverable, select, data {Données} technical {Technique} architecture {Architecture} security {Sécurité} quality {Qualité} other {livrable}})",
   "kit.deliverable.log.proposalAccepted": "Proposition de Koklo « {title} » acceptée ({deliverable, select, data {Données} technical {Technique} architecture {Architecture} security {Sécurité} quality {Qualité} other {livrable}})",
-  "kit.deliverable.log.proposalDismissed": "Proposition de Koklo « {title} » écartée ({deliverable, select, data {Données} technical {Technique} architecture {Architecture} security {Sécurité} quality {Qualité} other {livrable}})"
+  "kit.deliverable.log.proposalDismissed": "Proposition de Koklo « {title} » écartée ({deliverable, select, data {Données} technical {Technique} architecture {Architecture} security {Sécurité} quality {Qualité} other {livrable}})",
+  "kit.deliverable.log.proposed": "Koklo a proposé {count, plural, =0 {aucun élément} one {# élément à relire} other {# éléments à relire}} ({deliverable, select, data {Données} technical {Technique} architecture {Architecture} security {Sécurité} quality {Qualité} other {livrable}})",
+  "kit.deliverable.proposal.error.writing": "Koklo écrit déjà ce livrable : attendez qu’il ait fini.",
+  "kit.deliverable.proposal.error.stalled": "Koklo s’est arrêté en route : rien n’a été écrit. Réessayez.",
+  "kit.deliverable.proposal.leftOut.overLimit": "Au-delà de l’essentiel : demandez « Complet » pour l’avoir.",
+  "kit.deliverable.proposal.leftOut.exists": "Déjà dans le livrable : il reste tel qu’il est.",
+  "kit.deliverable.proposal.leftOut.checks": "Ne passait pas les vérifications du livrable, même après une seconde tentative."
 }
