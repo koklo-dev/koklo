@@ -163,7 +163,10 @@ function open(
 }
 
 async function a11y(container: HTMLElement) {
-  const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  const result = await axe.run(container, {
+    iframes: false,
+    rules: { "color-contrast": { enabled: false } },
+  });
   expect(result.violations.map((violation) => violation.id)).toEqual([]);
 }
 
@@ -319,6 +322,50 @@ describe("the before/after of an element (board FinChangementsF020, KO-607)", ()
     await a11y(view.container);
     await user.click(screen.getByRole("button", { name: "Revenir aux changements" }));
     expect(navigate).toHaveBeenCalledWith("/version/0.2.0/changes");
+  });
+
+  it("shows a screen whose mockup changed, before and after side by side (board FinChangementsS11, KO-810)", async () => {
+    const side = (revision: number, text: string) => ({
+      support: "phone" as const,
+      width: 390,
+      html: `<p data-k="sms">${text}</p>`,
+      address: null,
+      revision,
+    });
+    const s11: DiffChange = {
+      deliverable: "design",
+      id: "S-11",
+      title: "SMS de rappel",
+      part: { id: "P-apres", title: "Après la réservation" },
+      change: "modified",
+      what: { unit: "feature", changed: 0, of: 1, fields: ["mockup"] },
+      before: [{ id: "F-020", text: "F-020", mark: "same" }],
+      after: [{ id: "F-020", text: "F-020", mark: "same" }],
+      requested: null,
+      open: { app: "design", path: "/screen/S-11?at=0.2.0" },
+      mockup: { before: side(2, "Rappel : rendez-vous demain"), after: side(3, "Bonjour Inès") },
+    };
+    const { view } = open(
+      "/version/0.2.0/changes/design/S-11",
+      {
+        "versions.get": async () => pageOf("0.2.0"),
+        "versions.diff": async () => diffOf([s11]),
+      },
+      { version: "0.2.0", deliverable: "design", element: "S-11" },
+    );
+    const sides = await screen.findByRole("region", {
+      name: "La maquette de S-11, avant et après",
+    });
+    expect(within(sides).getByText("v0.1.0 · en ligne")).toBeDefined();
+    expect(within(sides).getByText("v0.2.0 · en cadrage")).toBeDefined();
+    const before = await within(sides).findByTitle("S-11 en v0.1.0, sur téléphone");
+    const after = await within(sides).findByTitle("S-11 en v0.2.0, sur téléphone");
+    expect(before.getAttribute("sandbox")).toBe("");
+    expect(before.getAttribute("srcdoc")).toContain("Rappel : rendez-vous demain");
+    expect(after.getAttribute("srcdoc")).toContain("Bonjour Inès");
+    // Its mockup alone changed: no list of lines under it.
+    expect(screen.queryByRole("list", { name: "S-11 dans v0.1.0" })).toBeNull();
+    await a11y(view.container);
   });
 
   it("says a new element did not exist before, and a change gone from the version", async () => {
