@@ -14,6 +14,7 @@ import {
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
 import { signed, type VersionState } from "../../domain/page.ts";
 import type { DiffChange, VersionDiffRead } from "../../operations/specs.ts";
+import { numberWidth } from "./elements.tsx";
 import { type Messages, stateWord } from "./parts.tsx";
 import type { ChangeRef } from "./routes.ts";
 import {
@@ -162,8 +163,10 @@ const ROW: CSSProperties = { lineHeight: "24px", paddingBlock: 1 };
 const HEADER: CSSProperties = { display: "block", paddingBlockEnd: 1 };
 
 function columnsOf(m: Messages, changes: readonly DiffChange[]): TableColumn<DiffChange>[] {
-  // As wide as the board draws it for `F-020`, wider for a table's key (`rendez_vous`, KO-1306).
-  const longest = Math.max(0, ...changes.map((change) => change.id.length));
+  // As wide as the board draws it for `F-020`, wider only for an engine item's key (`rendez_vous`, KO-1306).
+  const engineIds = changes
+    .filter((change) => change.deliverable !== "functional" && change.deliverable !== "design")
+    .map((change) => change.id);
   return [
     {
       id: "part",
@@ -180,7 +183,7 @@ function columnsOf(m: Messages, changes: readonly DiffChange[]): TableColumn<Dif
     {
       id: "number",
       header: <span style={HEADER}>{m["versions.diff.number"]()}</span>,
-      width: `${Math.max(106, Math.ceil(64 + 8.5 * longest))}px`,
+      width: numberWidth(engineIds, 106),
       cell: (change) => <span style={{ ...NUMBER, ...ROW }}>{change.id}</span>,
     },
     {
