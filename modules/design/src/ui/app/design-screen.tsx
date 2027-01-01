@@ -36,6 +36,9 @@ import {
 } from "./supports.tsx";
 import { capitalized, clientOf, type Messages } from "./words.ts";
 
+/** The Mockups app (KO-801), which draws the screens this window lists: a screen's sheet opens it. */
+const MOCKUPS_APP = "mockups";
+
 /** The pages of the window, from its address. */
 export type Place =
   | { readonly page: "overview" }
@@ -361,7 +364,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(designMessages, locale), [locale]);
   const host = useModuleHost();
-  const { openApp, openPanel } = useShell();
+  const { openApp, openPanel, hasApp } = useShell();
   const announce = useAnnounce();
   const place = placeOf(path, params);
   const { data, failed, reload } = useOverview();
@@ -865,6 +868,12 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           onRetry={brief.reload}
           client={capitalized(clientOf(m, data))}
           onSave={saveSheet}
+          {...(hasApp(MOCKUPS_APP)
+            ? {
+                onOpenMockups: () =>
+                  openApp(MOCKUPS_APP, `/screen/${encodeURIComponent(place.screen)}`),
+              }
+            : {})}
           m={m}
         />
       ) : data.empty ? (
