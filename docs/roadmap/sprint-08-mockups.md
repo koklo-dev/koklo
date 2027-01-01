@@ -69,7 +69,7 @@ then KO-805 (who draws), KO-806 then KO-807 (the team), KO-808 then KO-809 (Mari
 
 ### KO-801 · Open the Mockups app and its screens by journey
 
-**Module** `mockups` (new) · **Size** M · **Status** To do · **Depends on** KO-707, KO-708
+**Module** `mockups` (new) · **Size** M · **Status** In review · **Depends on** KO-707, KO-708
 
 **Screens**: `FinMaquettesADessiner` (frame, sidebar, empty canvas).
 
@@ -104,6 +104,35 @@ frames, Mockups draws).
 **Data**: the module's tables above (migration), the spec kind `mockup` and its codec in `core/sync`.
 
 **Out of scope**: drawing (KO-804, KO-805), rendering a mockup (KO-802).
+
+**Built** (decisions to confirm with Jo):
+- **The module.** `modules/mockups` (`requires: ["design"]`, previewed: `KOKLO_PREVIEW_MODULES` refuses `mockups`
+  without `design`, whose screens it draws). It declares no permission of its own: reading is `design.read`, as the
+  Design. Icon `draw` on dark slate (`#1e293b`). Tables `mockups_drawings` (who draws a screen, its steps, its state)
+  and `mockups_comments` (a comment on a revision, a support, a point or an element, its replies, resolved or not),
+  one migration; erasing a person deletes her comments and forgets her as the one who resolved a comment or launched
+  a drawing.
+- **The spec kind.** `mockups.mockup`, a design spec (`design/mockups/S-nn.yaml`, synced while the Design is previewed)
+  with a stub schema (screen, revision, supports, who drew it, when); its key must match the file's name. KO-802 owns
+  the format and the HTML beside it.
+- **`mockups.screens`** reads the followed version's screens through `design.screens`, `design.journeys` and
+  `design.supports` (`ctx.call`), the stored mockups and the running drawings. It leaves out screens set aside or
+  still proposed, keeps the journeys' order and puts screens of no journey last. A screen's state is the Design's
+  (`to_draw`, `to_review`, `with_client`, `validated`), or `drawing` while a drawing runs on a screen not yet
+  validated. It opens on the first screen to draw, else the first to review, else the first. The client is refused
+  (`Forbidden`, `mockups.error.teamOnly`: she reads her screens in "Votre projet").
+- **Where it opens.** No desktop tile, as the Design (`desktop.page: "hidden"`): the board's dock keeps the project's
+  journey. It opens from the Design sheet's "Ouvrir dans Maquettes" (shown only where the Mockups app is on), from a
+  link to the app (`/screen/S-06`), from search ⌘K and from the dock once minimized. Koklo opening it on a screen,
+  and a place on the desktop, are KO-1228.
+- **The window.** The sidebar lists the journeys and their screens with their state; the screen's bar holds the id,
+  the title, the state chip, the supports (only when more than one is kept) and "Jouer", which for now only toggles
+  (KO-806 plays the journey). Below 620 px the sidebar gives way to a screen picker in the bar; where the window is
+  too narrow for the pane (less than 520 px beside it), the pane comes under the canvas. The Agent tab lists what the
+  agent reads; its brief and buttons, and the Retouche and Avis tabs, are the next tickets'.
+- **`.ko-segmented--bar`** in `@koklo/ui`: the pill segment of a tool bar (the supports, the pane's tabs).
+- **Boards.** `FinMaquettesADessiner` compared (sidebar and lights as `one-window-rule` drift; the Agent brief's
+  details and bottom pending KO-804). `FinDesignFiche`'s "Ouvrir dans Maquettes" is now compared.
 
 ---
 
