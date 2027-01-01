@@ -22,7 +22,23 @@ const mockup: Mockup = {
   at: "2027-02-05T09:30:00.000Z",
   address: "reserver.salon-lumiere.fr/coordonnees",
   removed: { phone: ["script", "onclick"] },
-  check: { lines: [{ id: "charte", status: "passed" }] },
+  check: {
+    lines: [
+      { id: "charte", status: "passed" },
+      {
+        id: "criteria:F-007",
+        status: "warning",
+        detail: "3 of the 4 criteria of F-007 have their element: F-007.4 is missing.",
+        count: { done: 3, total: 4 },
+        items: [{ value: "F-007.4", kind: "criterion" }],
+      },
+      {
+        id: "states",
+        status: "warning",
+        items: [{ value: "téléphone mal écrit", kind: "message" }],
+      },
+    ],
+  },
 };
 
 describe("the mockup format (KO-802)", () => {
@@ -41,6 +57,8 @@ describe("the mockup format (KO-802)", () => {
     expect(MockupSchema.safeParse({ ...least, html: "<p>" }).success).toBe(false);
     expect(MockupSchema.safeParse({ ...least, removed: { watch: ["x"] } }).success).toBe(false);
     expect(MockupSchema.safeParse({ ...least, supports: [] }).success).toBe(false);
+    const line = { id: "charte", status: "warning", items: [{ value: "#ff0000", kind: "hue" }] };
+    expect(MockupSchema.safeParse({ ...least, check: { lines: [line] } }).success).toBe(false);
     expect(MockupSchema.safeParse({ ...least, address: "https://reserver.fr" }).success).toBe(
       false,
     );

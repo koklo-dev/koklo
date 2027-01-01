@@ -123,6 +123,7 @@ export {
   MOCKUP_DRAWERS,
   MOCKUP_FILE,
   type Mockup,
+  type MockupCheck,
   type MockupDocument,
   MockupDocumentSchema,
   type MockupDrawer,
