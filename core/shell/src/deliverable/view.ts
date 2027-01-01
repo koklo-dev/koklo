@@ -23,12 +23,22 @@ export interface DeliverableSectionView {
   readonly icon: string;
   /** Its name (`Tables`), a message key. */
   readonly title: string;
-  /** The line under its name on its first page (`Les tables, rangées par domaine.`), a message key. */
+  /**
+   * The line under its name on its first page (`Les tables, rangées par domaine.`), a message key. It is given the
+   * section's `items` and `groups` counts (a diagram counts its item's list: `6 tables en 4 domaines`).
+   */
   readonly lead?: string;
   /** A list's columns, in order; the item's title alone when left out. */
   readonly columns?: readonly DeliverableColumnView[];
   /** The title above an item's table (`Champs`), a message key. */
   readonly tableTitle?: string;
+  /**
+   * The label of the button that adds an item by hand (`Nouvelle table`), a message key: shown on the section's pages to
+   * a person who may write, where the window is given `onCreate`.
+   */
+  readonly create?: string;
+  /** Its items are changed by hand: their page has `Modifier`, where the window is given `onEdit`. */
+  readonly editable?: boolean;
 }
 
 export interface DeliverableColumnView {
@@ -38,6 +48,11 @@ export interface DeliverableColumnView {
   readonly value: "id" | "title" | "summary" | number;
   /** `name`: semibold; `mono`: a key or an address; `text` (default): a muted second line. */
   readonly kind?: DeliverableCellKind;
+  /**
+   * A message key its cells are counted with (`{count, plural, one {# champ} other {# champs}}`), the cell being the
+   * number (`8` → `8 champs`). Otherwise a cell that is one of the module's message keys is translated, any other as is.
+   */
+  readonly count?: string;
   /** CSS width (`180px`, `30%`); the column shares what is left when left out. */
   readonly width?: string;
 }

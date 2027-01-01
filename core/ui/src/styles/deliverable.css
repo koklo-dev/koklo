@@ -200,6 +200,15 @@
   align-self: flex-start;
 }
 
+/* The Fiche / YAML switch and what the person may do with the item (`Modifier`), on one line. */
+.ko-deliverable-item-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* The sections as a picker: only in a window too narrow for its sidebar's words (below). */
 .ko-deliverable-picker {
   display: none;

@@ -173,6 +173,7 @@
   "shell.deliverable.yaml": "YAML",
   "shell.deliverable.sheetLabel": "Sheet of {item}",
   "shell.deliverable.tableTitle": "Details",
+  "shell.deliverable.edit": "Edit",
   "shell.deliverable.file": "YAML · what is in the repository",
   "shell.deliverable.fileMissing": "This file is not in the repository yet: it will be at the next push."
 }
