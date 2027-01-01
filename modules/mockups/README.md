@@ -148,6 +148,27 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   team is told (`mockups.notice.changeRequested`). Client side only, as above.
 - `mockups.mockup` also gives the change requests, newest first (`requests`: her words, who, when, the revision), and
   the client's validation of the current revision (`validated`), for the team's pane.
+- `mockups.comments` (read, `design.read`, KO-809, `src/operations/comments.ts`): the words the client pinned on a
+  screen and the team's answers, one thread per word, numbered in the order they were written ("point 1") across
+  revisions (`threadsOf`, `src/domain/comments.ts`). Each thread names its revision, its support, its element
+  (`data-k`) or its point (page px), its author, when, whether it is resolved and by whom, and its replies oldest first.
+  `current` says whether it shows on the current revision: pinned on it, or pinned on an element the current document
+  of its support still holds; a point does not follow a new revision. `canPin` (the client, while the screen waits for
+  her) and `canAnswer` (the team, `design.write`). The team reads every drawn screen; the client only a screen sent to
+  her, as `mockups.clientScreen`. Change requests (kind `change`) stay in `mockups.mockup`.
+- `mockups.comment` (write, `design.validate`, KO-809, "Votre mot"): the client pins a word on the revision she reads
+  (`revision`, else `mockups.error.screenChanged`), on one support shown to her (`mockups.error.noSupport`) and either an
+  element the document holds (`mockups.error.noElement`) or a point. An empty word (`mockups.error.commentEmpty`) and a
+  screen that no longer waits for her (`mockups.error.commentClosed`) are refused; the agency side too
+  (`mockups.error.clientOnly`). The word is kept in her space; the team is told in their bell
+  (`mockups.notice.commented`, opening the screen). Returns its number.
+- `mockups.reply` (write, `design.write`, KO-809, "Répondre"): the team answers a thread (`comment`, its first word;
+  `mockups.error.noComment` otherwise). The reply is kept in the team's space and the client who wrote the word is told
+  in her bell (`mockups.notice.replied`, opening her screen page). The client does not answer in a thread (KO-1246).
+- `mockups.resolveComment` (write, `design.write`, KO-809, "Résoudre"): marks a thread resolved (`resolved`, true by
+  default) or open again; resolving a resolved thread changes nothing (`changed: false`).
+- The four emit `mockups.commentsChanged` (screen, comment, `pinned` | `replied` | `resolved` | `reopened`), which the
+  Avis tab and her page follow.
 
 ### Koklo draws a screen (KO-805)
 
@@ -238,6 +259,14 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   (`gotoLinksOf`, the probe's `links()`). A press opens that screen on the same support and keeps playing (a screen not
   drawn shows its placeholder); a press elsewhere shows the page's links for a moment; a link to a screen not in the
   list gets no button. "Quitter" or Escape leaves. The page stays at its top while playing (KO-1239).
+- The Avis tab (KO-809, `src/ui/app/comments-tab.tsx`): one thread per pinned word ("Marie · hier · point 1", her
+  words, the answers under it, "Léa · ce matin"), the selected open thread with "Répondre" (Enter sends), "Résoudre"
+  on each thread for the team ("Rouvrir" once resolved, "Résolu par Léa"); open threads first, then the resolved ones,
+  then "Les changements demandés" (KO-808), then "Sur une version précédente" (words whose revision or element is gone,
+  with their version). The note "Marie laisse un mot en touchant un endroit de l'écran. Elle ne voit jamais le code."
+  closes the tab. While it is open (nothing playing), the canvas shows the numbered blue pins of the support shown, at
+  the top right corner of their element (measured by the hidden copy) or on their point, grey once resolved; a press on
+  a pin selects its thread and puts the focus in "Répondre", a press on a thread selects it and shows its support.
 - The Retouche tab (KO-807, `src/ui/app/retouch-tab.tsx`): while it is open on a drawn screen (and the person holds
   `design.write`), a layer of the window lies over the page as for "Jouer", each `data-k` element with a hit area of
   its own (`keyedElementsOf`, the probe's `elements()`; an element inside another lies over it). A press selects the
@@ -280,6 +309,11 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
 - `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre` (KO-808): the client's screen page lives in the
   Design's client view; see the Design's README. The team's Avis tab with Marie's request (`mockupsDemande` and its dark
   twin) has no board and is checked by hand.
+- `FinMaquettesAvis` (demo state `mockupsAvis`, seed `mockups-avis`, KO-809): compared. The thread's name line, its
+  words, "Répondre" and the note match; "Résoudre" (not on the board: KO-1245), the phone frame with its pin
+  (KO-1226), the avatars' tones (`avatar-tone`) and the sidebar and lights (`one-window-rule`) are drifts.
+  `mockupsAvisPlusieurs` (several pins, one on a point, one resolved, one on the computer, one on an earlier revision)
+  and the dark twins are checked by hand.
 - `FinMaquettesSombre`: pending (KO-811). `mockupsADessinerDark` and `mockupsNoList(Dark)` are checked by hand until
   then.
 
@@ -299,7 +333,9 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   opens S-06, not drawn (`mockupsJouer`); the Retouche tab with the button selected (`mockupsRetouche`, KO-807),
   nothing selected (`mockupsRetoucheRien`), the SMS reminder drawn on the phone only (`mockupsRetoucheUnSupport`), and
   `&mockups=retouchfail` refusing the retouch by hand (`mockupsRetoucheErreur`); `&mockups=asked` S-05 back to
-  review with Marie's change request in the Avis tab (`mockupsDemande`, KO-808); retouches answer as the module would
+  review with Marie's change request in the Avis tab (`mockupsDemande`, KO-808); `&mockups=avis` S-04 with Marie's
+  word on "Continuer" and Léa's answer in the Avis tab (`mockupsAvis`, KO-809), `&mockups=avismany` with four more
+  words (`mockupsAvisPlusieurs`), replies and "Résoudre" answering without keeping anything; retouches answer as the module would
   and keep nothing; the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
   (`mockupsNoList`), `&mockups=loading` and `&mockups=failed` for the loading and error states. Each has a `…Dark`
   twin with `&theme=dark`.
@@ -311,6 +347,8 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   to code "Message « téléphone mal écrit »".
 - `mockups-marie-ecran` (extends `design-marie-ecrans`, KO-808): S-04 "Choix du créneau" drawn on the phone and the
   computer (revision 3), with Marie, for her screen page (boards `FinMarieEcran`, `FinMarieEcranSombre`).
+- `mockups-avis` (extends `mockups-marie-ecran`, KO-809): Marie's word pinned yesterday on S-04's "Continuer" on the
+  phone, and Léa's answer this morning (board `FinMaquettesAvis`).
 
 ## Privacy
 
