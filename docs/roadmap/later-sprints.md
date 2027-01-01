@@ -598,7 +598,9 @@ the count reads the components the screens' sheets name, and nothing lists the s
 
 ### KO-1223 · Read a screen's "Données affichées" from the Data spec
 
-**Module** `design`, `data` · **Size** S · **Status** To do · **Depends on** KO-709, sprint 13 (Data)
+**Module** `design`, `data` · **Size** S · **Status** Done (built with KO-1311: `design.brief` reads the names
+through `data.fieldsFor`, `data.from: "data"` with each field typed and the names Data does not hold in `missing`) ·
+**Depends on** KO-709, sprint 13 (Data)
 
 **Why**: a screen's sheet lists the data it shows from the screen's own list (`from: "screen"`, KO-709); the board
 says they come from the Data spec ("Créneau.début, Employée.prénom"), which sprint 13 builds.
@@ -846,7 +848,9 @@ launch the drawing on "Claude Code · poste de Léa", as KO-804's first criterio
 
 ### KO-1235 · Read the Data deliverable's fields in the brief
 
-**Module** `design`, `mockups` · **Size** S · **Status** To do · **Depends on** the Data deliverable
+**Module** `design`, `mockups` · **Size** S · **Status** Done (built with KO-1311: the Agent tab says "les champs du
+livrable Données" with the fields typed under it; the board's demo keeps its drift until KO-1312's seeds) · **Depends
+on** the Data deliverable
 
 **Why**: board FinMaquettesADessiner says "les champs du livrable Données" under "Les données". The Data deliverable does
 not exist yet, so the Agent tab says "les champs de la fiche de l’écran" and the brief gives the sheet's fields.
@@ -1705,6 +1709,50 @@ decision or a flow only over MCP, by Koklo's door or through the Review: the win
 
 - Given the flow `rappel`, when Awa adds a step from `sms` to `clientes`, then its sequence shows it, and a step to a
   component removed since is refused.
+
+---
+
+### KO-1276 · Read a screen's data and operations as its version has them
+
+**Module** `modules/design`, `modules/data`, `modules/technical` · **Size** S · **Status** To do · **Depends on** KO-1311
+
+**Screens**: `FinDesignFiche` (the `Données affichées` and `Opérations appelées` rows).
+
+**Why**: found while building KO-1311. `design.brief` reads every table of Data and every operation of the API,
+whatever version they are planned for: `data.fieldsFor` and `data.diagram` take a `version` that holds only the items
+planned for exactly it, not those planned up to it, so a screen of v0.1.0 reads a field added for v0.2.0 as if it were
+there.
+
+**To build**
+
+- `data.fieldsFor` and `technical.operationsFor` read the items planned up to a version (a signed one from its
+  snapshot); `design.brief` passes the version it reads the screen at.
+
+**Acceptance criteria**
+
+- Given `creneaux.couleur` planned for v0.2.0, then S-04's sheet of v0.1.0 flags `Créneau.couleur` as absent from
+  the Data, and the same sheet read at v0.2.0 types it.
+
+---
+
+### KO-1277 · Pick a screen's data among the Data deliverable's fields
+
+**Module** `modules/design` · **Size** S · **Status** To do · **Depends on** KO-1311
+
+**Screens**: to draw (the sheet's `Données affichées` editor).
+
+**Why**: found while building KO-1311. The sheet's data are written by hand, one name a line (`Créneau.début`), and
+only read against Data afterwards: a name Data does not hold is flagged, but nothing helps the team write one it holds.
+
+**To build**
+
+- Where Data holds tables, the row's editor suggests its tables and fields as the person types, and says at once a
+  name Data does not hold.
+
+**Acceptance criteria**
+
+- Given Awa typing `Cré` in S-04's `Données affichées`, then `creneaux.debut` and `creneaux.fin` are suggested, and
+  `Créneau.libre` is flagged before it is saved.
 
 ---
 
