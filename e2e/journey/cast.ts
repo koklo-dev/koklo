@@ -59,3 +59,6 @@ export const DESIGN_CAST: Cast = FRAMING_CAST;
 
 /** The cast of the mockups journey (`mockups.spec.ts`, KO-811), which runs on its own database too. */
 export const MOCKUPS_CAST: Cast = FRAMING_CAST;
+
+/** The cast of the deliverables journey (`deliverables.spec.ts`, KO-1312), which runs on its own database too. */
+export const DELIVERABLES_CAST: Cast = FRAMING_CAST;
