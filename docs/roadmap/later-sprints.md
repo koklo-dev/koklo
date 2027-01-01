@@ -1413,6 +1413,46 @@ table that other tables cite is not refused and says nothing: they are refused a
 
 ---
 
+### KO-1262 · Write Koklo's proposal of a deliverable item by item on a queue
+
+**Module** `core/kit`, `apps/worker` · **Size** M · **Status** To do · **Depends on** KO-1305
+
+**Screens**: `FinDonnees` (the sidebar's button).
+
+**Why**: found while building KO-1305. `<module>.propose` asks Koklo in `prepare` and writes every item in one
+transaction, so the button's `Koklo propose… n / N` goes from 0 to N at once, and a run whose process dies stays
+`writing` until it is read as stopped after 10 minutes.
+
+**To build**
+
+- Run the proposal on the worker's queue (as `functional.propose`), writing and counting item by item, with `Arrêter`;
+  mark a run whose job is gone as failed at once.
+
+**Acceptance criteria**
+
+- Given Koklo proposing 6 tables, then the button says `3 / 6` once 3 are written.
+
+---
+
+### KO-1263 · Keep a deliverable's Koklo button on a narrow window
+
+**Module** `core/shell` · **Size** S · **Status** To do · **Depends on** KO-1305
+
+**Screens**: to design (no board for a narrow deliverable window).
+
+**Why**: found while building KO-1305. The one Koklo button sits at the top of the window's sidebar; below 620 px the
+shell hides the sidebar's entries, and the button with them: only the empty app's welcome offers the proposal there.
+
+**To build**
+
+- Show the button next to the section picker when the sidebar is hidden.
+
+**Acceptance criteria**
+
+- Given a narrow window on Data with 6 proposals, then `Relire 6 propositions` shows.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before
