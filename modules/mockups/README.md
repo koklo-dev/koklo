@@ -98,6 +98,14 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   `instructions.md`.
 - `mockups.draw` (write, `design.write`, `asksKoklo`, KO-805, "Dessiner avec Koklo"): Koklo draws the screen with the
   organization's AI. See below.
+- `mockups.sendToClient` (irreversible, `design.write`, KO-806, "Valider, envoyer à Marie"): sends a reviewed screen
+  to the client. It refuses a screen not drawn (`mockups.error.notDrawn`) and, while a support she validates on
+  (`design.supports`, `clientValidates`) is not drawn in the current revision, `mockups.error.supportsMissing` (the
+  first missing support and how many others). Then the screen goes to `with_client` through `design.markScreenSent`
+  (the Design owns screen states) and she is told in her bell (`mockups.notice.sent`, read in her language; it opens
+  her screen in "Votre projet", `/design/ecrans/S-05`). Koklo's warnings never block. A screen already with her stays
+  so and she is not told twice (`changed: false`). It tells the client, so an agent's call waits for its person's
+  confirmation. `src/operations/send.ts`.
 
 ### Koklo draws a screen (KO-805)
 
@@ -144,7 +152,8 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
 
 - The sidebar has one section per journey, each screen with its state word; the selected screen is highlighted.
 - The screen's bar: the id, the title, the state chip ("À dessiner", "L'agent dessine", "À relire", "Chez Marie",
-  "Validé"), the supports segment when more than one is kept, and "Jouer" (a toggle for now; KO-806 plays the journey).
+  "Validé"), the supports segment when more than one is kept, and "Jouer", which plays the journey (below) and reads
+  "Quitter" while it plays.
 - The canvas draws the mockup of the support chosen in its frame, on a dot grid, scaled to fit, never cropped: the phone
   (390 px wide, a rounded dark frame), the computer (a browser bar with its three dots and the page's address, 1440 px
   wide) and the tablet (768 px). The document renders in an `iframe` with `sandbox=""` and a Content Security Policy
@@ -172,6 +181,18 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   elements at fault. Hovering or focusing a line outlines its elements on the canvas (the measured faults, the
   colours' selectors). "Koklo n’a pas contrôlé cette version" for a revision saved before the check; nothing in the
   card blocks sending the screen (KO-806).
+- Above the card, who drew the revision and who sent it (KO-806, `src/ui/app/review-tab.tsx`): "Dessiné par Claude
+  Code" (a local agent, by its token's name), "Dessiné par Koklo", or "Retouché par Awa" (a person), and "Envoyé par
+  Léa il y a 4 min · version 2", with the sender's avatar. At the pane's foot, for `design.write`, "Valider, envoyer à
+  Marie" (`mockups.sendToClient`; a refusal says why above the button) and "Demander une retouche", which opens the
+  Retouche tab. A screen with Marie or validated says so instead of the buttons.
+- "Jouer" (KO-806) plays the journey on the canvas. The frame the team sees has no script and an opaque origin, so a
+  click in it reaches nobody: while playing, a layer of the window lies over the page and catches every press, and
+  each `data-goto` element gets a transparent button of its own, laid where the hidden copy (below) puts it
+  (`gotoLinksOf`, the probe's `links()`). A press opens that screen on the same support and keeps playing (a screen not
+  drawn shows its placeholder); a press elsewhere shows the page's links for a moment; a link to a screen not in the
+  list gets no button. "Quitter" or Escape leaves. The page stays at its top while playing (KO-1239).
+- Up and down on a screen of the sidebar open the screen above or below, the focus following it (KO-806).
 - The hidden copy is the same `srcdoc` with the same policy, off-screen, `inert` and `aria-hidden`, with
   `sandbox="allow-same-origin"` only: still no script can run in it (no `allow-scripts`), so its origin gives the
   document nothing; it lets the window read its layout, which the frame the team sees (`sandbox=""`) never allows.
@@ -192,9 +213,8 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   by hand against FinMaquettesEnCours' card and FinMaquettesADessiner's buttons.
 - `FinMaquettes` (demo state `mockupsRelire`, phone) and `FinMaquettesOrdinateur` (`mockupsOrdinateur`, browser):
   compared for the canvas (KO-802). The frame is a drift (KO-1226: the board draws S-05 in Georgia, the frame in
-  Fraunces and Inter); "Dessiné par…" and the buttons are pending (KO-806). "Contrôle de Koklo" is built (KO-803: the
-  demo gives the board's four lines) and checked by hand next to the board, light and dark; it stays pending until
-  KO-806 puts "Dessiné par…" above it (it stands 48 px higher meanwhile).
+  Fraunces and Inter). "Dessiné par…", "Contrôle de Koklo" (KO-803: the demo gives the board's four lines) and the
+  two buttons are compared (KO-806); the sender's avatar is a drift (`avatar-tone`).
   `mockupsUnSupport` (drawn on the phone only) is checked by hand.
 - `FinMaquettesSombre`, `FinMarieEcran*`: pending (KO-808, KO-811). `mockupsADessinerDark` and `mockupsNoList(Dark)`
   are checked by hand until then.
@@ -210,7 +230,9 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   (`mockupsEnCours`, KO-804), `&mockups=silent` the same agent silent for 42 minutes (`mockupsSilencieux`),
   `&mockups=noagent` S-06 for a person without agent token (`mockupsSansAgent`); `&mockups=koklo` S-06 while Koklo
   draws it (`mockupsKokloDessine`, KO-805), `&mockups=nokey` "Dessiner avec Koklo" without an AI key
-  (`mockupsSansCle`; elsewhere the demo's drawing answers after a moment and keeps nothing); the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
+  (`mockupsSansCle`; elsewhere the demo's drawing answers after a moment and keeps nothing); "Valider, envoyer à
+  Marie" answers as the module would, refused for `phoneonly` (`mockupsRefus`, KO-806); "Jouer" on S-05 then its button
+  opens S-06, not drawn (`mockupsJouer`); the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
   (`mockupsNoList`), `&mockups=loading` and `&mockups=failed` for the loading and error states. Each has a `…Dark`
   twin with `&theme=dark`.
 

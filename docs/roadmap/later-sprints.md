@@ -920,6 +920,49 @@ say it beforehand.
 
 ---
 
+### KO-1239 · Play a mockup taller than its support's screen
+
+**Module** `mockups` · **Size** S · **Status** To do · **Depends on** KO-806
+
+**Why**: "Jouer" (KO-806) lays the window's hit areas over the sandboxed frame from the hidden measuring copy, which
+is laid out at the support's screen size. While the journey plays, the window's layer catches every press and the page
+cannot scroll (the frame would scroll away from its hit areas and tells the window nothing), so a link below the fold
+of a long page cannot be played.
+
+**To build**
+
+- While playing, the page scrolls in a container of the window: the frame is laid out at the page's whole height as
+  the copy measures it, and the hit areas scroll with it; `100vh` layouts keep the screen's height.
+
+**Acceptance criteria**
+
+- Given S-14 taller than the phone's screen with a `data-goto` link at its foot, when Awa plays it and scrolls, then
+  the link opens its screen.
+
+---
+
+### KO-1240 · Keep the Design's state operations for the Mockups module to call
+
+**Module** `core/kit`, `design`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-806, KO-1236
+
+**Why**: `design.markScreenDrawn` (KO-802) and `design.markScreenSent` (KO-806) set a screen's state for the Mockups
+module, which calls them with `ctx.call` after its own checks. They are served on the three doors like every
+operation, so a local agent could call `design.markScreenSent` directly: the screen would be "Chez Marie" without the
+check of its supports, without Marie being told, and without the person's confirmation that
+`mockups.sendToClient` (irreversible) asks for.
+
+**To build**
+
+- An operation can be declared internal (reachable only through `ctx.call` from another operation), kept out of the
+  doors and of the parity test's list; the Design's two state operations become internal.
+
+**Acceptance criteria**
+
+- Given an agent token, when it calls `design.markScreenSent` over MCP, then the tool does not exist; sending S-05
+  through `mockups.sendToClient` still works and asks the person to confirm.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
 builds it on the shared deliverable engine.
 
