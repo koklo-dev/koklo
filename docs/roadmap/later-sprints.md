@@ -1481,7 +1481,9 @@ changed rows marked would read faster. No board draws a Data before/after yet.
 
 ### KO-1265 · Gather the agency's deliverables under one header in the client's "Votre projet"
 
-**Module** `core/kit`, `core/shell` · **Size** S · **Status** To do · **Depends on** KO-1307
+**Module** `core/kit`, `core/shell` · **Size** S · **Status** Done (built with KO-1312: a sidebar section names its
+header's message key, `group`; the shell gathers the sections whose headers read the same at the first one's place, in
+the deliverables' order, under one header) · **Depends on** KO-1307
 
 **Screens**: `FinMarieDonnees`, `FinMarieTechnique`.
 
@@ -1753,6 +1755,70 @@ only read against Data afterwards: a name Data does not hold is flagged, but not
 
 - Given Awa typing `Cré` in S-04's `Données affichées`, then `creneaux.debut` and `creneaux.fin` are suggested, and
   `Créneau.libre` is flagged before it is saved.
+
+---
+
+### KO-1278 · Search a deliverable from its diagram
+
+**Module** `core/shell` · **Size** S · **Status** To do · **Depends on** KO-1303
+
+**Screens**: `FinDonnees` (the search beside the frozen chip).
+
+**Why**: found while building KO-1312. The engine's window offers its search on a list section only, so the Data's
+diagram shows none, where the board draws `Rechercher dans Données` beside the frozen chip (a dated drift of the board).
+
+**To build**
+
+- The diagram section's header holds the deliverable's search, as a list section's does; a result opens the item's
+  sheet.
+
+**Acceptance criteria**
+
+- Given the Data's diagram, when Awa types `rendez`, then `rendez_vous` is offered and opens its sheet.
+
+---
+
+### KO-1279 · Name a deliverable with its article in the window's sentences
+
+**Module** `core/shell`, `data`, `technical`, `architecture` · **Size** S · **Status** To do · **Depends on** KO-1306
+
+**Screens**: none (the line under the header after a freeze).
+
+**Why**: found while building KO-1312. The window's sentences take the app's title as it is: after a freeze it says
+`Données est figé pour v0.1.0`, `Technique reste tel qu’il était`, where French wants `Les Données sont figées`,
+`La Technique reste telle qu’elle était` (the Review already says each deliverable with its article, `review.done.text`).
+
+**To build**
+
+- A deliverable's view gives its name with its article and gender (a select on the deliverable in the shell's
+  messages, as `review.done.text` does); the freeze, reopen and proposal sentences use it.
+
+**Acceptance criteria**
+
+- Given the Data frozen from its window, then the line reads `Les Données sont figées pour v0.1.0 : …`.
+
+---
+
+### KO-1280 · Read less often while a person works
+
+**Module** `apps/web`, `core/shell` · **Size** M · **Status** To do · **Depends on** KO-1312
+
+**Screens**: none.
+
+**Why**: found while building KO-1312. The deliverables journey counted about 1,200 reads a minute from one person's
+desktop while she reviews and freezes (`framing.overview`, `versions.list`, `versions.get` and `review.overview` read
+again after each change, from every open window and the desktop). The organization is allowed 1,200 a minute, so two
+people working at once are refused (`RATE_LIMITED`), and a window whose read was refused stays disabled until reloaded
+(the Review's sidebar entry). The journey raises the limits.
+
+**To build**
+
+- Reads that several windows make after one change are shared (one `framing.overview` for the desktop, the folder and
+  the Review), and a refused read is tried again after the limit's delay.
+
+**Acceptance criteria**
+
+- Given the deliverables journey with the default limits, then no read is refused and it passes.
 
 ---
 

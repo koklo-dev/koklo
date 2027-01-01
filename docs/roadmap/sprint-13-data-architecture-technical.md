@@ -56,6 +56,32 @@ circuit: app, Koklo, Review and Changes, Marie), KO-1308 and KO-1309 (Technical)
 - The three modules stay previewed (`KOKLO_PREVIEW_MODULES`, each `requires: ["framing"]`), so `develop` stays
   releasable.
 
+**The sprint's decisions, as built** (KO-1312, the list above with what the tickets changed; each ticket's **Built**
+holds the details):
+
+- **One engine, split as planned**: item formats in `core/spec-format` (`DELIVERABLE_ITEM_FORMATS`, `spec_version: 6`),
+  one codec per format in `core/sync`, `defineDeliverable` in the Kit (operations, permissions, the `review`,
+  `versionChanges` and `framing` participations, then `proposal` and `summary`), the window in `@koklo/ui` and
+  `@koklo/shell`. The three modules bring their kinds, sections, sheets, checks and Koklo's instructions
+  ([deliverable format](../guides/deliverable-format.md)).
+- **Koklo proposes in `prepare`**, one retry on the engine's checks, `L’essentiel` by default (at most 8 items a
+  section unless the module says fewer or more: Technical 10 choices, 12 operations), what goes beyond left out with its
+  reason; one run table per module from one Kit helper. The items are written in one transaction, so the progress jumps
+  from 0 to N (KO-1262).
+- **The Review reads the engine as the Functional spec** (groups accepted whole, a proposal's sheet, `Modifier dans
+  Données` opens the module); an item frozen or signed changes only for a later version (`forVersion`), which the
+  windows do not offer yet (KO-1256, KO-1270, KO-1275).
+- **Freeze and reopen from the deliverable's window**, through the Framing; Koklo writes the client's summary right after
+  a freeze there (not over MCP yet, KO-1266); the summary is one file per deliverable (KO-1267).
+- **Marie validates nothing** in these deliverables: no `validation` participation; her roles hold `<module>.clientRead`
+  only; she reads the summaries under one `Comment l’agence le construit` (KO-1265) once a version holding them frozen
+  is handed to her.
+- **Secrets named, never shown**, refused by the host anywhere in the spec (`kit.error.secretValue`); an API operation's
+  contract is generated from its sheet and the Data's fields, never written.
+- **Items in key order** (KO-1259), English keys at the historical paths, legacy French files rewritten as read.
+- **Boards**: the twelve boards compared, rules and decisions drifted with dated reasons; Architecture has no board
+  (KO-1252), audited in the dark and on a phone. The journey runs seventh in `test:journey`.
+
 **Data**:
 
 - Spec, `spec_version: 6` (format 5 plus the kinds below; nothing moves but the legacy files rewritten as read):
@@ -991,7 +1017,7 @@ input.
 
 ### KO-1312 · Finish the sprint: dark mode, phone, board comparison and the deliverables journey
 
-**Module** `data`, `technical`, `architecture`, `e2e` · **Size** S · **Status** To do · **Depends on** KO-1311
+**Module** `data`, `technical`, `architecture`, `e2e` · **Size** S · **Status** In review · **Depends on** KO-1311
 
 **Screens**: all of the above, and `FinLivrablesSombre`.
 
@@ -1008,3 +1034,45 @@ input.
 **Acceptance criteria**
 
 - Every board of the sprint is compared or carries a dated drift; the journey passes in `test:journey`.
+
+**Built** (decisions to confirm with Jo):
+
+- **The sprint's decisions, as built**: see the summary at the top of this file.
+- **Demo states from the real modules.** The boards' states are not seeded screenshots: `/dev/shell?deliverables=fige`
+  (`apps/web/src/dev/shell-demo-deliverables.ts`) runs the real Data, Technical and Architecture modules in the
+  browser, over an in-memory spec keyed and written with `core/spec-format`'s own formats (`keyOf`, `emit`,
+  `withPlannedFor`), seeded with the modules' `data-fige` and `technical-fige` (frozen in v0.1.0 on 6 Feb., then v0.1.0
+  being built); `at=` opens a page, `who=marie` hands v0.1.0 to her. `apps/web` now depends on `@koklo/schema` for it
+  (the dev pages only). `e2e/screens/demo-states.ts` adds the 12 boards' states, a dark twin of each, the Architecture's
+  pages (no board, KO-1252) and Marie's pages (`client-data`, `client-technical`, light and dark).
+- **Boards.** The twelve boards move from pending to compared (`pnpm e2e:screens FinDonnees* FinTechnique*
+  FinLivrablesSombre FinMarieDonnees FinMarieTechnique`): 89 regions compared, 53 drifted, each drift dated with its
+  ticket. The rules: `one-window-rule` (the sidebar inside the window: content 20 px to the left) and `full-width-rule`
+  (the lists 20 px wider), `no-padlock rule (KO-012)` (the frozen chip's `verified` mark). The decisions: key order
+  (KO-1259: the domains, the links, a group's tables, the environments), the YAML's English keys (KO-1301), the
+  operation's key in its header and the fuller sheet and contract (KO-1309), Marie's sidebar holding `L’architecture`
+  (KO-1252), her dock (KO-306), the version badge (KO-506), her footers' counts (KO-1307, KO-1308), and the diagram's
+  search (new KO-1278). FinMaquettesADessiner's drift that waited for these seeds now points to KO-1311 (the Mockups demo
+  has no Data; the line with Data is checked by the mockups tests).
+- **Real gaps fixed rather than drifted**: the engine's lists and sheets (row heights, sunken table heads in regular
+  weight, 18 px cells, the segmented switch without gaps, the summary's rows), the Data's diagram (boxes, the links
+  label, the links table with its arrow column), the sample unit `jeux d’exemple` as the Data names them, and the
+  Architecture's schema boxes, which axe refused (`label-content-name-mismatch`): a box is now named by what it shows.
+- **KO-1265 folded in**: a sidebar section names its header (`group`, the message key); the shell gathers the sections
+  whose headers read the same at the first one's place, in the deliverables' order, under one header. Marie reads one
+  `Comment l’agence le construit` over `Vos données`, `La technique` and `L’architecture`.
+- **Phone.** Below 620 px the engine's lists stack each row (`ko-table--stack`, the chevron dropped, the row opens), a
+  long name wraps above its key, the sheet and Marie's summary points go to one column, and the section picker stays
+  above the page. `e2e/a11y/dark.spec.ts` audits the deliverables' dark states and, on a phone, `dataTables`,
+  `dataTable`, `technicalOperation`, `architectureSchema`, `client-data` and `client-technical`.
+- **The journey** (`e2e/journey/deliverables.spec.ts`, `playwright.deliverables.config.ts`, seventh in `test:journey`):
+  the Functional spec frozen; Koklo proposes the Data, Awa accepts each domain in the Review and freezes it from its
+  window, Koklo writes the summary; the same for the Technical, and `Réserver un créneau`'s contract types `creneau_id`
+  as a uuid from the Data; v0.1.0 goes to Marie, who reads both summaries under one header and signs; a field planned for
+  v0.2.0 in `rendez_vous` (over `/rpc`, as the window does not offer it yet, KO-1256) shows in v0.2.0's Changes tab. Two
+  people polling read about 1,200 times a minute each, the organization's default limit: the config raises the
+  person's and the organization's limits (follow-up KO-1280).
+- **Docs**: `docs/guides/deliverable-format.md` (the engine and format 6, for sprint 15), `preview-modules.md`, the
+  three modules' READMEs (boards and operations), `e2e/README.md`.
+- Found and left: the diagram's search (KO-1278), the window's sentences naming a deliverable without its article
+  (`Données est figé`, KO-1279), the reads a working desktop makes (KO-1280).
