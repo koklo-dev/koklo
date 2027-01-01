@@ -21,8 +21,14 @@
 	}
 	# The id in the address of an invitation is its secret: it never leaves in a Referer header.
 	header /invitation/* Referrer-Policy no-referrer
+	# A file of an old build is a 404, never index.html under its name (see apps/web/Caddyfile).
+	handle /assets/* {
+		root * /srv/web
+		file_server
+	}
 	handle {
 		root * /srv/web
+		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}
