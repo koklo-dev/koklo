@@ -15,10 +15,10 @@ their reference screens.
 
 Everything the coding agent needs is defined in Koklo before the first ticket: screens, data, architecture and stack.
 
-| Sprint | Content | Modules | Reference screens |
-| --- | --- | --- | --- |
-| 7 · Design | Detailed in [sprint-07-design.md](sprint-07-design.md): design system proposed by Koklo, reviewed, validated by Marie, then editable by hand (inspector), supports, screen list proposed then validated, journeys, "Ce que l'agent de code reçoit" sheet | `design` | `FinDesign*`, `FinMarieEcrans` |
-| 8 · Mockups | Detailed in [sprint-08-mockups.md](sprint-08-mockups.md): screen-by-screen workshop (Agent, Retouch, Feedback), phone and desktop, local agent (`koklo design push` and `pull`), Koklo's check, validation by Marie                    | `mockups` | `FinMaquettes*`, `FinMarieEcran*` |
+| Sprint                                | Content                                                                                                                                                                                                                                                                                                                                                         | Modules                             | Reference screens                                                                            |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------- |
+| 7 · Design                            | Detailed in [sprint-07-design.md](sprint-07-design.md): design system proposed by Koklo, reviewed, validated by Marie, then editable by hand (inspector), supports, screen list proposed then validated, journeys, "Ce que l'agent de code reçoit" sheet                                                                                                        | `design`                            | `FinDesign*`, `FinMarieEcrans`                                                               |
+| 8 · Mockups                           | Detailed in [sprint-08-mockups.md](sprint-08-mockups.md): screen-by-screen workshop (Agent, Retouch, Feedback), phone and desktop, local agent (`koklo design push` and `pull`), Koklo's check, validation by Marie                                                                                                                                             | `mockups`                           | `FinMaquettes*`, `FinMarieEcran*`                                                            |
 | 13 · Data, Architecture and Technical | Detailed in [sprint-13-data-architecture-technical.md](sprint-13-data-architecture-technical.md): shared deliverable engine (sections, groups, table, sheet, YAML), then Data, Architecture and Technical, each proposed by Koklo, reviewed and validated with the same circuit as the Functional spec (Review, Marie, signature, Changes); summaries for Marie | `data`, `architecture`, `technical` | `FinDonnees*`, `FinTechnique*`, `FinLivrablesSombre`, `FinMarieTechnique`, `FinMarieDonnees` |
 
 Sprint 13 runs right after sprint 8 and before the Tickets (decision of Jo, 30/12/2026): agents must not code without
@@ -27,8 +27,8 @@ true; the order of this file is the order of work.
 
 ## v0.4.0 · Build and deliver
 
-| Sprint | Content | Modules | Reference screens |
-| --- | --- | --- | --- |
+| Sprint                   | Content                                                                                                                                                                                                                         | Modules               | Reference screens                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------- |
 | 9 · Tickets and Agents   | Breaking a signed version down, sprints, ticket linked to its screen and scenarios, session and pull request, drift from the mockup is blocking, comparison; Agents app (connect, authorize, permissions, pause, what they did) | `tickets`, `agents`   | `FinTickets*`, `FinMarieAvancement*`, `FinAgents*`                               |
 | 10 · Acceptance          | Campaign by groups, automated scenarios and Marie's tests, defects and change requests, acceptance report signed by Marie                                                                                                       | `acceptance`          | `FinRecette*`, `FinMarieEssai*`, `FinMariePV*`                                   |
 | 11 · Delivery and return | Deployment tracking through GitHub, going live, readable failure, history, wiring; Activity log; back to the desktop and next version; "Votre site" for Marie                                                                   | `delivery`, `journal` | `FinLivraison*`, `FinMarieSite*`, `FinJournal*`, `FinRetour*`, `FinMarieRetour*` |
@@ -37,11 +37,11 @@ When v0.4.0 ships, Koklo's own tracking moves into Koklo: this folder is frozen 
 
 ## v0.5.0 · Open to contributors
 
-| Sprint | Content | Modules | Reference screens |
-| --- | --- | --- | --- |
-| 12 · Settings            | You (account, notifications, appearance, language and region: language, time zone, formats), Organization (general and brand, connections, MCP, security), System; wallpaper; Marie's view                                                | `settings`                                 | `FinReglages*`, `FinMarieReglages*`, `FinBureauFondImage`                                                                   |
-| 15 · Security and Quality | Security and Quality on the shared deliverable engine of sprint 13, with the same review and validation circuit; summaries for Marie | `security`, `quality` | `FinSecurite*`, `FinQualite*` |
-| 14 · Catalog and opening | App catalog, `koklo-app.json` standard, `@koklo/app-sdk` and `npm create koklo-app`, isolated frame, `google-analytics` connector and Analytics app, `mcp-remote` connector, hardening of the hosted offer (RLS, per-organization limits) | `catalog`, connectors                      | `FinCatalogue*`, `FinAnalytics*`, `FinBureauAnalytics`                                                                      |
+| Sprint                    | Content                                                                                                                                                                                                                                   | Modules               | Reference screens                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------- |
+| 12 · Settings             | You (account, notifications, appearance, language and region: language, time zone, formats), Organization (general and brand, connections, MCP, security), System; wallpaper; Marie's view                                                | `settings`            | `FinReglages*`, `FinMarieReglages*`, `FinBureauFondImage` |
+| 15 · Security and Quality | Security and Quality on the shared deliverable engine of sprint 13, with the same review and validation circuit; summaries for Marie                                                                                                      | `security`, `quality` | `FinSecurite*`, `FinQualite*`                             |
+| 14 · Catalog and opening  | App catalog, `koklo-app.json` standard, `@koklo/app-sdk` and `npm create koklo-app`, isolated frame, `google-analytics` connector and Analytics app, `mcp-remote` connector, hardening of the hosted offer (RLS, per-organization limits) | `catalog`, connectors | `FinCatalogue*`, `FinAnalytics*`, `FinBureauAnalytics`    |
 
 Order of work: 7, 8, 13, 9, 10, 11, 12, 15, 14. Security and Quality were part of sprint 13; they keep their former
 place (after Settings, before the catalog opens Koklo to contributors) under the new number 15.
@@ -698,7 +698,6 @@ The Design also offers no "Rouvrir" once frozen (`framing.reopen` on Koklo and M
 
 - Given the Design frozen for v0.1.0 and v0.2.0 opened, when Léa changes Prune, then v0.1.0's charte keeps #4A2545 and
   v0.2.0's has the new value, listed in its Changes tab.
-
 
 ---
 
@@ -1473,6 +1472,68 @@ changed rows marked would read faster. No board draws a Data before/after yet.
 **Acceptance criteria**
 
 - Given `rendez_vous` with `note_interne` added, then the before/after shows the fields in a table, the new row in bold.
+
+---
+
+### KO-1265 · Gather the agency's deliverables under one header in the client's "Votre projet"
+
+**Module** `core/kit`, `core/shell` · **Size** S · **Status** To do · **Depends on** KO-1307
+
+**Screens**: `FinMarieDonnees`, `FinMarieTechnique`.
+
+**Why**: found while building KO-1307. Each module joins her "Votre projet" with its own `clientGroup`, and each draws
+its header: once Technical (KO-1308), Security and Quality join, "Comment l’agence le construit" would show once per
+module, where the boards show one header with `Vos données`, `La technique`, `La sécurité`, `Les essais` under it.
+
+**To build**
+
+- Groups that name the same header share it (the host draws the header once, the modules' entries under it in the
+  deliverables' order).
+
+**Acceptance criteria**
+
+- Given Data and Technical handed to Marie, then her sidebar shows "Comment l’agence le construit" once, with both entries.
+
+---
+
+### KO-1266 · Write the client's summary whatever door freezes the deliverable
+
+**Module** `core/kit`, `modules/framing` · **Size** S · **Status** To do · **Depends on** KO-1307
+
+**Screens**: none.
+
+**Why**: found while building KO-1307. Koklo writes the summary right after a freeze made from the deliverable's window
+(the window calls `<module>.writeSummary`); a freeze made over MCP or by Koklo's door leaves the summary as it was, so
+Marie may read nothing (no summary) or an older one.
+
+**To build**
+
+- Once `framing.freeze` froze an engine deliverable, a job asks Koklo for its summary (unless the team wrote it), with
+  the AI wired for jobs, and the window shows it as writing.
+
+**Acceptance criteria**
+
+- Given Data frozen over MCP and no summary, then a summary written by Koklo appears and Marie reads it.
+
+---
+
+### KO-1267 · Keep the summary the client read with the version she signed
+
+**Module** `core/kit`, `core/sync` · **Size** S · **Status** To do · **Depends on** KO-1307
+
+**Screens**: none.
+
+**Why**: found while building KO-1307. `<root>/summary.yaml` is one file per deliverable, not planned by version: once
+she signed v0.1.0, a summary rewritten for v0.2.0 replaces what she read for v0.1.0.
+
+**To build**
+
+- The signature keeps the summary in the version's snapshot, and `<module>.clientSummary` reads a signed version's
+  summary from it.
+
+**Acceptance criteria**
+
+- Given v0.1.0 signed and the summary rewritten for v0.2.0, then her v0.1.0 page shows the summary she read.
 
 ---
 
