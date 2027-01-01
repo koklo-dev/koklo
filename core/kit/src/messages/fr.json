@@ -25,6 +25,7 @@
   "kit.error.versionExists": "La version v{version} existe déjà.",
   "kit.error.versionTooLow": "v{version} est avant les versions que ce projet peut encore ajouter.",
   "kit.error.invalidEntity": "Valeur invalide : {reason}",
+  "kit.error.secretValue": "Une valeur de secret ne peut pas entrer dans la spec : gardez seulement le nom de la variable.",
   "kit.error.unknownKind": "Genre d'élément inconnu : {kind}",
   "kit.error.ownerOnly": "Seul un propriétaire peut donner, retirer ou supprimer le rôle de propriétaire.",
   "kit.error.notAgencyMember": "Cette personne ne fait pas partie de l’équipe de l’agence.",
