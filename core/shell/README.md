@@ -56,6 +56,12 @@ import { Shell } from "@koklo/shell";
   Under Do not disturb a moon sits on the avatar and the bell is paused.
 - **Right-click on the desktop** (FinMenuBureau). Change wallpaper opens Settings at `/appearance`; then Settings
   (My account for a client). Every panel and menu closes with Escape and gives focus back to its opener.
+- **A deliverable's window** (KO-1303). `DeliverableWindow` draws any deliverable declared with `defineDeliverable`:
+  its sections in the window's sidebar with their counts and the open section's groups, the trail, a section's groups,
+  a group's items 8 a page, an item's sheet and its exact YAML, the search, the frozen state, and its loading, failure,
+  empty and forbidden states; a narrow window gets a section picker. A module gives a `defineDeliverableView` (icons,
+  titles, columns, as message keys), `t={useDeliverableTranslate(messages)}`, the `kinds` it draws (`diagram`,
+  `summary`), and declares `routes: deliverableRoutes(screen)` with `dynamicSidebar: true`.
 - **Coming up** (KO-012, FinIdeeAppAVenir). No padlocks: an app whose module declares `availableWhen` opens, until
   its steps' events have happened (`happened`, given by the host), on a shared screen that says what it will be for,
   what is needed first, and opens the app that unlocks it (`unlockedBy` and `action`; leave both out when no app does, as

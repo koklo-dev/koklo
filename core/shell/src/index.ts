@@ -28,6 +28,26 @@ export {
   type WindowSidebarSectionProps,
 } from "./components/window-sidebar-section.tsx";
 export { useWindowSubtitle } from "./components/window-subtitle.tsx";
+export {
+  type DeliverableAddress,
+  deliverablePath,
+  readDeliverableAddress,
+} from "./deliverable/address.ts";
+export {
+  DeliverableWindow,
+  type DeliverableWindowProps,
+} from "./deliverable/deliverable-window.tsx";
+export { useDeliverableTranslate } from "./deliverable/use-translate.ts";
+export {
+  type DeliverableColumnView,
+  type DeliverableKindProps,
+  type DeliverableKinds,
+  type DeliverableSectionView,
+  type DeliverableTranslate,
+  type DeliverableView,
+  defineDeliverableView,
+  deliverableTranslate,
+} from "./deliverable/view.ts";
 export { type ShellMessages, shellMessages } from "./i18n.ts";
 export { type ModuleHost, useModuleHost } from "./module-host.tsx";
 export { type ShellApi, useShell } from "./shell-context.tsx";

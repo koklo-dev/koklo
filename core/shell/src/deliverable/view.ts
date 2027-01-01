@@ -1,0 +1,89 @@
+import type { DeliverableOverview } from "@koklo/kit";
+import type { DeliverableCellKind } from "@koklo/ui";
+import type { ComponentType } from "react";
+
+/**
+ * How a module draws its deliverable in `DeliverableWindow` (KO-1303): the words and icons of its sections, the columns
+ * of its lists, and its own section kinds. Every text is a message key of the module, translated with the `t` it gives.
+ */
+export interface DeliverableView {
+  /** The module whose generated operations the window calls (`data` → `data.overview`, `data.items`…). */
+  readonly module: string;
+  /** The deliverable of the Framing folder it is (`data`): `Relire` opens it in the Review. */
+  readonly deliverable: string;
+  /** The app's name (a message key): the trail's first step and the search's scope (`Rechercher dans Données`). */
+  readonly title: string;
+  readonly sections: readonly DeliverableSectionView[];
+}
+
+export interface DeliverableSectionView {
+  /** The section's id, as `defineDeliverable` declares it (`tables`). */
+  readonly id: string;
+  /** A fixed feature: it has its icon in the sidebar (`table_chart`, `schema`). */
+  readonly icon: string;
+  /** Its name (`Tables`), a message key. */
+  readonly title: string;
+  /** The line under its name on its first page (`Les tables, rangées par domaine.`), a message key. */
+  readonly lead?: string;
+  /** A list's columns, in order; the item's title alone when left out. */
+  readonly columns?: readonly DeliverableColumnView[];
+  /** The title above an item's table (`Champs`), a message key. */
+  readonly tableTitle?: string;
+}
+
+export interface DeliverableColumnView {
+  /** Its header (`Rôle`), a message key. */
+  readonly label: string;
+  /** What its cells show: the item's key, title or summary, or the nth of the `cells` its kind gives. */
+  readonly value: "id" | "title" | "summary" | number;
+  /** `name`: semibold; `mono`: a key or an address; `text` (default): a muted second line. */
+  readonly kind?: DeliverableCellKind;
+  /** CSS width (`180px`, `30%`); the column shares what is left when left out. */
+  readonly width?: string;
+}
+
+/** A module's words: a message key and its parameters, in the reader's language. An unknown key comes back as is. */
+export type DeliverableTranslate = (key: string, params?: Record<string, unknown>) => string;
+
+/** What a section kind's component receives (a `diagram`, a `summary`; later `matrix` and `coverage`). */
+export interface DeliverableKindProps {
+  readonly module: string;
+  readonly section: DeliverableSectionView;
+  readonly overview: DeliverableOverview;
+  /** The version the window reads (`0.1.0`), or undefined for every item. */
+  readonly version: string | undefined;
+  readonly t: DeliverableTranslate;
+  /** Calls one of the module's operations for the open project: `call(`diagram`)` runs `data.diagram`. */
+  call<Output = unknown>(operation: string, input?: Record<string, unknown>): Promise<Output>;
+  /** Opens an item's page (`group` null for an item in none). */
+  openItem(section: string, group: string | null, id: string): void;
+  /** Opens another section. */
+  openSection(section: string): void;
+}
+
+/**
+ * The section kinds a module draws itself, by kind: the window draws `list` sections, and asks this registry for the
+ * others. A kind nobody draws says so in its page, it never breaks the window.
+ */
+export type DeliverableKinds = Readonly<
+  Partial<
+    Record<"diagram" | "summary" | "matrix" | "coverage", ComponentType<DeliverableKindProps>>
+  >
+>;
+
+/** Declares a module's view, checked by TypeScript. */
+export function defineDeliverableView<const View extends DeliverableView>(view: View): View {
+  return view;
+}
+
+/**
+ * A module's bound catalog (`bindMessages(dataMessages, locale)`) as the window's `t`: `m[key](params)`, the key itself
+ * when the catalog has none.
+ */
+export function deliverableTranslate(messages: object): DeliverableTranslate {
+  const table = messages as Record<
+    string,
+    ((params?: Record<string, unknown>) => string) | undefined
+  >;
+  return (key, params) => table[key]?.(params ?? {}) ?? key;
+}
