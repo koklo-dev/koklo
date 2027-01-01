@@ -674,7 +674,7 @@ error, dark.
 
 ### KO-809 · Pin a word on a screen and answer it (Avis)
 
-**Module** `mockups` · **Size** M · **Status** To do · **Depends on** KO-808
+**Module** `mockups` · **Size** M · **Status** In review · **Depends on** KO-808
 
 **Screens**: `FinMaquettesAvis`, `FinMarieEcran` (pinning).
 
@@ -698,6 +698,46 @@ error, dark.
 **States to cover**: no word yet, several pins, resolved, dark, phone.
 
 **Operations**: `mockups.comments` (read), `mockups.comment`, `mockups.reply`, `mockups.resolveComment`.
+
+**Built** (decisions to confirm with Jo):
+- **Who writes where.** Marie's word is a `mockups_comments` row of kind `word` kept in her client space, the team's
+  answers in the project's space (with `parentId`); the four operations read and write them unscoped, filtered on the
+  organization, the project and the screen (`src/operations/comments.ts`). Numbers ("point 1") follow the order the
+  words were written, across revisions, so a pin keeps its number.
+- **Four operations, three doors.** `mockups.comments` (read, `design.read`): the threads, `canPin` and `canAnswer`;
+  the team reads every drawn screen, the client only a screen sent to her (as `mockups.clientScreen`), so once her
+  word sends the screen back to review she no longer reads it until it comes back to her. `mockups.comment` (write,
+  `design.validate`, client only): a word on the revision she reads, one support shown to her, and either an element
+  the document holds or a point; refused once the screen no longer waits for her (`mockups.error.commentClosed`).
+  `mockups.reply` and `mockups.resolveComment` (write, `design.write`): the team only; Marie does not answer in a
+  thread (KO-1246). Marie's word tells the team in their bell; an answer tells her in hers, opening her screen page.
+  Each emits `mockups.commentsChanged`. The Design's client view calls them by id, as KO-808's operations (KO-1244).
+- **Following revisions.** A word pinned on an element shows on the current revision while the current document of its
+  support still holds that `data-k`; otherwise, and for a word on a point, it is listed "Sur une version précédente"
+  with its version. Nothing is copied: `threadsOf` (`src/domain/comments.ts`) decides on every read.
+- **Marie's pinning.** The frame stays `sandbox=""`; the hidden measuring copy moved to `@koklo/ui` (`MockupProbe`,
+  `keyedElementsOf`) so the Design's client view measures the page as the team's canvas does. Rather than one hit
+  button per element (axe's target-size rule refuses small buttons overlapping each other), one transparent button
+  lies over each frame: a press picks the smallest keyed element under it that is not a whole block of the page, else
+  the spot; from the keyboard it opens on the first element, and the popover's "Sur" select changes it. "Votre mot"
+  opens beside the spot (right, else left, kept in the window), Ctrl+Enter sends, Escape cancels; a numbered pin stays
+  there and opens her word with its answers, and "Vos mots à l’équipe" lists them under the supports.
+- **Team side.** The Avis tab lists the open threads of the current revision, the resolved ones, then KO-808's
+  "Les changements demandés", then "Sur une version précédente"; the note closes the tab. The selected open thread has
+  "Répondre" (Enter sends); each thread has a quiet "Résoudre" ("Rouvrir", "Résolu par Léa"), not on the board
+  (KO-1245). The canvas shows the numbered blue pins of the support shown at the top right corner of their element, or
+  on their point, grey once resolved; a press selects the thread and focuses "Répondre".
+- **Demo and seed.** Seed state `mockups-avis` (Marie's word on S-04's "Continuer" on the phone, Léa's answer); demos
+  `&mockups=avis` and `&mockups=avismany` (a point, a resolved thread, a word on the computer, one on version 2), and
+  `&design=screen-words` on her side; demo states `mockupsAvis`, `mockupsAvisPlusieurs`, `client-screen-words` and
+  `client-screen-pinning`, each with its dark twin. Checked by eye in light, dark and at 390 px: the team's pane goes
+  under the canvas; Marie's page at 390 px keeps the client window's sidebar (KO-808, the window's phone layout is
+  KO-811), so the popover fits but the page is cramped.
+- **Boards.** FinMaquettesAvis compared: the name line, the words, "Répondre" and the note; drifts for "Résoudre"
+  (KO-1245), the phone frame with its pin (KO-1226), the avatars' tones (`avatar-tone`) and the sidebar and lights
+  (`one-window-rule`). FinMarieEcran and its twins stay compared with the layer over the frames.
+- **Follow-ups**: KO-1245 (redraw FinMaquettesAvis with the resolve action and the states), KO-1246 (the client answers
+  in a thread; a point following a new revision).
 
 ---
 

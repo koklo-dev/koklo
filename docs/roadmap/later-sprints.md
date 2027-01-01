@@ -1046,6 +1046,46 @@ and a server without the Mockups module gives Marie the generic failure instead 
 
 ---
 
+### KO-1245 · Redraw board FinMaquettesAvis with the resolve action and the thread states
+
+**Module** `mockups`, boards · **Size** S · **Status** To do · **Depends on** KO-809
+
+**Why**: the ticket asks that the team can resolve a thread, but board FinMaquettesAvis draws one open thread and no
+action to resolve it. KO-809 adds a quiet "Résoudre" at the end of the thread's name line ("Rouvrir" and "Résolu par
+Léa" once resolved), declared as drift, and orders the threads open, resolved, the change requests (KO-808), then
+"Sur une version précédente"; none of these states has a board.
+
+**To build**
+
+- Redraw the board with the resolve action (or decide where it goes), and draw the states several pins, a resolved
+  thread and a word left on an earlier version; compare the regions again.
+
+**Acceptance criteria**
+
+- Given the redrawn board, when the screen comparison runs, then the Avis tab's regions are all compared.
+
+---
+
+### KO-1246 · Let the client answer in a thread, and let a point follow a new revision
+
+**Module** `mockups`, `design` · **Size** S · **Status** To do · **Depends on** KO-809
+
+**Why**: in KO-809 only the team answers a thread (`mockups.reply`, `design.write`): Marie reads the answers under her
+word and pins a new word to say more. A word pinned on a point of the page (no element there) stays on its revision,
+since nothing tells where that point went in the next one.
+
+**To build**
+
+- Decide with Jo whether Marie answers in her own thread (a client reply kept in her space, the team told in their
+  bell), and whether a point follows a new revision when the page keeps its size (or moves with the nearest element).
+
+**Acceptance criteria**
+
+- Given Léa answered Marie's word, when Marie answers under it, then the team reads her answer in the same thread.
+- Given a word on a point and a new revision of the same height, then the thread shows on the current revision.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
 builds it on the shared deliverable engine.
 

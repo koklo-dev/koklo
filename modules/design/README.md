@@ -424,13 +424,22 @@ narrow window the state and chevron go under the screen's words. Checked in ligh
 ordinateur" side by side, each support's mockup in its frame (`MockupFrame` of `@koklo/ui`, the same sandboxed frame
 as the team's), scaled so both fit; below 560 px the supports stack, one under the other, and the buttons follow.
 "Valider l’écran", "Demander un changement" (the charte's dialog, her words) and "Ou touchez un endroit de l’écran pour
-laisser un mot à l’équipe." (pinning is KO-809). Validated: "Vous avez validé cet écran le 6 févr., sur ordinateur et
+laisser un mot à l’équipe." Validated: "Vous avez validé cet écran le 6 févr., sur ordinateur et
 téléphone." The page reads and answers through the Mockups module's `mockups.clientScreen`, `mockups.validate` and
 `mockups.requestChange`, called by id: the Design cannot import the Mockups module, which requires it (KO-1244). A
 screen with no mockup says "Cet écran n’est pas encore prêt."; loading and error (with "Réessayer") states; a Viewer
 reads it with no buttons. Once she answered, the list and the sidebar's count are read again. The desktop's "waiting
 for your opinion" card gets a second line while screens wait for her, opening that screen, or the list
 when several wait (`src/ui/client/attention-screens.ts`; a client group's `attention` may now be a list, core/kit).
+
+**Her words on a screen** (KO-809, `src/ui/client/client-screen-words.tsx`): while the screen waits for her, one
+transparent button lies over each support's frame ("Laisser un mot à l’équipe, Sur téléphone"); the frame runs no
+script, so the hidden measuring copy (`MockupProbe` of `@koklo/ui`) gives the elements' boxes. A press picks the
+smallest keyed element under it that is not a whole block of the page (or the spot itself), and "Votre mot" opens
+beside it, with "Sur" (the elements of the page, to change it from the keyboard), "Annuler" and "Envoyer"
+(`mockups.comment`). A numbered pin then stays on the spot and opens her word with the team's answers; under the
+supports, "Vos mots à l’équipe" lists them, those on an earlier version after. One layer button rather than a button
+per element: axe's target-size rule refuses small hit areas overlapping each other.
 
 The `design` module is now in client spaces too (`spaces: ["product", "client"]`, and `clientSpace.defaultModules`,
 core migration `0032_design-in-client-spaces`), as `functional` is.
@@ -480,8 +489,9 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   opens on her Functional spec, "Les écrans" is one click away. `&design=screens-failed` fails the screens' read.
   `pnpm seed --state mockups-marie-ecran` (the Mockups module) adds S-04 drawn: "Choix du créneau" opens on the phone and
   the computer (demo states `client-screen`, `client-screen-dark`); `&design=screen-validated` shows it validated on 6
-  Feb. (`client-screen-validated`), `&design=screen-failed` fails its read. Validating and asking for a change act in
-  memory.
+  Feb. (`client-screen-validated`), `&design=screen-failed` fails its read. `&design=screen-words` has her word on
+  "Continuer" with Léa's answer (demo states `client-screen-words`, `client-screen-pinning` while she writes one, with
+  dark twins). Validating, asking for a change and pinning a word act in memory.
 - `pnpm seed --state design-frozen` writes board `FinDesignFige`'s Design: board FinDesign's with its 14 screens
   validated, frozen for v0.1.0 on 6 Feb. 2027 (the seed's `deliverable`), the version in construction.
   `&design=frozen&spec=versions` opens it (`designFige`). The Design states of `e2e/screens/demo-states.ts` have a
