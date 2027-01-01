@@ -25,7 +25,7 @@ import {
 } from "./src/operations/screens.ts";
 import { setSupports } from "./src/operations/supports.ts";
 import { updateSystem } from "./src/operations/update.ts";
-import { diffVersions, updateScreen } from "./src/operations/versions.ts";
+import { diffVersions, markScreenDrawn, updateScreen } from "./src/operations/versions.ts";
 import { privacy } from "./src/privacy.ts";
 import { designSeed } from "./src/seed.ts";
 
@@ -110,6 +110,7 @@ export const design = defineModule({
     validateScreenList,
     // The screens by version (KO-708): a change planned for a later version, and the Design's part of its changes.
     updateScreen,
+    markScreenDrawn,
     diffVersions,
     // A screen's sheet (KO-709): what the coding agent receives, also `koklo design pull S-04`.
     getBrief,

@@ -564,6 +564,7 @@
   "design.sheet.table": "Ce que l’agent de code reçoit pour {id}",
   "design.log.screenUpdated": "Écran {id} modifié : {title}",
   "design.log.screenEvolved": "Écran {id} modifié pour v{version} : {title}",
+  "design.log.screenDrawn": "Écran {id} à relire : sa maquette est redessinée ({title})",
   "design.error.evolutionPlan": "Un changement prévu pour une version suivante ne déplace pas l’écran : changez « Prévu pour » à part.",
   "design.error.evolutionBelow": "Un changement se prévoit pour une version au-dessus de celle de l’écran, pas pour v{version}.",
   "design.error.versionLocked": "v{version} est signée ou son Design figé : prévoyez le changement pour une version suivante.",
