@@ -1,7 +1,7 @@
 import { defineTable, integer, json, person, text, timestamp, uuid } from "@koklo/kit";
 
 /**
- * A step a drawer reports ("A lu la charte validée"), in its own words: done, the one it is on, or one still to come
+ * A step a drawer reports (`A lu la charte validée`), in its own words: done, the one it is on, or one still to come
  * (KO-804); `at` is when it was last reported.
  */
 export interface DrawingStep {

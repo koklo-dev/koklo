@@ -492,7 +492,7 @@ function demoBrief(
       revision: system.revision,
       state: system.state,
       colors: system.colors.map(({ name, value, usage }) => ({ name, value, usage })),
-      // "validée par Marie le 3 févr." (KO-804's Agent tab).
+      // `validée par Marie le 3 févr.` (KO-804's Agent tab).
       validated: { name: system.validated.name, at: system.validated.at },
     },
     texts: sheet.texts,
@@ -514,7 +514,7 @@ function demoBrief(
 }
 
 /**
- * `&design=edit` (KO-705): "Modifier la charte" on the charte Marie validated (boards FinDesignModifier,
+ * `&design=edit` (KO-705): `Modifier la charte` on the charte Marie validated (boards FinDesignModifier,
  * FinDesignModifierComposant, FinDesignModifierTypo); "Enregistrer" writes revision 2 in memory, accepted by Awa, to send
  * to Marie again. `edit-conflict`: Léa saved revision 2 meanwhile, so the first save is refused and the page offers to
  * start again from it.
