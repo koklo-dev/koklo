@@ -331,6 +331,72 @@ describe("Les écrans in Marie's Votre projet (KO-710)", () => {
     }
   });
 
+  it("pins her word on the screen and shows the team's answer under it (KO-809)", async () => {
+    const words = {
+      screen: "S-04",
+      revision: 3,
+      canPin: true,
+      canAnswer: false,
+      threads: [
+        {
+          id: "c1",
+          text: "Pourquoi pas « Choisir ce créneau » ?",
+          at: "2027-02-05T16:00:00.000Z",
+          author: "Marie Lefèvre",
+          mine: true,
+          number: 1,
+          revision: 3,
+          support: "phone",
+          element: "cta",
+          point: null,
+          current: true,
+          resolved: null,
+          replies: [
+            {
+              id: "r1",
+              text: "Bonne idée, je le change.",
+              at: "2027-02-06T08:00:00.000Z",
+              author: "Léa Mensah",
+              mine: false,
+            },
+          ],
+        },
+      ],
+    };
+    const { user, call } = open(
+      {
+        "design.clientScreens": async () => SCREENS,
+        "mockups.clientScreen": async () => S04,
+        "mockups.comments": async () => words,
+        "mockups.comment": async () => ({ id: "c2", number: 2, at: "2027-02-06T10:00:00.000Z" }),
+      },
+      { path: "/design/ecrans/S-04", screen: "S-04" },
+    );
+    const list = await screen.findByRole("region", { name: "Vos mots à l’équipe" });
+    expect(list.textContent).toContain("Pourquoi pas « Choisir ce créneau » ?");
+    expect(list.textContent).toContain("Bonne idée, je le change.");
+    expect(call).toHaveBeenCalledWith("mockups.comments", { projectId: "p1", screenId: "S-04" });
+    // From the keyboard: the layer over the phone, then her word; jsdom measures no element, so a point.
+    const layer = await screen.findByRole("button", {
+      name: "Laisser un mot à l’équipe, Sur téléphone",
+    });
+    layer.focus();
+    await user.keyboard("{Enter}");
+    await user.type(await screen.findByRole("textbox", { name: "Votre mot" }), "Plus grand");
+    await user.click(screen.getByRole("button", { name: "Envoyer" }));
+    expect(call).toHaveBeenCalledWith(
+      "mockups.comment",
+      expect.objectContaining({
+        projectId: "p1",
+        screenId: "S-04",
+        revision: 3,
+        support: "phone",
+        text: "Plus grand",
+        point: expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+      }),
+    );
+  });
+
   it("does not open a screen that is not ready, even from its address", async () => {
     open(
       {

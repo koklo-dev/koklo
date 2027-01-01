@@ -11,7 +11,9 @@ import { demoClientScreens } from "./shell-demo-design.ts";
  * demos answer that the list is not hers yet. From there, a screen she opens (KO-808, boards FinMarieEcran and
  * FinMarieEcranSombre): S-04 on the phone and the computer, waiting for her (`mockups.clientScreen`, `mockups.validate`,
  * `mockups.requestChange`); `&design=screen-validated`, S-04 she validated on 6 February (board FinMarieEcranValide);
- * `&design=screen-failed`, the screen's read fails.
+ * `&design=screen-failed`, the screen's read fails. KO-809: on S-04 a touch on the mockup pins a word (`mockups.comment`,
+ * kept until the page is reloaded); `&design=screen-words` has her word pinned yesterday on `Continuer` and Léa's
+ * answer this morning (`mockups.comments`).
  */
 export type ClientDesignDemo =
   | "sent"
@@ -20,7 +22,8 @@ export type ClientDesignDemo =
   | "screens"
   | "screens-failed"
   | "screen-validated"
-  | "screen-failed";
+  | "screen-failed"
+  | "screen-words";
 
 export const clientDesignDemoOf = (value: string | null): ClientDesignDemo | null =>
   value === "sent" ||
@@ -29,7 +32,8 @@ export const clientDesignDemoOf = (value: string | null): ClientDesignDemo | nul
   value === "screens" ||
   value === "screens-failed" ||
   value === "screen-validated" ||
-  value === "screen-failed"
+  value === "screen-failed" ||
+  value === "screen-words"
     ? value
     : null;
 
@@ -40,6 +44,8 @@ export const clientDesignDemoOf = (value: string | null): ClientDesignDemo | nul
 const SAMPLE = import.meta.glob<{
   S04_PHONE: string;
   S04_DESKTOP: string;
+  S04_WORD: string;
+  S04_ANSWER: string;
   S04_MOCKUP: { revision: number; address: string };
 }>("../../../../modules/mockups/src/demo/fin-mockups.ts");
 
@@ -85,6 +91,56 @@ async function demoClientScreen(screenId: string, validatedAt: string | null) {
     canAnswer: !validated,
     agency: { name: "Atelier Lumière", elide: "yes" },
   };
+}
+
+/** A word she pinned as `mockups.comments` gives it (KO-809). */
+interface DemoThread {
+  id: string;
+  number: number;
+  revision: number;
+  support: "phone" | "desktop";
+  element: string | null;
+  point: { x: number; y: number } | null;
+  text: string;
+  at: string;
+  author: string;
+  mine: boolean;
+  current: boolean;
+  resolved: null;
+  replies: { id: string; text: string; at: string; author: string; mine: boolean }[];
+}
+
+/** Her word on S-04's button, yesterday afternoon, and Léa's answer this morning (board FinMaquettesAvis's thread). */
+async function demoWords(): Promise<DemoThread[]> {
+  const load = Object.values(SAMPLE)[0];
+  if (!load) return [];
+  const sample = await load();
+  const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000).toISOString();
+  return [
+    {
+      id: "00000000-0000-4000-8000-000000000809",
+      number: 1,
+      revision: sample.S04_MOCKUP.revision,
+      support: "phone",
+      element: "cta",
+      point: null,
+      text: sample.S04_WORD,
+      at: ago(19),
+      author: "Marie Lefèvre",
+      mine: true,
+      current: true,
+      resolved: null,
+      replies: [
+        {
+          id: "00000000-0000-4000-8000-000000000819",
+          text: sample.S04_ANSWER,
+          at: ago(2),
+          author: "Léa Martin",
+          mine: false,
+        },
+      ],
+    },
+  ];
 }
 
 const NO_SCREENS = {
@@ -142,7 +198,8 @@ export function withDemoClientDesign(host: ModuleHost, demo: ClientDesignDemo | 
     demo === "screens" ||
     demo === "screens-failed" ||
     demo === "screen-validated" ||
-    demo === "screen-failed";
+    demo === "screen-failed" ||
+    demo === "screen-words";
   // S-04, with her (board FinMarieEcran): validated on 6 February for `screen-validated`, or once she validates it, or
   // back with the team once she asked for a change (KO-808).
   let screenAnswer: { kind: "validated"; at: string } | { kind: "asked" } | null =
@@ -170,6 +227,8 @@ export function withDemoClientDesign(host: ModuleHost, demo: ClientDesignDemo | 
     };
   };
   let validatedAt: string | null = demo === "validated" || screens ? VALIDATED_AT : null;
+  // Her words on S-04 (KO-809): the board's thread for `screen-words`, none elsewhere, and those she pins.
+  let words: Promise<DemoThread[]> = demo === "screen-words" ? demoWords() : Promise.resolve([]);
   let change: typeof CHANGE | null = demo === "change" ? CHANGE : null;
   const read = () => {
     const waiting = change !== null && validatedAt === null;
@@ -208,6 +267,49 @@ export function withDemoClientDesign(host: ModuleHost, demo: ClientDesignDemo | 
         const at =
           screenId === "S-04" && screenAnswer?.kind === "validated" ? screenAnswer.at : null;
         return demoClientScreen(screenId, at) as Promise<Output>;
+      }
+      if (operation === "mockups.comments") {
+        const { screenId } = input as { screenId: string };
+        return words.then(
+          (list) =>
+            ({
+              screen: screenId,
+              revision: 3,
+              threads: screenId === "S-04" ? list : [],
+              canPin: screenAnswer === null,
+              canAnswer: false,
+            }) as Output,
+        );
+      }
+      if (operation === "mockups.comment") {
+        const word = input as {
+          support: "phone" | "desktop";
+          element?: string;
+          point?: { x: number; y: number };
+          text: string;
+        };
+        words = words.then((list) => [
+          ...list,
+          {
+            id: `00000000-0000-4000-8000-${String(900 + list.length).padStart(12, "0")}`,
+            number: list.length + 1,
+            revision: 3,
+            support: word.support,
+            element: word.element ?? null,
+            point: word.point ?? null,
+            text: word.text.trim(),
+            at: new Date().toISOString(),
+            author: "Marie Lefèvre",
+            mine: true,
+            current: true,
+            resolved: null,
+            replies: [],
+          },
+        ]);
+        return words.then(
+          (list) =>
+            ({ id: list.at(-1)?.id, number: list.length, at: new Date().toISOString() }) as Output,
+        );
       }
       if (operation === "mockups.validate") {
         screenAnswer = { kind: "validated", at: new Date().toISOString() };
