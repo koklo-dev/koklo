@@ -1,0 +1,423 @@
+# Sprint 13 · Data, Architecture and Technical
+
+**Duration**: one week · **Version**: v0.3.0 · **Goal**: before the first ticket, the coding agent finds in Koklo the
+data model, the architecture and the stack of the version, each proposed by Koklo in proportion to the project,
+reviewed by the team in the Review app, frozen from the Framing folder, compared from one version to the next, and
+explained in plain words to Marie, who signs the version as a whole. The three deliverables share one engine
+(sections, groups, paginated items, sheet, YAML), which Security and Quality (sprint 15) reuse.
+
+| Ticket | Title | Size |
+| --- | --- | --- |
+| KO-1301 | Store a deliverable's sections, groups and items in the spec (format 6) | L |
+| KO-1302 | Declare a deliverable once: generated operations, Framing, Review and Versions participations | L |
+| KO-1303 | Draw any deliverable: sections, groups, paginated items, sheet, YAML | M |
+| KO-1304 | Open the Data app: domains, tables, fields, diagram, sample sets | L |
+| KO-1305 | Let Koklo propose a deliverable, in proportion (Data first) | M |
+| KO-1306 | Review, freeze and compare an engine deliverable (Data through the whole circuit) | M |
+| KO-1307 | Show Marie a plain-language summary of a deliverable (Data first) | M |
+| KO-1308 | Open the Technical app: stack by role, requirements, environments | M |
+| KO-1309 | Define the API by zone and generate each operation's contract | M |
+| KO-1310 | Open the Architecture app: schema, components by layer, decisions, flows | M |
+| KO-1311 | Give the coding agent the fields and operations of the deliverables | S |
+| KO-1312 | Finish the sprint: dark mode, phone, board comparison and the deliverables journey | S |
+
+Order: KO-1301 to KO-1303 (the engine: format, operations, window), KO-1304 to KO-1307 (Data through the whole
+circuit: app, Koklo, Review and Changes, Marie), KO-1308 and KO-1309 (Technical), KO-1310 (Architecture), KO-1311
+(what the coding agent receives), KO-1312 last.
+
+**Decisions taken for this sprint** (reversible, to confirm with Jo):
+
+- **One engine, split along the module boundaries** (ADR 0004: a module imports only the Kit, the UI and the shell, so
+  the engine cannot be a module the others import). `defineDeliverable` in `@koklo/kit` describes a deliverable's
+  sections and generates its operations and its participations (`review`, `versionChanges`, and a new `framing`
+  participation); `core/spec-format` holds the shared item envelope; `core/sync` a `deliverableCodec` factory;
+  `@koklo/ui` the window pieces and Marie's summary page. Each module (`data`, `technical`, `architecture`) brings only
+  its item schemas, its columns, its section kinds and Koklo's instructions.
+- **Section kinds**: `list` (groups, then items) and `diagram` now; `summary` is the section Marie reads. `matrix` and
+  `coverage` are reserved for sprint 15 (Security's rights, Quality's coverage) and refused until then.
+- **English keys at the historical paths**: `data/tables/<id>.yaml`, `api/endpoints/<zone>.<verb>.yaml`,
+  `tech/stack/<id>.yaml`, `nfr/NFR-nnn.yaml`, `architecture/components/<id>.yaml`, `architecture/adr/ADR-nnn.md`,
+  `architecture/flows/<id>.yaml`. A legacy French file that the old schemas of `core/spec-format` read is rewritten
+  in English at the next commit, as the Design did for `S-01.json`; a legacy file that does not parse is left alone.
+- **Marie validates nothing in these three deliverables**: her signature of the version covers them ("Pour
+  information : vous n'avez rien à valider ici. Votre signature de la version couvre l'ensemble."). They declare no
+  `validation` participation, and the signature stays conditioned on the Functional spec (and the Design).
+- **Koklo's proposal runs in the operation's `prepare`** (the Design's pattern, `askKoklo` with `size: "document"`),
+  not on a worker queue. "L'essentiel" by default, "Complet" on request; what goes beyond is listed as left out. Free
+  framing: any order, a deliverable can be set aside, Koklo suggests and never locks.
+- **Items are plannable** (`planned_for`) like features; a deliverable's groups are one ordered file
+  (`<root>/groups.yaml`, keyed by section) and are not reviewed one by one.
+- **Freezing an engine deliverable** needs at least one item and nothing left to review, and is refused while Koklo
+  writes it.
+- **The YAML view shows the exact file** the commit writes (the codec's output), read through `ctx.spec.file`.
+- **Diagrams stay sober**: neutral boxes, hierarchy by the violet accent in the text, never a colour per domain.
+- **Architecture has no board** (it was set aside in the demo). It is built on the engine (Schéma, Composants,
+  Décisions, Flux) and checked by hand against the engine's pages; its boards are follow-up KO-1252.
+- The three modules stay previewed (`KOKLO_PREVIEW_MODULES`, each `requires: ["framing"]`), so `develop` stays
+  releasable.
+
+**Data**:
+
+- Spec, `spec_version: 6` (format 5 plus the kinds below; nothing moves but the legacy files rewritten as read):
+  - `data.group` (`data/groups.yaml`), `data.table` (`data/tables/<id>.yaml`: id, group, title, role, fields with
+    name, type, required, note, reference and personal, relations with target and cardinality), `data.sample`
+    (`data/samples/<id>.yaml`).
+  - `technical.group` (`tech/groups.yaml`), `technical.choice` (`tech/stack/<id>.yaml`), `technical.operation`
+    (`api/endpoints/<zone>.<verb>.yaml`: call, who, input and output fields referencing Data fields),
+    `technical.requirement` (`nfr/NFR-nnn.yaml`), `technical.environment` (`tech/environments/<id>.yaml`: address,
+    deployment, data set, secret names only).
+  - `architecture.group` (`architecture/groups.yaml`), `architecture.component`, `architecture.adr`,
+    `architecture.flow`.
+  - `<root>/summary.yaml` per deliverable (lead, points with title and text, written by, at).
+  - Every item carries the Functional spec's review envelope (`proposed_by`, `to_review`, `reviewed`, `proposed_why`,
+    `added_in`, `planned_for`).
+- Tables: no table for the items (everything is in the spec); one run table per module (`data_runs`,
+  `technical_runs`, `architecture_runs`: who asked, depth, state `writing` | `done` | `failed`, counts, left out),
+  made with one Kit helper so the three stay identical.
+
+---
+
+### KO-1301 · Store a deliverable's sections, groups and items in the spec (format 6)
+
+**Module** `core/spec-format`, `core/sync`, `core/platform` · **Size** L · **Status** To do · **Depends on** KO-802
+
+**Screens**: none (the format).
+
+**Why**: three deliverables, then two more in sprint 15, store groups and items the same way; the codecs and the
+format moves are hard-coded for the Functional spec, the Design and the Mockups.
+
+**To build**
+
+- `core/spec-format/src/deliverable.ts`: the groups file schema and the item envelope (the review fields, as
+  `FunctionalFeatureSchema` has them), and `defineItemFormat({ kind, path, schema })` with a pure YAML emit and parse.
+- `core/sync/src/codecs.ts`: the flags `functionalSpec`, `designSpec`, `mockupSpec` become `module` (synced only while
+  that module is on) and `format` (the first commit holding one moves the manifest to that format);
+  `functionalKinds()`, `designKinds()`, `mockupKinds()` become `kindsOf(module)` and `formatMoves()`; a
+  `deliverableCodec` factory.
+- `core/sync/src/sync.ts`: `heldKinds` and `heldOff` take the set of modules on (and `apps/worker/src/run-sync.ts`
+  passes it); `upgradeToFormat4` and `upgradeToFormat5` become one loop over the format moves, adding 5 → 6.
+- `PLANNABLE_KINDS` (`core/platform/src/versions.ts`) takes the kinds a module declares plannable.
+- `ctx.spec.file(kind, key)` (path and exact content) in the Kit's spec port.
+- Legacy readers: the French `TableV2` and `OperationSchema` files read into the new kinds.
+
+**Acceptance criteria**
+
+- Given a format 5 repository, when the first `data.table` is committed, then `koklo.project.yaml` says
+  `spec_version: 6` and nothing else moves.
+- Given `data` not previewed, then `data/` is neither read nor written.
+- Given a legacy `data/tables/rendez-vous.yaml` with French keys, then it is read and rewritten in English at the next
+  commit.
+
+**Operations**: none.
+
+**Data**: the format above.
+
+**Out of scope**: the operations (KO-1302).
+
+---
+
+### KO-1302 · Declare a deliverable once: generated operations, Framing, Review and Versions participations
+
+**Module** `core/kit`, `apps/api`, `modules/framing`, `modules/review` · **Size** L · **Status** To do · **Depends on**
+KO-1301
+
+**Screens**: `FinCadrageDossier*` (the tiles' state), `FinVersionsPrete` ("Contenu de v0.1.0").
+
+**Why**: each deliverable must be readable and writable on the three doors, counted by the Framing folder, frozen,
+reviewed and compared, without copying the Functional module; Framing and Versions only know the Functional spec and
+the Design today.
+
+**To build**
+
+- `defineDeliverable({ module, deliverable, sections, items })` returns the operations (three doors, permissions
+  `<module>.read` and `<module>.write`): `overview` (sections and counts), `groups`, `items` (8 per page, search),
+  `item` (sheet rows, table, YAML), `createItem`, `updateItem`, `moveItem`, `deleteItem`, `createGroup`,
+  `updateGroup`, `deleteGroup`, the review operations (`reviewSummary`, `reviewGroups`, `acceptGroup`,
+  `reviewProposal`, `acceptProposed`, `dismissProposed`) and `diff`; plus its `review`, `versionChanges` and `framing`
+  participations.
+- The `framing` participation (counts, to review, started, writing): `apps/api/src/operations/framing.ts` asks it for
+  the folder's states, freezing and setting aside, instead of `deliverableKinds`, `functionalContent` and the
+  "nothing to freeze" branch; the Functional spec and the Design keep their own rules as participants.
+- `apps/api/src/operations/versions.ts`: the version page's contents and the elements list come from the
+  participations; `lockSpec` moves to the Kit (`ctx.spec.lock`), so API code no longer imports `@koklo/functional`.
+- `reviewProposalOutput` takes an optional sheet (rows and table); criteria become optional.
+
+**Acceptance criteria**
+
+- Given Data with 6 tables, then the Framing folder says "en cours" and "Contenu de v0.1.0" says "6 tables · 31
+  champs".
+- Given 2 tables to review, then freezing Data is refused with the count.
+- Given the parity test, then every generated operation is on the MCP door and the agent's door.
+
+**Operations**: the generated ones above, for `data`, `technical` and `architecture`.
+
+**Out of scope**: the window (KO-1303), Koklo's proposal (KO-1305).
+
+---
+
+### KO-1303 · Draw any deliverable: sections, groups, paginated items, sheet, YAML
+
+**Module** `core/ui` · **Size** M · **Status** To do · **Depends on** KO-1302
+
+**Screens**: `FinDonneesTables`, `FinDonneesGroupe`, `FinDonneesTable`, `FinDonneesYaml`, `FinTechniqueEnv`.
+
+**Why**: Jo's rule for every deliverable: a sidebar with sub-entries, a short paginated list, then a detail page;
+never a page that stacks everything.
+
+**To build**
+
+- `core/ui/src/deliverable/`: the deliverable's window (one window, one block): the sidebar lists the sections with
+  their counts and shows a section's groups only under the active section; breadcrumb app › section › group › item;
+  the frozen line ("Figé le 6 févr. · dans v0.1.0"), "Relire" and "Proposer avec Koklo" places.
+- The groups list (name, description, count, "1–4 sur 4"), the items table (columns from the section, mono, name and
+  secondary cells with ellipsis, 8 per page, search "Rechercher dans Données", no result), a flat section going
+  straight to its items.
+- The item page: sheet rows, the field table (a `→ table` reference in the accent), the "Fiche" / "YAML" segment, the
+  code block "YAML · ce qui est dans le dépôt", back to the group.
+- A registry of section kinds so a module renders its own (`diagram`, `summary`; later `matrix`, `coverage`), and
+  helpers so a module's screen stays short.
+
+**Acceptance criteria**
+
+- Given 9 items in a group, then page 2 shows one item and the pager says so.
+- Given "YAML" on `rendez_vous`, then the exact committed file shows.
+- Given a narrow window, then the sidebar gives way to a section picker.
+
+**States to cover**: loading, error, empty deliverable, insufficient permissions, dark, narrow window.
+
+**Out of scope**: each module's content (KO-1304 and after).
+
+---
+
+### KO-1304 · Open the Data app: domains, tables, fields, diagram, sample sets
+
+**Module** `data` (new) · **Size** L · **Status** To do · **Depends on** KO-1303
+
+**Screens**: `FinDonnees`, `FinDonneesTables`, `FinDonneesGroupe`, `FinDonneesTable`, `FinDonneesYaml`.
+
+**Why**: what the site records, readable by the team and by the coding agent, in domains, with the relations.
+
+**To build**
+
+- `modules/data` (Kit module, previewed, `requires: ["framing"]`, the Kit's Data look), catalogs (fr, en), opened from
+  the Framing folder's Data tile; sub-title "Ce que le site enregistre".
+- Sections: Diagramme (the domains as sober boxes with their tables, the relations and their cardinality, "6 tables en
+  4 domaines. Un clic sur une table ouvre sa fiche."), Tables (groups = domains; columns Table, Rôle, Champs, Liée à),
+  Jeux d'exemple (flat; Jeu, Contenu, Sert à).
+- Editing a table by hand: fields (name, type from a closed list, required, note, reference, personal), relations;
+  a reference must name an existing table (pure check, from the old `rule4-data.ts`).
+- `data.fieldsFor` (read): the tables and fields for a list of names, for the Design's brief (KO-1311).
+
+**Acceptance criteria**
+
+- Given the salon's tables, then the diagram shows the 4 domains and opening `creneaux` opens its sheet.
+- Given a field `→ clientes` whose table is removed, then the save is refused with the field's name.
+- Given a client, then the team's operations are refused.
+
+**Operations**: the generated `data.*`, `data.diagram`, `data.fieldsFor` (`data.read`).
+
+**Out of scope**: Koklo's proposal (KO-1305), the Review (KO-1306).
+
+---
+
+### KO-1305 · Let Koklo propose a deliverable, in proportion (Data first)
+
+**Module** `core/kit`, `data` · **Size** M · **Status** To do · **Depends on** KO-1304
+
+**Screens**: `FinDonnees` (the empty app's "Proposer avec Koklo"), `FinKokloACoteRelecture`.
+
+**Why**: an empty app is never a blank page; Koklo proposes what the project needs, no more ("L'essentiel").
+
+**To build**
+
+- A Kit helper for a deliverable's proposal: `<module>.propose`, an action that asks Koklo in `prepare`
+  (`size: "document"`, as `design.proposeScreens`); depth "L'essentiel" by default, "Complet" on request; items
+  written to review with their reason; what goes beyond is listed as left out; one retry on the engine's checks.
+- Data reads the Functional spec (frozen, else current), the idea and the Design's "Données affichées".
+- The run table (`data_runs`, from one Kit helper) and the button's progress ("Koklo propose…", then "Relire N
+  propositions").
+- Errors in Koklo's words (no key, refused, too long): the deliverable stays as it was. The simulated model
+  (`KOKLO_LLM=fake`) proposes the salon's 6 tables.
+
+**Acceptance criteria**
+
+- Given a Functional spec of 6 groups, then "L'essentiel" proposes at most 8 tables, all to review.
+- Given no AI key, then the button says why and links to the Settings.
+
+**Operations**: `data.propose` (`data.write`, asks Koklo).
+
+---
+
+### KO-1306 · Review, freeze and compare an engine deliverable (Data through the whole circuit)
+
+**Module** `review`, `versions`, `data` · **Size** M · **Status** To do · **Depends on** KO-1305
+
+**Screens**: `FinRelectureGroupe`, `FinVersionsPrete`, `FinChangements*`.
+
+**Why**: the same circuit as the Functional spec: the team reviews Koklo's proposals, freezes, and each version
+shows what changed.
+
+**To build**
+
+- Review: the Data card, its domains, "Accepter les 6"; a proposal page showing the item's sheet instead of criteria,
+  with "Modifier dans Données" (editing stays in the module).
+- Freeze and reopen Data from the folder, through the `framing` participation.
+- Versions' Changes tab: engine items added, changed and removed, with the sheet's lines before and after; the
+  version's elements list the new tables.
+
+**Acceptance criteria**
+
+- Given 6 proposed tables, when Awa accepts the domain "Réservations", then 2 are reviewed and the Review's count drops.
+- Given Data frozen in v0.1.0 and a field added in v0.2.0, then the Changes tab shows `rendez_vous` modified, with the
+  field added.
+
+---
+
+### KO-1307 · Show Marie a plain-language summary of a deliverable (Data first)
+
+**Module** `core/kit`, `core/ui`, `data` · **Size** M · **Status** To do · **Depends on** KO-1306
+
+**Screens**: `FinMarieDonnees`.
+
+**Why**: Marie signs the whole version; she reads what is recorded about her clients in her words, with nothing to
+validate.
+
+**To build**
+
+- The summary (`data/summary.yaml`): Koklo writes it when the deliverable is frozen, or on request ("Réécrire le
+  résumé"), in the project's language, without jargon, 2 to 6 points; the team edits it in a "Résumé pour Marie"
+  section.
+- The client page in "Votre projet": title, lead, "Pour information : vous n'avez rien à valider ici. Votre signature
+  de la version couvre l'ensemble.", the points, "Résumé en clair écrit par Koklo." with the team's line, "Voir le
+  document complet" (a read-only view without YAML) and "Un mot pas clair ?" (Koklo with the summary as data).
+- Shown once a version holding the frozen deliverable is handed to her.
+
+**Acceptance criteria**
+
+- Given Data frozen and v0.1.0 with Marie, then "Vos données" shows its points and no button to validate.
+- Given the signature, then it is not conditioned on Data.
+
+**Operations**: `data.summary`, `data.writeSummary` (asks Koklo), `data.updateSummary` (`data.write`),
+`data.clientSummary` (the client).
+
+---
+
+### KO-1308 · Open the Technical app: stack by role, requirements, environments
+
+**Module** `technical` (new) · **Size** M · **Status** To do · **Depends on** KO-1307
+
+**Screens**: `FinTechnique`, `FinTechniqueEnv`, `FinMarieTechnique`.
+
+**Why**: the coding agent needs the stack, what the site must hold, and where it runs, decided before the first
+ticket.
+
+**To build**
+
+- `modules/technical` (previewed, the Kit's Technical look), sub-title "Comment le site est construit". Sections: Stack
+  (groups by role: Interface, Serveur, Données, Services externes; Rôle, Choix, Pourquoi; a choice still open shows
+  "À trancher"), Exigences (measurable, by category), Environnements (flat: address, deployment, data set, secrets
+  named and never shown; a pasted secret value is refused, reusing `core/spec-format`'s secret check).
+- `technical.propose` reads the Functional spec, Data and the organization's defaults.
+- The summary for Marie, "La technique, en clair".
+
+**Acceptance criteria**
+
+- Given an environment with a live payment key pasted, then the save is refused.
+- Given Technical frozen, then Marie reads "La technique" with its points.
+
+**Operations**: the generated `technical.*`, `technical.propose`, the summary operations.
+
+---
+
+### KO-1309 · Define the API by zone and generate each operation's contract
+
+**Module** `technical` · **Size** M · **Status** To do · **Depends on** KO-1308
+
+**Screens**: `FinTechniqueApi`, `FinTechniqueOperation`.
+
+**Why**: the sheet is the source of truth and the contract is generated from it: the coding agent never guesses an
+input.
+
+**To build**
+
+- API section: groups = zones (Créneaux, Rendez-vous…); columns Opération, Appel (`GET /creneaux`), Qui.
+- The operation page: sheet (zone, call, who, reads or writes, input and output fields linked to Data fields), then
+  "Contrat généré": the oRPC route with zod input and output, from a pure `contractOf(operation, tables)`.
+- Checks: a field missing from Data, an operation nobody calls.
+
+**Acceptance criteria**
+
+- Given `rdv.create` using `creneau_id`, then the contract types it as a uuid from Data.
+- Given a field unknown to Data, then the sheet warns and names it.
+
+**Operations**: `technical.contract` (read).
+
+---
+
+### KO-1310 · Open the Architecture app: schema, components by layer, decisions, flows
+
+**Module** `architecture` (new) · **Size** M · **Status** To do · **Depends on** KO-1309
+
+**Screens**: none (boards to draw, KO-1252).
+
+**Why**: how the site is cut into parts, how they talk and why: the last piece the coding agent needs.
+
+**To build**
+
+- `modules/architecture` (previewed, the Kit's Architecture look). Sections: Schéma (diagram: layers Utilisateurs,
+  Applications, Services, Données et externes, components and their links, asynchronous dotted), Composants (groups =
+  layers), Décisions (ADR: status, context, decision, consequences; `ADR-nnn.md`), Flux (steps from → to with a label,
+  drawn soberly).
+- `architecture.propose` reads Technical and Data.
+- Checks: a component with no layer, a flow step to an unknown component (from the old `rule8-architecture.ts`).
+- The summary for Marie.
+
+**Acceptance criteria**
+
+- Given the stack, then Koklo proposes the components by layer and one decision per choice settled.
+- Given Architecture set aside, then the folder and the version's contents say so.
+
+**Operations**: the generated `architecture.*`, `architecture.propose`, the summary operations.
+
+---
+
+### KO-1311 · Give the coding agent the fields and operations of the deliverables
+
+**Module** `design`, `mockups`, `data`, `technical` · **Size** S · **Status** To do · **Depends on** KO-1310
+
+**Screens**: `FinDesignFiche`, `FinMaquettesADessiner`.
+
+**Why**: "Ce que l'agent de code reçoit" must give the real fields and operations, typed, not words.
+
+**To build**
+
+- The Design's brief reads a screen's "Données affichées" from `data.fieldsFor` (typed; a missing field is flagged):
+  closes KO-1223.
+- The Mockups Agent tab says "les champs du livrable Données": closes KO-1235. `koklo design pull` writes them, and the
+  instructions name the operations the screen calls.
+
+**Acceptance criteria**
+
+- Given `Créneau.début` in Data, then S-04's sheet and `koklo design pull S-04` give it typed.
+
+---
+
+### KO-1312 · Finish the sprint: dark mode, phone, board comparison and the deliverables journey
+
+**Module** `data`, `technical`, `architecture`, `e2e` · **Size** S · **Status** To do · **Depends on** KO-1311
+
+**Screens**: all of the above, and `FinLivrablesSombre`.
+
+**To build**
+
+- Seeds and demo states for every board of the sprint (light and dark), registered in `docs/screens/index.json` and
+  `e2e/screens/demo-states.ts`; drifts dated (`one-window-rule`, KO-1252 for Architecture).
+- The phone layout of the engine and of Marie's page.
+- `e2e/journey/deliverables.spec.ts` and its config, added to `test:journey`: Koklo proposes Data, Review, freeze,
+  Technical, the API contract, the version goes to Marie, she reads both summaries and signs, the Changes tab shows
+  them.
+- Docs: a deliverable format guide, `preview-modules.md`, the modules' READMEs; the sprint marked in review.
+
+**Acceptance criteria**
+
+- Every board of the sprint is compared or carries a dated drift; the journey passes in `test:journey`.

@@ -19,7 +19,7 @@ Everything the coding agent needs is defined in Koklo before the first ticket: s
 | --- | --- | --- | --- |
 | 7 · Design | Detailed in [sprint-07-design.md](sprint-07-design.md): design system proposed by Koklo, reviewed, validated by Marie, then editable by hand (inspector), supports, screen list proposed then validated, journeys, "Ce que l'agent de code reçoit" sheet | `design` | `FinDesign*`, `FinMarieEcrans` |
 | 8 · Mockups | Detailed in [sprint-08-mockups.md](sprint-08-mockups.md): screen-by-screen workshop (Agent, Retouch, Feedback), phone and desktop, local agent (`koklo design push` and `pull`), Koklo's check, validation by Marie                    | `mockups` | `FinMaquettes*`, `FinMarieEcran*` |
-| 13 · Data, Architecture and Technical | Shared deliverable engine (sections, groups, table, sheet, YAML), then Data, Architecture and Technical, each proposed by Koklo, reviewed and validated with the same circuit as the Functional spec (Review, Marie, signature, Changes); summaries for Marie | `data`, `architecture`, `technical` | `FinDonnees*`, `FinTechnique*`, `FinLivrablesSombre`, `FinMarieTechnique`, `FinMarieDonnees` |
+| 13 · Data, Architecture and Technical | Detailed in [sprint-13-data-architecture-technical.md](sprint-13-data-architecture-technical.md): shared deliverable engine (sections, groups, table, sheet, YAML), then Data, Architecture and Technical, each proposed by Koklo, reviewed and validated with the same circuit as the Functional spec (Review, Marie, signature, Changes); summaries for Marie | `data`, `architecture`, `technical` | `FinDonnees*`, `FinTechnique*`, `FinLivrablesSombre`, `FinMarieTechnique`, `FinMarieDonnees` |
 
 Sprint 13 runs right after sprint 8 and before the Tickets (decision of Jo, 30/12/2026): agents must not code without
 the data model, the architecture and the stack defined in Koklo. It keeps its number so that existing references stay
@@ -1202,6 +1202,25 @@ still read the same.
 
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
 builds it on the shared deliverable engine.
+
+### KO-1252 · Draw the Architecture boards
+
+**Module** `architecture` · **Size** S · **Status** To do · **Depends on** KO-1310
+
+**Screens**: none yet: `FinArchitecture*` to draw (schema, components by layer, a decision, a flow, Marie's summary).
+
+**Why**: the Architecture deliverable was set aside in the demo, so no board draws it; sprint 13 builds it on the
+shared engine and checks it by hand.
+
+**To build**
+
+- Draw the boards in the mockups from the built screens, export them into `docs/screens/` and compare them.
+
+**Acceptance criteria**
+
+- Given the boards exported, then every Architecture page is compared or carries a dated drift.
+
+---
 
 ## Spaces on screen
 

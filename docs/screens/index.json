@@ -16521,6 +16521,138 @@
       ],
       "reason": "Built in sprint 8 (Mockups).",
       "ticket": "KO-808"
+    },
+    "FinDonnees": {
+      "title": "Données · diagramme",
+      "module": "data",
+      "tickets": ["KO-1304"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1304",
+      "tolerance": 0.01
+    },
+    "FinDonneesTables": {
+      "title": "Données · tables par domaine",
+      "module": "data",
+      "tickets": ["KO-1303", "KO-1304"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1303",
+      "tolerance": 0.01
+    },
+    "FinDonneesGroupe": {
+      "title": "Données · domaine Réservations",
+      "module": "data",
+      "tickets": ["KO-1303", "KO-1304"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1303",
+      "tolerance": 0.01
+    },
+    "FinDonneesTable": {
+      "title": "Données · table rendez_vous",
+      "module": "data",
+      "tickets": ["KO-1303", "KO-1304"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1303",
+      "tolerance": 0.01
+    },
+    "FinDonneesYaml": {
+      "title": "Données · rendez_vous en YAML",
+      "module": "data",
+      "tickets": ["KO-1303", "KO-1304"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1303",
+      "tolerance": 0.01
+    },
+    "FinLivrablesSombre": {
+      "title": "Données · table en sombre",
+      "module": "data",
+      "tickets": ["KO-1312"],
+      "source": "engine",
+      "variants": ["dark"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1312",
+      "tolerance": 0.01
+    },
+    "FinTechnique": {
+      "title": "Technique · stack par rôle",
+      "module": "technical",
+      "tickets": ["KO-1308"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1308",
+      "tolerance": 0.01
+    },
+    "FinTechniqueApi": {
+      "title": "Technique · API, zone Créneaux",
+      "module": "technical",
+      "tickets": ["KO-1309"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1309",
+      "tolerance": 0.01
+    },
+    "FinTechniqueOperation": {
+      "title": "Technique · opération et contrat généré",
+      "module": "technical",
+      "tickets": ["KO-1309"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1309",
+      "tolerance": 0.01
+    },
+    "FinTechniqueEnv": {
+      "title": "Technique · environnements",
+      "module": "technical",
+      "tickets": ["KO-1303", "KO-1308"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1303",
+      "tolerance": 0.01
+    },
+    "FinMarieDonnees": {
+      "title": "Marie · ses données, en clair",
+      "module": "data",
+      "tickets": ["KO-1307"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1307",
+      "tolerance": 0.01
+    },
+    "FinMarieTechnique": {
+      "title": "Marie · la technique, en clair",
+      "module": "technical",
+      "tickets": ["KO-1308"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "To build in sprint 13 (Data, Architecture and Technical).",
+      "ticket": "KO-1308",
+      "tolerance": 0.01
     }
   }
 }
