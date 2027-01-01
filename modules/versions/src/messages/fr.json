@@ -335,7 +335,7 @@
   "versions.unit.group": "{count, plural, one {# groupe} other {# groupes}}",
   "versions.unit.table": "{count, plural, one {# table} other {# tables}}",
   "versions.unit.field": "{count, plural, one {# champ} other {# champs}}",
-  "versions.unit.sample": "{count, plural, one {# jeu d’essai} other {# jeux d’essai}}",
+  "versions.unit.sample": "{count, plural, one {# jeu d’exemple} other {# jeux d’exemple}}",
   "versions.unit.choice": "{count, plural, one {# choix} other {# choix}}",
   "versions.unit.operation": "{count, plural, one {# opération} other {# opérations}}",
   "versions.unit.requirement": "{count, plural, one {# exigence} other {# exigences}}",
