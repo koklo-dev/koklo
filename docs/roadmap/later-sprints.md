@@ -1289,18 +1289,19 @@ listed by `versions.elements` but not counted there.
 
 ### KO-1256 · Plan a change to an engine deliverable's item for a later version
 
-**Module** `core/kit` · **Size** M · **Status** To do · **Depends on** KO-1306
+**Module** `core/shell`, `data` · **Size** S · **Status** To do · **Depends on** KO-1306
 
 **Screens**: none new (the item's page, the before/after page).
 
 **Why**: found while building KO-1302. A feature can be changed for a later version without touching it (ADR 0003,
-evolutions); the engine's items cannot: `updateItem` changes the item itself, and the diff compares items planned up to
-each version.
+evolutions). KO-1306 built the Kit part (`<module>.updateItem` with `forVersion`, `<module>.item` with `at`, the diff
+reading the evolutions), so a frozen table changes for v0.2.0 on the MCP and agent doors; the screens do not offer it.
 
 **To build**
 
-- `updateItem` with `evolution` (as `functional.updateFeature`), the item's page `?at=`, and the diff reading the
-  evolutions of the version.
+- The deliverable's window reads `?at=` (the Versions' elements open a changed table there) and shows the item as that
+  version holds it; the Data editor saves with `forVersion` when the item's version is frozen or signed and the desktop
+  follows a later one.
 
 **Acceptance criteria**
 
@@ -1373,7 +1374,8 @@ them; the spec stores no order for items.
 
 ### KO-1260 · Say a deliverable's message keys in the Review and the Versions diff
 
-**Module** `modules/review`, `modules/versions` · **Size** S · **Status** To do · **Depends on** KO-1304, KO-1306
+**Module** `modules/review`, `modules/versions` · **Size** S · **Status** Done (built with KO-1306: the engine's
+`reviewProposal` and `diff` say the module's keys in the reader's language) · **Depends on** KO-1304, KO-1306
 
 **Screens**: `FinRelecture*`, `FinVersionsChangements`.
 
@@ -1450,6 +1452,27 @@ shell hides the sidebar's entries, and the button with them: only the empty app'
 **Acceptance criteria**
 
 - Given a narrow window on Data with 6 proposals, then `Relire 6 propositions` shows.
+
+---
+
+### KO-1264 · Compare a table's fields as a table in the Versions' before/after
+
+**Module** `modules/versions`, `core/kit` · **Size** S · **Status** To do · **Depends on** KO-1306
+
+**Screens**: `FinChangements*` (a Data variant to draw).
+
+**Why**: found while building KO-1306. An engine item's before/after lists its lines as text, a field's cells joined
+(`note_interne · texte · Non`); for a table of 9 fields, a table with the columns Champ, Type, Obligatoire, Note and the
+changed rows marked would read faster. No board draws a Data before/after yet.
+
+**To build**
+
+- `<module>.diff` gives the item's table (columns and rows, each marked) beside its lines; the before/after page draws
+  it as a table when present.
+
+**Acceptance criteria**
+
+- Given `rendez_vous` with `note_interne` added, then the before/after shows the fields in a table, the new row in bold.
 
 ---
 
