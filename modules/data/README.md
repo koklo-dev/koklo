@@ -1,0 +1,49 @@
+# Data
+
+The `data` module of Koklo (sprint 13, KO-1304): what the site records, in domains, with the relations, readable by
+the team and by the coding agent. A thin module on the Kit's deliverable engine (KO-1302, KO-1303): it brings its
+sections, its item kinds and its words; the engine gives the operations, the window and the Framing, Review and
+Versions participations. See [Create a module](../../docs/guides/create-a-module.md).
+
+A preview module: off unless `KOKLO_PREVIEW_MODULES` lists it, with `framing` ([preview modules](../../docs/guides/preview-modules.md)).
+It opens from the Framing folder's Data tile and has no tile of its own.
+
+## What is in it
+
+| Path                       | What                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `koklo.module.ts`          | The manifest: the engine's operations and participations, `data.diagram`, `data.fieldsFor`, the window.      |
+| `src/deliverable.ts`       | `defineDeliverable`: Diagramme (`diagram`), Tables grouped by domain, Jeux d'exemple (flat); sheets, checks. |
+| `src/domain/tables.ts`     | The closed list of field types and cardinalities, what a person writes, the reference check, the links.      |
+| `src/domain/fields-for.ts` | The tables and fields a list of names speaks of.                                                             |
+| `src/operations/`          | `data.diagram` and `data.fieldsFor` (reads, `data.read`).                                                    |
+| `src/demo/salon.ts`        | The salon's 6 tables in 4 domains and 3 sample sets of boards FinDonnees\*.                                  |
+| `src/seed.ts`              | `data-salon` (being framed) and `data-fige` (frozen for v0.1.0 on 6 Feb., the boards).                       |
+| `src/ui/app/`              | The window (the engine's), the diagram, and the page that changes a table by hand.                           |
+| `src/messages/`            | The texts: `fr.json` (reference) and `en.json`, keys `data.area.meaning`.                                    |
+
+## The files
+
+The spec repository holds `data/groups.yaml` (the domains, section `tables`), `data/tables/<id>.yaml` (a table: id,
+group, title, role, fields with name, type, required, note, reference and personal, relations with target and
+cardinality) and `data/samples/<id>.yaml`. Their formats are `core/spec-format`'s (`data.group`, `data.table`,
+`data.sample`, format 6); the module writes the closed lists again (it imports only the Kit) and the API's tests check
+they stay the format's.
+
+## Rules
+
+- A field's `reference` and a relation's `target` name a table that exists: the save is refused with the field's name
+  (`data.error.unknownReference`), as the old rule 4 of the spec format did. A table may name itself. Removing a table
+  is not refused; the tables that cite it are refused at their next save.
+- A field that cites a table is a `uuid`. A reference no relation declares is drawn as many to one (`n → 1`), optional
+  when its field is not required.
+- The client reaches none of it: the module is in the product space only, and Marie validates nothing here (her
+  signature of the version covers it).
+
+## Work on it
+
+```bash
+pnpm --filter @koklo/data test      # its tests
+pnpm --filter @koklo/data messages  # after editing a catalog while `pnpm dev` is not running
+pnpm seed --state data-fige         # the boards' state
+```

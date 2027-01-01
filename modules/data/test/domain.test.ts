@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+import { SALON_DOMAINS, SALON_SAMPLES, SALON_TABLES } from "../src/demo/salon.ts";
+import { fieldsFor } from "../src/domain/fields-for.ts";
+import {
+  linkedTables,
+  linksOf,
+  missingSampleTables,
+  referenceIssues,
+  SampleInput,
+  TableInput,
+} from "../src/domain/tables.ts";
+
+const ids = SALON_TABLES.map((table) => table.id);
+const rendezVous = SALON_TABLES.find((table) => table.id === "rendez_vous")!;
+
+describe("the salon's data model (boards FinDonnees*)", () => {
+  it("holds 6 tables and 31 fields in 4 domains, and 3 sample sets", () => {
+    expect(SALON_TABLES).toHaveLength(6);
+    expect(SALON_TABLES.reduce((sum, table) => sum + table.fields.length, 0)).toBe(31);
+    expect(new Set(SALON_TABLES.map((table) => table.group))).toEqual(
+      new Set(SALON_DOMAINS.map((domain) => domain.id)),
+    );
+    expect(SALON_SAMPLES.map((sample) => sample.title)).toEqual([
+      "Salon de démo",
+      "Semaine chargée",
+      "Cas limites",
+    ]);
+    // Every table a field or a sample set names exists, and every table parses as a person writes it.
+    for (const table of SALON_TABLES) {
+      expect(referenceIssues(table, ids, table.id)).toEqual([]);
+      expect(TableInput.safeParse(table).success).toBe(true);
+    }
+    for (const sample of SALON_SAMPLES) expect(missingSampleTables(sample, ids)).toEqual([]);
+  });
+});
+
+describe("referenceIssues (the old rule 4 of the spec format)", () => {
+  it("names each field whose reference is missing, then each relation, and lets a table name itself", () => {
+    const without = ids.filter((id) => id !== "clientes" && id !== "employees");
+    expect(referenceIssues(rendezVous, without, "rendez_vous")).toEqual([
+      { kind: "field", field: "cliente_id", table: "clientes" },
+      { kind: "field", field: "employee_id", table: "employees" },
+      { kind: "relation", table: "clientes" },
+      { kind: "relation", table: "employees" },
+    ]);
+    const parent = { fields: [{ name: "parent_id", type: "uuid" as const, reference: "zones" }] };
+    expect(referenceIssues(parent, [], "zones")).toEqual([]);
+    expect(missingSampleTables({ tables: ["clientes", "avis"] }, ids)).toEqual(["avis"]);
+  });
+});
+
+describe("linksOf and linkedTables", () => {
+  it("gives each relation with its cardinality, optional when its field may stay empty", () => {
+    const links = linksOf(SALON_TABLES);
+    expect(links).toHaveLength(6);
+    expect(links.filter((link) => link.from === "rendez_vous")).toEqual([
+      { from: "rendez_vous", to: "clientes", cardinality: "n-1", optional: false },
+      { from: "rendez_vous", to: "creneaux", cardinality: "n-1", optional: false },
+      { from: "rendez_vous", to: "prestations", cardinality: "n-1", optional: false },
+      { from: "rendez_vous", to: "employees", cardinality: "n-1", optional: true },
+    ]);
+    expect(links).toContainEqual({
+      from: "acomptes",
+      to: "rendez_vous",
+      cardinality: "1-1",
+      optional: false,
+    });
+    expect(linkedTables(rendezVous)).toEqual(["clientes", "creneaux", "prestations", "employees"]);
+  });
+
+  it("draws a reference no relation declares as many to one, and leaves out a table that is gone", () => {
+    const tables = [
+      {
+        id: "avis",
+        fields: [{ name: "cliente_id", type: "uuid" as const, reference: "clientes" }],
+      },
+      { id: "clientes", relations: [{ target: "gone", cardinality: "n-1" }] },
+    ];
+    expect(linksOf(tables)).toEqual([
+      { from: "avis", to: "clientes", cardinality: "n-1", optional: true },
+    ]);
+  });
+});
+
+describe("what a person writes of a table", () => {
+  it("takes a type from the closed list only, and a reference only on a uuid", () => {
+    const table = (field: Record<string, unknown>) =>
+      TableInput.safeParse({ title: "Avis", fields: [field] });
+    expect(table({ name: "note", type: "stars" }).success).toBe(false);
+    expect(table({ name: "Note", type: "text" }).success).toBe(false);
+    expect(table({ name: "cliente_id", type: "text", reference: "clientes" }).success).toBe(false);
+    expect(table({ name: "statut", type: "enum" }).success).toBe(false);
+    const parsed = TableInput.parse({
+      title: " Avis ",
+      fields: [{ name: "cliente_id", type: "uuid", reference: "clientes", note: " " }],
+    });
+    expect(parsed).toEqual({
+      title: "Avis",
+      role: "",
+      fields: [
+        {
+          name: "cliente_id",
+          type: "uuid",
+          reference: "clientes",
+          required: false,
+          personal: false,
+        },
+      ],
+      relations: [],
+    });
+    expect(
+      TableInput.safeParse({
+        title: "Avis",
+        fields: [
+          { name: "a", type: "text" },
+          { name: "a", type: "text" },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(SampleInput.parse({ title: "Démo" })).toEqual({
+      title: "Démo",
+      content: "",
+      purpose: "",
+      tables: [],
+    });
+  });
+});
+
+describe("fieldsFor", () => {
+  it("gives a table by id or title, one field of a table, a field alone wherever it is, and what is unknown", () => {
+    const picked = fieldsFor(SALON_TABLES, [
+      "Rendez vous",
+      "clientes.email",
+      "actif",
+      "x.y",
+      "nope",
+    ]);
+    expect(
+      picked.tables.map((table) => [table.id, table.fields.map((field) => field.name)]),
+    ).toEqual([
+      [
+        "rendez_vous",
+        [
+          "id",
+          "cliente_id",
+          "creneau_id",
+          "prestation_id",
+          "employee_id",
+          "statut",
+          "rappel_envoye_le",
+          "cree_le",
+        ],
+      ],
+      ["clientes", ["email"]],
+      ["employees", ["actif"]],
+    ]);
+    expect(picked.tables[1]?.fields[0]).toEqual({
+      name: "email",
+      type: "text",
+      required: false,
+      note: "Sensible",
+      reference: null,
+      personal: true,
+    });
+    expect(picked.unknown).toEqual(["x.y", "nope"]);
+    expect(fieldsFor(SALON_TABLES, ["clientes.nope"]).unknown).toEqual(["clientes.nope"]);
+  });
+});
