@@ -3,8 +3,9 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { MockupScreen, MockupScreenState, SupportId } from "../../domain/screens.ts";
 import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
+import type { FrameGeometry } from "../render/frames.ts";
 import { fitOn, frameGeometry, roomOn } from "../render/frames.ts";
-import type { Box } from "../render/layout.ts";
+import type { Box, GotoLink } from "../render/layout.ts";
 import { MockupFrame } from "../render/mockup-frame.tsx";
 import { skeletonDocument } from "../render/skeleton.ts";
 import { CANVAS_GROUND, MONO } from "./styles.ts";
@@ -77,7 +78,8 @@ export function ScreenPicker({
 
 /**
  * The screen's bar (board FinMaquettesADessiner): `S-06`, its title, where it stands, the supports kept (the main one
- * first) and "Jouer". Playing the journey is KO-806's: here "Jouer" only holds its pressed state, left with Escape.
+ * first) and "Jouer", which plays the journey on the canvas (KO-806) and reads "Quitter" while it plays; Escape leaves
+ * too.
  */
 export function ScreenBar({
   screen,
@@ -169,12 +171,12 @@ export function ScreenBar({
         ) : null}
         <Button
           variant="quiet"
-          icon="play_arrow"
-          aria-pressed={playing}
+          icon={playing ? "close" : "play_arrow"}
+          data-playing={playing || undefined}
           onClick={() => onPlay(!playing)}
           style={{ blockSize: 36, paddingInline: 8, gap: 6, fontWeight: 500 }}
         >
-          {m["mockups.play.label"]()}
+          {playing ? m["mockups.play.quit"]() : m["mockups.play.label"]()}
         </Button>
       </div>
     </div>
@@ -241,6 +243,7 @@ export function Canvas({
   koklo = false,
   inline,
   outlines = [],
+  play = null,
   m,
 }: {
   screen: MockupScreen;
@@ -256,6 +259,8 @@ export function Canvas({
   inline: boolean;
   /** The elements a line of Koklo's check is about, on this support's page (KO-803): outlined over the frame, each once. */
   outlines?: readonly Box[];
+  /** "Jouer" (KO-806): the page's links to lay hit areas on, and what a press on one opens; null when not playing. */
+  play?: { readonly links: readonly GotoLink[]; onGo(screen: string): void } | null;
   m: Messages;
 }) {
   const { ref, size } = useSize();
@@ -357,6 +362,7 @@ export function Canvas({
         aria-label={label}
         data-support={support}
         data-mockup={drawn !== null ? "drawn" : skeleton ? "drawing" : "placeholder"}
+        data-playing={play ? "" : undefined}
         style={{
           position: "absolute",
           insetInlineStart: fit.left,
@@ -390,7 +396,85 @@ export function Canvas({
               );
             })
           : null}
+        {geometry && drawn !== null && play ? (
+          <PlayLayer geometry={geometry} scale={fit.scale} play={play} m={m} />
+        ) : null}
       </section>
+    </div>
+  );
+}
+
+/**
+ * "Jouer" over the frame (KO-806). The frame the team sees runs no script and has an opaque origin (`sandbox=""`):
+ * a click inside it reaches nobody, and the window can read nothing from it. So while the journey plays, a layer of
+ * the window lies over the page and catches every press, and each `data-goto` element gets a hit area of its own,
+ * laid where the hidden measuring copy of the same document (KO-803's probe, same size, same fonts) puts it. A press on
+ * a hit area opens that screen; a press anywhere else shows the page's links for a moment. The layer also keeps the
+ * page from scrolling away from the hit areas, so the page plays from its top.
+ */
+function PlayLayer({
+  geometry,
+  scale,
+  play,
+  m,
+}: {
+  geometry: FrameGeometry;
+  scale: number;
+  play: { readonly links: readonly GotoLink[]; onGo(screen: string): void };
+  m: Messages;
+}) {
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => setHint(false), 1200);
+    return () => clearTimeout(timer);
+  }, [hint]);
+  const top = geometry.edge + (geometry.bar ? geometry.bar.height + geometry.bar.line : 0);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the layer only shows the links; each link is a button.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the links are buttons reached with Tab; the layer is for the pointer.
+    <div
+      data-play-layer=""
+      onClick={() => setHint(true)}
+      style={{
+        position: "absolute",
+        insetInlineStart: geometry.edge * scale,
+        insetBlockStart: top * scale,
+        inlineSize: geometry.page.width * scale,
+        blockSize: geometry.page.height * scale,
+        overflow: "hidden",
+        cursor: "default",
+      }}
+    >
+      <nav aria-label={m["mockups.play.links"]()}>
+        {play.links.map((link, index) => (
+          <button
+            // biome-ignore lint/suspicious/noArrayIndexKey: the links are the page's, in its order.
+            key={index}
+            type="button"
+            data-goto={link.goto}
+            aria-label={m["mockups.play.goto"]({ text: link.text || link.goto, id: link.goto })}
+            onClick={(event) => {
+              event.stopPropagation();
+              play.onGo(link.goto);
+            }}
+            style={{
+              position: "absolute",
+              insetInlineStart: link.box.x * scale,
+              insetBlockStart: link.box.y * scale,
+              inlineSize: link.box.width * scale,
+              blockSize: link.box.height * scale,
+              padding: 0,
+              border: 0,
+              borderRadius: 6,
+              background: hint ? "rgb(59 130 246 / 14%)" : "transparent",
+              outline: hint ? "2px solid var(--ko-ring)" : undefined,
+              outlineOffset: 2,
+              cursor: "pointer",
+            }}
+          />
+        ))}
+      </nav>
     </div>
   );
 }

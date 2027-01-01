@@ -147,10 +147,10 @@ const ICON: Record<CardLine["status"], { name: string; color: string }> = {
 const LINE: CSSProperties = {
   display: "flex",
   alignItems: "flex-start",
-  gap: 9,
+  gap: 8,
   margin: 0,
   fontSize: 14,
-  lineHeight: "20px",
+  lineHeight: 1.4,
   borderRadius: 6,
   outlineOffset: 2,
 };
@@ -187,17 +187,14 @@ export function CheckCard({
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 7,
-        padding: "15px 12px 14px 16px",
+        gap: 10.5,
+        padding: "14px 12px 14px 16px",
         border: "1px solid var(--ko-border)",
         borderRadius: 14,
         background: "var(--ko-raised)",
       }}
     >
-      <h2
-        id={title}
-        style={{ margin: "0 0 3px", fontSize: 15, fontWeight: 600, lineHeight: "20px" }}
-      >
+      <h2 id={title} style={{ margin: 0, fontSize: 14, fontWeight: 600, lineHeight: 1.5 }}>
         {m["mockups.check.title"]()}
       </h2>
       {check === null ? (
@@ -208,7 +205,7 @@ export function CheckCard({
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 7,
+          gap: 8,
           margin: 0,
           padding: 0,
           listStyle: "none",
@@ -236,11 +233,7 @@ export function CheckCard({
                 : {})}
               style={{ ...LINE, cursor: outlines ? "default" : undefined }}
             >
-              <Icon
-                name={icon.name}
-                size={17}
-                style={{ flex: "none", marginBlockStart: 2, color: icon.color }}
-              />
+              <Icon name={icon.name} size={18} style={{ flex: "none", color: icon.color }} />
               <span style={{ minInlineSize: 0, overflowWrap: "anywhere" }}>
                 <span className="ko-visually-hidden">
                   {line.status === "passed"

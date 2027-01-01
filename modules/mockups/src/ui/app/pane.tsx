@@ -6,7 +6,7 @@ import { capitalized, type Messages } from "./words.ts";
 /** The pane's width beside the canvas (board FinMaquettesADessiner: 310 px). */
 export const PANE_WIDTH = 310;
 
-type Tab = "agent" | "retouch" | "comments";
+export type Tab = "agent" | "retouch" | "comments";
 
 const NOTE: CSSProperties = {
   margin: 0,
@@ -18,7 +18,8 @@ const NOTE: CSSProperties = {
 /**
  * The screen's pane: the tabs "Agent", "Retouche" and "Avis" (board FinMaquettesADessiner). Beside the canvas it is the
  * window's end column, under its title bar's line (rule "one window, one block"); in a narrow window it comes under the
- * canvas. Retouche (KO-807) and Avis (KO-809) say what they will hold until then.
+ * canvas. Retouche (KO-807) and Avis (KO-809) say what they will hold until then; `Demander une retouche` (KO-806)
+ * opens Retouche.
  */
 export function ScreenPane({
   screen,
@@ -32,12 +33,15 @@ export function ScreenPane({
   client: string;
   inline: boolean;
   /**
-   * The Agent tab: what the agent reads before drawing (KO-804), the drawing in progress (KO-804), or Koklo's check of a
-   * drawn screen (KO-803); who drew it and the buttons come with KO-806.
+   * The Agent tab: what the agent reads before drawing (KO-804), the drawing in progress (KO-804), or who drew a drawn
+   * screen and Koklo's check of it (KO-803, KO-806).
    */
   agent: ReactNode;
-  /** Under the Agent tab, at the pane's foot: the local agents and the buttons that start a drawing (KO-804). */
-  footer?: ReactNode;
+  /**
+   * Under the Agent tab, at the pane's foot: the local agents and the buttons that start a drawing (KO-804), or those
+   * that send a drawn screen to the client (KO-806), given a way to open another tab (`Demander une retouche`).
+   */
+  footer?: ReactNode | ((open: (tab: Tab) => void) => ReactNode);
   m: Messages;
 }) {
   const [tab, setTab] = useState<Tab>("agent");
@@ -97,7 +101,7 @@ export function ScreenPane({
         />
         {footer && tab === "agent" ? (
           <div style={{ marginBlockStart: inline ? 24 : "auto", paddingBlockStart: 16 }}>
-            {footer}
+            {typeof footer === "function" ? footer(setTab) : footer}
           </div>
         ) : null}
       </div>

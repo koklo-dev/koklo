@@ -9,8 +9,16 @@ import {
   WindowPane,
   WindowSidebarSection,
 } from "@koklo/shell";
-import { Button, SkeletonList, useFormat } from "@koklo/ui";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button, SkeletonList, useAnnounce, useFormat } from "@koklo/ui";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { MockupScreen, SupportId } from "../../domain/screens.ts";
 import { mockupsMessages } from "../../messages.ts";
 import type { DrawingRead } from "../../operations/drawings.ts";
@@ -21,6 +29,7 @@ import { AgentBrief, AgentLaunch, DrawingCard, useDrawing, useKokloDraw } from "
 import { Canvas, type MockupState, ScreenBar, ScreenPicker } from "./canvas.tsx";
 import { CheckCard, type CheckTarget } from "./check-card.tsx";
 import { PANE_WIDTH, ScreenPane } from "./pane.tsx";
+import { ReviewActions, ReviewHeader } from "./review-tab.tsx";
 import { CENTER, LEAD, TITLE } from "./styles.ts";
 import { clientWord, type Messages, stateWord, supportName } from "./words.ts";
 
@@ -134,6 +143,51 @@ function useNarrow() {
     return () => observer.disconnect();
   }, []);
   return { ref, narrow };
+}
+
+/**
+ * Up and down in the sidebar (KO-806): on a screen of the sidebar, the arrow keys open the screen above or below, and
+ * the focus follows it. The sidebar's entries live in the window's frame, outside the screen, so the keys are heard
+ * there; anywhere else (a field, the pane's tabs, the supports) the arrows keep their own meaning.
+ */
+function useSidebarKeys(
+  ref: RefObject<HTMLDivElement | null>,
+  screens: readonly MockupScreen[],
+  current: string | undefined,
+  open: (id: string) => void,
+) {
+  const moved = useRef(false);
+  const state = useRef({ screens, current, open });
+  state.current = { screens, current, open };
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const frame =
+      (element.closest(".ko-shell-window__frame") as HTMLElement | null) ?? document.body;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest?.(".ko-shell-sidebar__item")) return;
+      const { screens: list, current: id, open: go } = state.current;
+      const at = list.findIndex((item) => item.id === id);
+      const next = list[at + (event.key === "ArrowDown" ? 1 : -1)];
+      event.preventDefault();
+      if (!next || at === -1) return;
+      moved.current = true;
+      go(next.id);
+    };
+    frame.addEventListener("keydown", onKey);
+    return () => frame.removeEventListener("keydown", onKey);
+  }, [ref]);
+  // Once the next screen is open, its entry takes the focus.
+  useEffect(() => {
+    if (!moved.current || !current) return;
+    moved.current = false;
+    const frame =
+      (ref.current?.closest(".ko-shell-window__frame") as HTMLElement | null) ?? document.body;
+    frame.querySelector<HTMLElement>('.ko-shell-sidebar__item[aria-current="page"]')?.focus();
+  }, [current, ref]);
 }
 
 /** One section per journey in the window's sidebar: its screens in order, each with where it stands. */
@@ -277,10 +331,26 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
       return true;
     });
   }, [targets, shown, probe.locate]);
+  const go = (id: string) => navigate(id ? `/screen/${encodeURIComponent(id)}` : "/");
   const open = (id: string) => {
     setPlaying(false);
-    navigate(id ? `/screen/${encodeURIComponent(id)}` : "/");
+    go(id);
   };
+  // "Jouer" (KO-806): the page's links, from the hidden copy of the support shown, once it is laid out.
+  const announce = useAnnounce();
+  const links = useMemo(() => {
+    // The copy is read again once it has measured a new revision (`layout`).
+    if (!playing || probe.layout.kind === "measuring") return [];
+    const known = new Set(
+      data?.journeys.flatMap((journey) => journey.screens.map((item) => item.id)),
+    );
+    return probe.links(shown).filter((link) => known.has(link.goto));
+  }, [playing, shown, probe.layout, probe.links, data]);
+  const play = (on: boolean) => {
+    setPlaying(on);
+    if (on) announce(m["mockups.play.hint"]());
+  };
+  useSidebarKeys(ref, screens, screen?.id, open);
   const trail: WindowCrumb[] = [
     {
       id: "mockups",
@@ -362,19 +432,32 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
               m={m}
             />
           ) : mockup.kind === "read" ? (
-            <CheckCard
-              check={mockup.data.check}
-              layout={probe.layout}
-              supports={drawn.map((item) => item.support)}
-              onTargets={setTargets}
-              m={m}
-            />
+            <>
+              <ReviewHeader mockup={mockup.data} m={m} />
+              <CheckCard
+                check={mockup.data.check}
+                layout={probe.layout}
+                supports={drawn.map((item) => item.support)}
+                onTargets={setTargets}
+                m={m}
+              />
+            </>
           ) : (
             <AgentBrief screen={screen} client={client} m={m} />
           )
         }
         footer={
-          !shownDrawing && screen.mockup === null && shownDrawing !== undefined ? (
+          !shownDrawing && mockup.kind === "read" ? (
+            (tab) => (
+              <ReviewActions
+                screen={screen}
+                client={client}
+                onSent={drawingChanged}
+                onRetouch={() => tab("retouch")}
+                m={m}
+              />
+            )
+          ) : !shownDrawing && screen.mockup === null && shownDrawing !== undefined ? (
             <AgentLaunch
               screen={screen}
               onStarted={drawingChanged}
@@ -403,7 +486,7 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           support={shown}
           onSupport={setSupport}
           playing={playing}
-          onPlay={setPlaying}
+          onPlay={play}
           koklo={shownDrawing?.drawer === "koklo"}
           picker={
             narrow.sidebar ? (
@@ -420,7 +503,8 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           drawing={Boolean(shownDrawing)}
           koklo={shownDrawing?.drawer === "koklo"}
           inline={narrow.pane}
-          outlines={outlines}
+          outlines={playing ? [] : outlines}
+          play={playing ? { links, onGo: go } : null}
           m={m}
         />
         {probe.probes}

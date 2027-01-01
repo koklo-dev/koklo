@@ -153,7 +153,7 @@ export function kokloFailure(m: Messages, key: string): string {
 }
 
 /** Now, every 30 seconds: "depuis 3 min" moves on, and a session goes silent after 30 minutes. */
-function useNow(): number {
+export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -163,14 +163,14 @@ function useNow(): number {
 }
 
 /** How long since `iso`: "moins d’une minute", "3 min", "2 h". */
-function since(m: Messages, iso: string, now: number): string {
+export function since(m: Messages, iso: string, now: number): string {
   const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
   if (minutes < 1) return m["mockups.drawing.lessThanMinute"]();
   if (minutes < 120) return m["mockups.drawing.minutes"]({ count: minutes });
   return m["mockups.drawing.hours"]({ count: Math.floor(minutes / 60) });
 }
 
-const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
+export const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 
 /**
  * What the agent reads before drawing (board FinMaquettesADessiner): the charte and who validated it, the features and

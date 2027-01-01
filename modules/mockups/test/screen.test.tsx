@@ -148,6 +148,21 @@ describe("the Mockups window (board FinMaquettesADessiner, KO-801)", () => {
     expect(navigate).toHaveBeenCalledWith("/screen/S-14");
   });
 
+  it("moves to the screen below or above with the arrow keys in the sidebar (KO-806)", async () => {
+    const { navigate, user } = open(async () => FIN);
+    const entry = await screen.findByRole("button", { name: /Paiement de l’acompte/ });
+    entry.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(navigate).toHaveBeenLastCalledWith("/screen/S-07");
+    await user.keyboard("{ArrowUp}");
+    expect(navigate).toHaveBeenLastCalledWith("/screen/S-05");
+    // Elsewhere the arrows keep their meaning.
+    navigate.mockClear();
+    screen.getByRole("radio", { name: "Téléphone" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("opens the screen of the address, and switches the support", async () => {
     const { user } = open(async () => FIN, { screen: "S-05" });
     expect(await screen.findByRole("heading", { level: 1, name: "Vos coordonnées" })).toBeTruthy();
