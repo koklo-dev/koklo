@@ -9,7 +9,7 @@
 export const SUMMARY_INSTRUCTIONS_MARK = "You write the plain-language summary of one deliverable";
 /** The phrase of the Data module's summary instructions (`modules/data/src/agent/summary.ts`). */
 export const DATA_SUMMARY_MARK = "The deliverable is the data model";
-/** The phrase the Technical module's summary instructions will hold (KO-1308). */
+/** The phrase of the Technical module's summary instructions (`modules/technical/src/agent/summary.ts`, KO-1308). */
 export const TECHNICAL_SUMMARY_MARK = "The deliverable is the technical stack";
 
 /** Board FinMarieDonnees: what the site keeps about her customers, and what it does not. */

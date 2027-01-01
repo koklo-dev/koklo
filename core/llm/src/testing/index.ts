@@ -7,3 +7,4 @@ export * from "./simulated-anthropic-transport.ts";
 export * from "./simulated-language-model.ts";
 export * from "./simulated-llm.ts";
 export * from "./summary-answers.ts";
+export * from "./technical-answers.ts";
