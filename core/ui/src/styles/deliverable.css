@@ -1,0 +1,242 @@
+/*
+ * A deliverable's pages (KO-1303; boards FinDonneesTables, FinDonneesGroupe, FinDonneesTable, FinDonneesYaml,
+ * FinTechniqueEnv): the head, the lists, the sheet and the exact file. Sizes from the mockups' engine.
+ */
+.ko-deliverable-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-4);
+  min-block-size: 100%;
+  min-inline-size: 0;
+  padding: 34px clamp(16px, 4cqi, 40px) 24px;
+}
+
+.ko-deliverable-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-inline-size: 0;
+}
+.ko-deliverable-head__back {
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+}
+.ko-deliverable-head__text {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ko-deliverable-head__line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-inline-size: 0;
+}
+.ko-deliverable-head__title {
+  margin: 0;
+  font-size: var(--ko-text-page);
+  font-weight: var(--ko-weight-semibold);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ko-deliverable-head__code {
+  flex: none;
+  font-family: var(--ko-font-mono);
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+.ko-deliverable-head__subtitle {
+  margin: 0;
+  font-size: var(--ko-text-body);
+  color: var(--ko-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ko-deliverable-head__end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+}
+.ko-deliverable-head__end .ko-search {
+  inline-size: 300px;
+}
+
+.ko-deliverable-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  block-size: 30px;
+  padding-inline: 12px;
+  border-radius: var(--ko-radius-pill);
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-semibold);
+  white-space: nowrap;
+}
+.ko-deliverable-status--frozen {
+  background: var(--ko-green-bg);
+  color: var(--ko-green-text);
+}
+.ko-deliverable-status--dismissed {
+  background: var(--ko-amber-bg);
+  color: var(--ko-amber-text);
+}
+
+.ko-deliverable-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-4);
+}
+.ko-deliverable-list .ko-table td {
+  padding-block: 12px;
+}
+.ko-deliverable-cell--name {
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-semibold);
+}
+.ko-deliverable-cell--mono {
+  font-family: var(--ko-font-mono);
+  font-size: var(--ko-text-caption);
+  color: var(--ko-muted);
+}
+.ko-deliverable-cell--secondary {
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+.ko-deliverable-cell__chevron {
+  display: block;
+  color: var(--ko-muted);
+}
+
+.ko-deliverable-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-5);
+}
+.ko-deliverable-sheet__rows {
+  margin: 0;
+  border: 1px solid var(--ko-border);
+  border-radius: var(--ko-radius-xl);
+  overflow: hidden;
+  background: var(--ko-raised);
+}
+.ko-deliverable-sheet__row {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: var(--ko-space-4);
+  padding: 13px 18px;
+}
+.ko-deliverable-sheet__row + .ko-deliverable-sheet__row {
+  border-block-start: 1px solid var(--ko-border);
+}
+.ko-deliverable-sheet__row dt {
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+.ko-deliverable-sheet__row dd {
+  margin: 0;
+  font-size: var(--ko-text-body);
+  overflow-wrap: anywhere;
+}
+.ko-deliverable-sheet__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-2);
+}
+.ko-deliverable-sheet__heading {
+  margin: 0;
+  margin-inline-start: 4px;
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-muted);
+}
+.ko-deliverable-sheet .ko-deliverable-sheet__table td {
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+.ko-deliverable-sheet .ko-deliverable-sheet__table td.ko-deliverable-sheet__key {
+  font-family: var(--ko-font-mono);
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-text);
+}
+.ko-deliverable-sheet .ko-deliverable-sheet__table td.ko-deliverable-sheet__reference {
+  color: var(--ko-blue-text);
+}
+.ko-deliverable-sheet__missing {
+  margin: 0;
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+
+/* The exact file: the boards' dark block in both modes, its text at 13:1. */
+.ko-deliverable-code {
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: var(--ko-radius-xl);
+  background: #16141f;
+  color: #e7e5f2;
+  font-family: var(--ko-font-mono);
+  font-size: var(--ko-text-caption);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+}
+.ko-deliverable-code:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+
+.ko-deliverable-switch {
+  align-self: flex-start;
+}
+
+/* The sections as a picker: only in a window too narrow for its sidebar's words (below). */
+.ko-deliverable-picker {
+  display: none;
+}
+.ko-deliverable-picker select {
+  inline-size: 100%;
+  block-size: 40px;
+  padding-inline: 12px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: var(--ko-radius-pill);
+  background: var(--ko-raised);
+  font: inherit;
+  font-size: var(--ko-text-body);
+  color: var(--ko-text);
+}
+.ko-deliverable-picker select:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+
+/* A narrow window (a phone, below 620 px as the shell's sidebar): one column, the picker above the page. */
+@container (inline-size < 620px) {
+  .ko-deliverable-picker {
+    display: block;
+  }
+  .ko-deliverable-head {
+    flex-wrap: wrap;
+  }
+  .ko-deliverable-head__end {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  .ko-deliverable-head__end .ko-search {
+    inline-size: 100%;
+  }
+  .ko-deliverable-sheet__row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
