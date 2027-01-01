@@ -280,6 +280,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "design_clientScreens",
       // KO-802: a new revision of a screen's mockup sends the screen back to review.
       "design_markScreenDrawn",
+      // KO-806: the Mockups app sends a reviewed screen to the client; the Design sets its state.
+      "design_markScreenSent",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
@@ -297,7 +299,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);
   });
 
-  it("serves the Mockups module's operations on every door only when it is on (KO-801 to KO-805)", () => {
+  it("serves the Mockups module's operations on every door only when it is on (KO-801 to KO-806)", () => {
     const inventory = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "functional", "review", "versions", "design", "mockups"],
@@ -315,6 +317,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "mockups_instructions",
       // KO-805: Koklo draws a screen, an action of its own like the Design's proposals; Koklo's door passes its drawing.
       "mockups_draw",
+      // KO-806: the team sends a reviewed screen to the client (irreversible: it tells her).
+      "mockups_sendToClient",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);

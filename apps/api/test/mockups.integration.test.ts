@@ -304,3 +304,41 @@ describe("drawing a screen with Koklo (KO-805)", () => {
     );
   });
 });
+
+describe("sending a reviewed screen to the client (KO-806)", () => {
+  const DESKTOP = PHONE.replace("width=390", "width=1440");
+
+  it("refuses S-06 drawn on the phone only, then sends it drawn on both and tells Marie", async () => {
+    const push = (documents: Record<string, string>) =>
+      screen("awa", "mockups.push", { projectId, screenId: "S-06", documents });
+    expect((await push({ phone: PHONE })).status).toBe(200);
+    const refused = await screen("awa", "mockups.sendToClient", { projectId, screenId: "S-06" });
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.json)).toContain("mockups.error.supportsMissing");
+    expect((await push({ desktop: DESKTOP })).status).toBe(200);
+    const sent = await screen("awa", "mockups.sendToClient", { projectId, screenId: "S-06" });
+    expect(sent.status).toBe(200);
+    expect(sent.json).toMatchObject({
+      screen: "S-06",
+      revision: 2,
+      state: "with_client",
+      changed: true,
+      notified: 1,
+    });
+    const screens = await screen("awa", "mockups.screens", { projectId });
+    const s06 = screens.json.journeys
+      .flatMap((journey: { screens: { id: string; state: string }[] }) => journey.screens)
+      .find((item: { id: string }) => item.id === "S-06");
+    expect(s06.state).toBe("with_client");
+    const bell = await screen("marie", "notifications.list", { limit: 20 });
+    expect(bell.status).toBe(200);
+    const notice = bell.json.items.find(
+      (item: { message: { key: string } }) => item.message.key === "mockups.notice.sent",
+    );
+    expect(notice).toMatchObject({ app: "idea", path: "/design/ecrans/S-06" });
+    // The client never reaches the Mockups app's operations; a teammate without the right is refused too.
+    expect(
+      (await screen("marie", "mockups.sendToClient", { projectId, screenId: "S-06" })).status,
+    ).toBe(403);
+  });
+});

@@ -78,7 +78,7 @@ export async function refuseClient(ctx: OperationContext): Promise<void> {
 }
 
 /** The project's client's first name, from the project's people; null when none can be read. */
-async function clientOf(ctx: OperationContext): Promise<string | null> {
+export async function clientOf(ctx: OperationContext): Promise<string | null> {
   if (!ctx.projectId) return null;
   try {
     const { clients } = await ctx.call<{ clients: { name: string; role: string | null }[] }>(
