@@ -1,6 +1,7 @@
 import {
   CORE_PERMISSIONS,
   defineModule,
+  defineSeed,
   manifestIssues,
   SHIPPED_SPACE_TEMPLATES,
 } from "@koklo/kit";
@@ -23,6 +24,10 @@ const design = defineModule({
   permissions: ["design.read", "design.write", "design.validate"],
   requires: ["framing"],
   operations: [],
+  // The state the Mockups' demo starts from (KO-802).
+  seed: defineSeed({
+    states: [{ name: "design-overview", summary: "Board FinDesign.", run: async () => undefined }],
+  }),
 });
 
 const options = { corePermissions: CORE_PERMISSIONS, templates: SHIPPED_SPACE_TEMPLATES };

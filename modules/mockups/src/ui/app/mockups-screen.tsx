@@ -13,8 +13,9 @@ import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MockupScreen, SupportId } from "../../domain/screens.ts";
 import { mockupsMessages } from "../../messages.ts";
+import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
-import { Canvas, ScreenBar, ScreenPicker } from "./canvas.tsx";
+import { Canvas, type MockupState, ScreenBar, ScreenPicker } from "./canvas.tsx";
 import { PANE_WIDTH, ScreenPane } from "./pane.tsx";
 import { CENTER, LEAD, TITLE } from "./styles.ts";
 import { clientWord, type Messages, stateWord } from "./words.ts";
@@ -61,6 +62,45 @@ function useScreens() {
   useEffect(() => reload(), [reload]);
   useEffect(() => onChanged?.(reload), [onChanged, reload]);
   return { read, reload };
+}
+
+/**
+ * The screen's current mockup (`mockups.mockup`), read when the screen is drawn and again when its revision changes or
+ * something changed elsewhere; `none` for a screen not drawn.
+ */
+function useMockup(screen: MockupScreen | undefined): MockupState {
+  const { projectId, call, onChanged } = useModuleHost();
+  const id = screen?.mockup ? screen.id : undefined;
+  const revision = screen?.mockup?.revision;
+  const [state, setState] = useState<{ key: string; read: MockupState }>();
+  const key = `${id}@${revision}`;
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    if (!id) return;
+    latest.current += 1;
+    const mine = latest.current;
+    call<MockupRead>("mockups.mockup", { projectId, screenId: id }).then(
+      (read) => {
+        if (mine !== latest.current) return;
+        setState({
+          key,
+          read: read.mockup ? { kind: "read", data: read.mockup } : { kind: "none" },
+        });
+      },
+      () => {
+        if (mine !== latest.current) return;
+        setState((before) =>
+          before?.key === key && before.read.kind === "read"
+            ? before
+            : { key, read: { kind: "failed", retry: reload } },
+        );
+      },
+    );
+  }, [call, projectId, id, key]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => (id ? onChanged?.(reload) : undefined), [onChanged, reload, id]);
+  if (!id) return { kind: "none" };
+  return state?.key === key ? state.read : { kind: "loading" };
 }
 
 /**
@@ -150,7 +190,7 @@ function Notice({
 /**
  * The Mockups window (KO-801, board FinMaquettesADessiner): the journeys of the validated list and their screens in the
  * sidebar, each with where it stands; the screen's bar (id, title, state, the supports kept, "Jouer"); the dotted canvas
- * with the main support's frame, "Pas encore dessiné" until it is drawn (KO-802 renders a mockup); and the pane with the
+ * with the support's frame, its mockup rendered in a sandboxed frame (KO-802) or "Pas encore dessiné"; and the pane with the
  * Agent, Retouche and Avis tabs (filled by KO-804, KO-807 and KO-809). It opens on the first screen to draw, else the
  * first to review; before the list is validated it says so and opens the Design.
  */
@@ -170,6 +210,7 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
   const shown: SupportId =
     support && data?.supports.some((item) => item.id === support) ? support : main;
   const [playing, setPlaying] = useState(false);
+  const mockup = useMockup(screen);
   const open = (id: string) => {
     setPlaying(false);
     navigate(id ? `/screen/${encodeURIComponent(id)}` : "/");
@@ -267,7 +308,14 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           }
           m={m}
         />
-        <Canvas screen={screen} support={shown} inline={narrow.pane} m={m} />
+        <Canvas
+          screen={screen}
+          support={shown}
+          width={read.data.supports.find((item) => item.id === shown)?.width}
+          mockup={mockup}
+          inline={narrow.pane}
+          m={m}
+        />
         {narrow.pane ? pane : <WindowPane width={PANE_WIDTH}>{pane}</WindowPane>}
       </div>
     );

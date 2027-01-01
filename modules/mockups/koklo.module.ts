@@ -4,6 +4,7 @@ import { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 import { readMockup } from "./src/operations/mockup.ts";
 import { listScreens } from "./src/operations/screens.ts";
 import { privacy } from "./src/privacy.ts";
+import { mockupsSeed } from "./src/seed.ts";
 
 export { sanitizeDocument } from "./src/domain/sanitize.ts";
 export { type SaveInput, type SaveResult, saveMockup } from "./src/domain/save.ts";
@@ -38,6 +39,7 @@ export const mockups = defineModule({
   tables: [mockupsDrawings, mockupsComments],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
+  seed: mockupsSeed,
   entities: [{ kind: MOCKUP_KIND }, { kind: DOCUMENT_KIND }],
   events: {
     // A screen has a new revision of its mockup (`saveMockup`): pushed by a local agent, drawn by Koklo or retouched.

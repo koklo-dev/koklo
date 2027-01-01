@@ -21,6 +21,8 @@ export const MockupOut = z.object({
         .object({ kind: z.enum(["person", "koklo"]), name: z.string().nullable() })
         .nullable(),
       at: z.string(),
+      /** The page's address the desktop frame shows (`reserver.salon-lumiere.fr`); null when none was given. */
+      address: z.string().nullable(),
       /** What the sanitizer removed from each support's document when the revision was written. */
       removed: z.object({
         phone: z.array(z.string()).optional(),
@@ -56,7 +58,7 @@ export type MockupRead = z.infer<typeof MockupOut>;
 export const readMockup = defineOperation({
   id: "mockups.mockup",
   summary:
-    "Reads the current mockup of a screen (KO-802): its revision, the supports drawn (phone, desktop, tablet), who drew it (a local agent by its token's name, Koklo, or a person who retouched it) and who sent it, when, what the sanitizer removed from each document, Koklo's check when there is one, and the plain HTML document of each support drawn, sanitized (no script, no event attribute, no external URL; the charte's fonts are served by Koklo, the elements carry data-k keys, data-criterion, data-state and data-goto). `mockup` is null while the screen is not drawn. The agency's: the client reads her screens in her project.",
+    "Reads the current mockup of a screen (KO-802): its revision, the supports drawn (phone, desktop, tablet), who drew it (a local agent by its token's name, Koklo, or a person who retouched it) and who sent it, when, the page's address the desktop's browser frame shows, what the sanitizer removed from each document, Koklo's check when there is one, and the plain HTML document of each support drawn, sanitized (no script, no event attribute, no external URL; the charte's fonts are served by Koklo, the elements carry data-k keys, data-criterion, data-state and data-goto). `mockup` is null while the screen is not drawn. The agency's: the client reads her screens in her project.",
   permission: "design.read",
   effect: "read",
   input: z.object({ projectId: z.uuid(), screenId: z.string().regex(SCREEN_ID) }),
@@ -83,6 +85,7 @@ export const readMockup = defineOperation({
             ? { kind: "koklo" as const, name: null }
             : { kind: "person" as const, name: names.get(pushed) ?? null },
         at: data.at,
+        address: data.address ?? null,
         removed: Object.fromEntries(
           Object.entries(data.removed ?? {}).map(([support, list]) => [support, [...(list ?? [])]]),
         ),

@@ -26,6 +26,7 @@ import {
   tablePrivacy,
   text,
 } from "@koklo/kit";
+import { mockups } from "@koklo/mockups";
 import { asc, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -278,6 +279,23 @@ describe("pnpm seed (KO-016)", () => {
       .from(specEntities)
       .where(sql`${specEntities.kind} like 'design.%'`);
     expect(left).toEqual([]);
+  });
+
+  it("stores S-05's mockup on phone and desktop for mockups-relire (KO-802)", async () => {
+    const result = await runSeed(db, [fixture, framing, design, mockups], "mockups-relire");
+    expect(result.steps).toEqual(
+      expect.arrayContaining(["design:design-overview", "mockups:mockups-relire"]),
+    );
+    const rows = await db
+      .select({ kind: specEntities.kind, key: specEntities.key, path: specEntities.path })
+      .from(specEntities)
+      .where(sql`${specEntities.kind} like 'mockups.%'`)
+      .orderBy(asc(specEntities.kind), asc(specEntities.key));
+    expect(rows).toEqual([
+      { kind: "mockups.document", key: "S-05/desktop", path: "design/mockups/S-05/desktop.html" },
+      { kind: "mockups.document", key: "S-05/phone", path: "design/mockups/S-05/phone.html" },
+      { kind: "mockups.mockup", key: "S-05", path: "design/mockups/S-05.yaml" },
+    ]);
   });
 
   it("plans the screens by version for design-v2 (KO-708): v0.1.0 signed, S-15 and a change of S-14 in v0.2.0", async () => {
