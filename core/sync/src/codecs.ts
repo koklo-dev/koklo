@@ -16,6 +16,7 @@ import {
   emitFunctionalGroup,
   emitIdeaPage,
   emitIdeaVersion,
+  emitMockup,
   emitVersionContentYaml,
   emitVersionsYaml,
   FeatureSchema,
@@ -25,6 +26,9 @@ import {
   IdeaVersionSchema,
   ideaPageFileOf,
   journeySlugOf,
+  MOCKUP_FILE,
+  MockupSchema,
+  mockupPathOf,
   type PlannedFor,
   parseDesignJourney,
   parseDesignScreen,
@@ -37,6 +41,7 @@ import {
   parseIdeaPageMarkdown,
   parseIdeaVersionYaml,
   parseLegacyDesignScreen,
+  parseMockup,
   parseVersionContentYaml,
   parseVersionsYaml,
   splitPlannedFor,
@@ -464,6 +469,33 @@ export const designJourneyCodec: Codec = {
   },
 };
 
+/**
+ * A screen's mockup (sprint 8, KO-801): `design/mockups/S-05.yaml`, keyed by its screen. Part of the Design spec, so it
+ * is synced only while `design` is previewed (the Mockups module requires it). KO-802 adds the html document per
+ * support and the move to `spec_version: 5`.
+ */
+export const mockupCodec: Codec = {
+  kind: "mockups.mockup",
+  designSpec: true,
+  validate: (data) => checked(MockupSchema.safeParse(data)),
+  keyOf: (data) => String(data.screen),
+  pathOf: (key) => mockupPathOf(key),
+  owns: (path) => MOCKUP_FILE.test(path),
+  emit: (data) => emitMockup(MockupSchema.parse(data)),
+  parse(path, content) {
+    const parsed = parseMockup(path, content);
+    if (!parsed.ok) return keyed("", parsed);
+    // The file's name is its key: `S-05.yaml` saying it draws `S-06` would shadow another screen's mockup.
+    if (path !== mockupPathOf(parsed.value.screen)) {
+      return {
+        ok: false,
+        message: `${path}: the mockup of ${parsed.value.screen} does not match the file name`,
+      };
+    }
+    return keyed(parsed.value.screen, parsed);
+  },
+};
+
 /** Supported kinds: the Features deliverable first, the others are added one by one. */
 export const defaultCodecs = (): CodecRegistry =>
   new CodecRegistry([
@@ -479,4 +511,5 @@ export const defaultCodecs = (): CodecRegistry =>
     designScreenListCodec,
     designScreenCodec,
     designJourneyCodec,
+    mockupCodec,
   ]);
