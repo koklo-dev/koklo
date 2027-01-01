@@ -1,4 +1,4 @@
-import { frameDocument, frameGeometry, PROBE_SANDBOX, useFrameFonts } from "@koklo/ui";
+import { frameGeometry, MockupProbe } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupportId } from "../../domain/screens.ts";
 import {
@@ -52,18 +52,9 @@ function hashOf(text: string): string {
   return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
 }
 
-/** Waits for the next frame (a timer where no frame comes, as in tests). */
-const nextFrame = () =>
-  new Promise<void>((resolve) => {
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => resolve());
-    else setTimeout(resolve, 0);
-  });
-
 /**
- * One hidden copy of a support's document, laid out at the support's size with the charte's fonts, measured once it
- * has loaded and its fonts are ready. It is the same document as the frame's, with the same policy; its sandbox only
- * adds `allow-same-origin` (see `PROBE_SANDBOX`) so the window can read its layout. Off-screen, inert, hidden from
- * assistive technologies.
+ * One hidden copy of a support's document (`MockupProbe`), measured once it has loaded and its fonts are ready; the
+ * window keeps the copy to read where its elements stand.
  */
 function Probe({
   support,
@@ -81,60 +72,15 @@ function Probe({
   onFrame(support: SupportId, frame: HTMLIFrameElement | null): void;
   onMeasured(support: SupportId, faults: MeasuredFault[] | null): void;
 }) {
-  const faces = useFrameFonts(html);
   const geometry = frameGeometry(support, width);
-  const live = useRef(true);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
-  const measure = useCallback(
-    async (frame: HTMLIFrameElement) => {
-      let document: Document | null = null;
-      try {
-        document = frame.contentDocument;
-      } catch {
-        document = null;
-      }
-      if (!document?.body) {
-        if (live.current) onMeasured(support, null);
-        return;
-      }
-      try {
-        await document.fonts?.ready;
-      } catch {
-        // Fonts that failed leave their fallback: the layout is measured as it shows.
-      }
-      await nextFrame();
-      if (live.current) onMeasured(support, measureLayout(document, geometry.page));
-    },
-    [support, geometry.page, onMeasured],
-  );
-  if (faces === undefined) return null;
   return (
-    <iframe
-      ref={(frame) => onFrame(support, frame)}
+    <MockupProbe
+      html={html}
+      geometry={geometry}
       title={title}
-      aria-hidden="true"
-      tabIndex={-1}
-      inert
-      sandbox={PROBE_SANDBOX}
-      srcDoc={frameDocument(html, faces)}
-      referrerPolicy="no-referrer"
-      data-probe={support}
-      onLoad={(event) => void measure(event.currentTarget)}
-      style={{
-        position: "fixed",
-        insetInlineStart: -100_000,
-        insetBlockStart: 0,
-        inlineSize: geometry.page.width,
-        blockSize: geometry.page.height,
-        border: 0,
-        pointerEvents: "none",
-        colorScheme: "light",
-        background: "#fff",
+      frameRef={(frame) => onFrame(support, frame)}
+      onReady={(document) => {
+        onMeasured(support, document ? measureLayout(document, geometry.page) : null);
       }}
     />
   );
