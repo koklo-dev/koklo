@@ -212,7 +212,7 @@ run code in the team's or Marie's browser.
 
 ### KO-803 · Let Koklo check a mockup
 
-**Module** `mockups` · **Size** M · **Status** To do · **Depends on** KO-802
+**Module** `mockups` · **Size** M · **Status** In review · **Depends on** KO-802
 
 **Screens**: `FinMaquettes` (card "Contrôle de Koklo").
 
@@ -242,6 +242,46 @@ layout.
 **Operations**: `mockups.check` (read: the stored check of a revision; `design.read`).
 
 **Out of scope**: comparing the built screen with its mockup (sprint 9).
+
+**Built** (decisions to confirm with Jo):
+- **The static check** is `checkMockup` (`modules/mockups/src/domain/check.ts`, pure, parse5 and a small CSS reader),
+  run by `saveMockup` on every support of the new revision (the kept ones too) and stored in the yaml's `check`. It
+  reads the charte through `design.system` and the sheet through `design.brief` (texts, states, criteria counts);
+  what cannot be read is left out, the save never fails on it (`nocharte` when there is no charte). Lines: `charte`,
+  `criteria:F-007` per feature, `texts` (only when the sheet lists texts), `states` (only when it lists states). The
+  stored line gained `count` and `items` (value, kind, support, selector) beside `detail` (English, for the agents):
+  the card words them from the catalog.
+- **"Derived from a charte colour"**: the same hue within 30° in OKLCH and no more chroma than the charte colour (plus
+  0.02), or a grey (chroma below 0.025, white and black included). The salon's `#6b5f68` and `#eadfd9` pass, a pure
+  red does not. Fonts: every named family must be a charte font or its fallback; generic families are free.
+- **Criteria are marked by position** (`F-007.2` is F-007's second criterion) since `design.brief` gives counts, not
+  the criteria's numbers; a criterion marked on any support counts (the desktop of S-05 has no SMS reminder). Texts
+  and states also count on any support. A state is drawn when an element's `data-state` is its name or its slug
+  (`telephone-mal-ecrit`). A state written `Message « … »` (or in guillemets) is a message: "Le message « … » n’est
+  pas dessiné", any other "L’état « … » n’est pas dessiné". The demo's S-05 state is "Message « téléphone mal écrit »"
+  (added to board FinDesign's Design), so the demo gives exactly the board's four lines. Follow-up KO-1231 (criteria by
+  their own number, states with a kind).
+- **The layout check is measured in a hidden copy, not in the frame.** The frame (`sandbox=""`) has an opaque origin,
+  so the window can read nothing from it and it can send nothing. The canvas renders, for each support drawn, a second
+  `iframe` with the same `srcdoc`, the same policy and `sandbox="allow-same-origin"` only (`PROBE_SANDBOX`), off-screen,
+  `inert`, `aria-hidden`: no script can run in it (no `allow-scripts`: no inline script, handler or `javascript:`
+  URL), it fetches nothing, nobody can reach it, so the origin gives the document nothing; it only lets the window
+  read its layout once its fonts are ready. Measured (`ui/render/layout.ts`): a text cut by a box that clips it or the
+  page's width, two texts covering each other by more than 3 px. The line is added by the card ("Aucun texte coupé ni
+  chevauché, sur les deux supports" or the elements at fault) and not stored: the push prints the static part
+  (follow-up KO-1232 to keep the measure and print it in the CLI).
+- **The card** "Contrôle de Koklo" replaces, for a drawn screen, what the agent reads in the Agent tab: green check,
+  orange mark (Koklo's `--ko-green` and `--ko-amber-text`, as the boards draw them), the measured line before the states;
+  hovering or focusing a line outlines its elements on the canvas (measured faults, the selectors of colours outside
+  the charte), from the hidden copy's layout. "Koklo n’a pas contrôlé cette version" for a revision without check. No
+  button in it: a warning never blocks.
+- **`mockups.check`** (read, `design.read`, three doors): the check stored with the current revision, `null` for one
+  saved before; an earlier revision is refused (it is in the spec's history), a screen not drawn too, the client too.
+- **Demo.** `S05_CHECK` is computed by the module from its sample; `&mockups=faults` (`mockupsAlertes`) and
+  `&mockups=unchecked` (`mockupsSansControle`), with their dark twins; the seed stores the check.
+- **Boards.** The card matches FinMaquettes and FinMaquettesSombre (lines, wraps, icons, colours, spacing, checked side
+  by side) but stands 48 px higher until KO-806 puts "Dessiné par…" above it, so its region stays pending for KO-806.
+- **Follow-ups**: KO-1231, KO-1232.
 
 ---
 

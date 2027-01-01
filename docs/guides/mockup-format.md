@@ -30,9 +30,14 @@ at: 2027-01-12T10:24:00+01:00
 address: reserver.salon-lumiere.fr/coordonnees    # what the browser bar shows, without its scheme
 removed:                 # what the sanitizer removed from each document, once per kind
   phone: ["<script>", "onclick"]
-check:                   # Koklo's check (KO-803)
+check:                   # Koklo's check (KO-803), computed when the revision is saved
   lines:
     - { id: charte, status: passed }
+    - { id: "criteria:F-007", status: passed, count: { done: 4, total: 4 } }
+    - id: states
+      status: warning
+      count: { done: 0, total: 1 }
+      items: [{ value: téléphone mal écrit, kind: message }]
 ```
 
 - `revision` starts at 1 and grows by one at every push, drawing by Koklo or retouch. The yaml always describes the
@@ -77,11 +82,31 @@ A complete HTML page (`<!doctype html><html><head>…</head><body>…</body></ht
 | Attribute | On | Used by |
 | --- | --- | --- |
 | `data-k="cta"` | every meaningful element: a key unique in the document, kebab-case (`field-phone`, `total`) | Retouche's inspector (KO-807), Marie's pinned words (KO-809), the check |
-| `data-criterion="F-007.2"` | the element that satisfies an acceptance criterion of the screen's features | the check: each criterion has its element (KO-803) |
-| `data-state="error"` | an element drawing one of the states to code (`error`, `empty`, `loading`…) | the check: each state is drawn (KO-803) |
+| `data-criterion="F-007.2"` | the element that satisfies an acceptance criterion of the screen's features: the feature, a dot, the criterion's position in it from 1 (several separated by spaces) | the check: each criterion has its element (KO-803) |
+| `data-state="telephone-mal-ecrit"` | an element drawing one of the sheet's states to code: the state's name as the sheet writes it, or as a slug (lower case, no accent, words joined by `-`) | the check: each state is drawn (KO-803) |
 | `data-goto="S-06"` | an element that leads to another screen | "Jouer" plays the journey (KO-806) |
 
 Other `data-*` and `aria-*` attributes are kept as they are.
+
+## Koklo's check
+
+Every revision is checked when it is saved (`checkMockup` in `modules/mockups/src/domain/check.ts`, pure) and the
+result is stored with it (`check`, read by `mockups.check` and `mockups.mockup`). One line per rule, `passed` or
+`warning`; a warning never blocks anything, it tells the team what to look at.
+
+| Line | Passed when |
+| --- | --- |
+| `charte` | every colour is one of the charte's, or derived from one: lighter, darker or see-through (in OKLCH it keeps the colour's hue, within 30°, and never has more chroma than it, plus 0.02), or a grey (chroma below 0.025: white, black, the inks' greys); and every font family is a charte font or its fallback, generic families aside (`serif`, `system-ui`…). A warning lists each colour (`#rrggbb`) or font with the selector that uses it (the rule's, or `[data-k="…"]` for a `style` or `fill` attribute) and the support. `nocharte` when the Design has none. |
+| `criteria:F-007` | one line per feature of the screen: each of its criteria has an element marked `data-criterion`, on any support. A warning counts them ("3 critères sur 4") and names the missing ones. |
+| `texts` | only when the sheet lists exact texts: each is written in the mockup (on any support; whitespace and no-break spaces aside, a text split by a tag still counts). |
+| `states` | only when the sheet lists states to code: each is drawn with `data-state`, on any support. A state written `Message « … »` (or only in guillemets) is a message the screen shows: "Le message « téléphone mal écrit » n’est pas dessiné". |
+
+Whether a text is cut or overlaps another is measured by the browser, not stored: the canvas renders a hidden copy of
+each support's document (same document, same policy, `sandbox="allow-same-origin"` and still no script, so the window
+can read its layout), and adds the line "Aucun texte coupé ni chevauché, sur les deux supports" or the elements at
+fault, outlined on the canvas while the line is hovered. A text is cut when it leaves a box that clips it (`overflow`
+other than `visible`, an ellipsis) or the page's width; two texts overlap when their lines cover each other by more
+than 3 px each way.
 
 ## What the sanitizer removes
 
@@ -112,3 +137,8 @@ The frame is the second lock, whatever the sanitizer let through (`modules/mocku
   hands over as `data:` URLs;
 - inside the support's frame (phone, browser with its bar and the page's address, tablet), scaled to the canvas,
   never cropped, with the mockup's own colours in the dark theme.
+
+The hidden copy the canvas measures (KO-803, `layout-probe.tsx`) is the only other place a document renders: the same
+`srcdoc` and policy, off-screen, `inert`, hidden from assistive technologies, with `sandbox="allow-same-origin"` and
+nothing else. Without `allow-scripts` no script, event handler or `javascript:` URL can run in it, so its origin gives
+the document nothing (it fetches nothing either): it only lets the window read the copy's layout.
