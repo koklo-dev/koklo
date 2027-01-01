@@ -18,7 +18,7 @@ export default defineConfig({
   webServer: {
     ...(base.webServer as Exclude<typeof base.webServer, readonly unknown[] | undefined>),
     env: {
-      KOKLO_PREVIEW_MODULES: "framing,functional,review,versions,design",
+      KOKLO_PREVIEW_MODULES: "framing,functional,review,versions,design,mockups",
       // The journey does a morning's review in half a minute: about 300 reads in a minute for Awa, the person limit of
       // a real session. It is raised for this run only; the limit itself is tested by the API's tests.
       KOKLO_RATE_LIMIT_PERSON_PER_MINUTE: "1200",

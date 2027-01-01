@@ -4,10 +4,10 @@
 are **preview modules**: they are off unless the instance lists them.
 
 ```bash
-KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design
+KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups
 ```
 
-- Accepted names: `framing`, `functional`, `review`, `versions` (v0.2.0) and `design` (sprint 7). Anything else stops the process with a configuration error.
+- Accepted names: `framing`, `functional`, `review`, `versions` (v0.2.0), `design` (sprint 7) and `mockups` (sprint 8). Anything else stops the process with a configuration error.
 - A preview module that is not listed serves no operation on any door (screen, MCP, Koklo agent) and shows no app on
   the desktop. The screen reads the list from `/api/config`.
 - `versions.list` and `versions.create` are served while `framing` is listed. With `versions` listed too, the Versions
@@ -35,5 +35,7 @@ KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design
   `design/flows/P-<slug>.yaml`); the framing's own Design deliverable page stays as it is. With it on, a commit that
   holds a Design change moves a format 3 repository to `spec_version: 4`, and a legacy `design/screens/S-nn.json` is
   rewritten as `S-nn.yaml`.
+- The Mockups app (KO-801) draws the screens the Design lists: `mockups` without `design` is a configuration error too.
+  Its mockups (`design/mockups/S-nn.yaml`) are part of the Design spec, synced only while `design` is listed.
 
 The list is `PREVIEW_MODULE_IDS` (`core/platform/src/preview-modules.ts`). The flag goes away when v0.2.0 ships.

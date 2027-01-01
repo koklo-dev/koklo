@@ -1,0 +1,283 @@
+import { bindMessages } from "@koklo/kit";
+import {
+  type AppWindowProps,
+  useKokloPage,
+  useModuleHost,
+  useShell,
+  WindowBreadcrumb,
+  type WindowCrumb,
+  WindowPane,
+  WindowSidebarSection,
+} from "@koklo/shell";
+import { Button, SkeletonList, useFormat } from "@koklo/ui";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MockupScreen, SupportId } from "../../domain/screens.ts";
+import { mockupsMessages } from "../../messages.ts";
+import type { ScreensRead } from "../../operations/screens.ts";
+import { Canvas, ScreenBar, ScreenPicker } from "./canvas.tsx";
+import { PANE_WIDTH, ScreenPane } from "./pane.tsx";
+import { CENTER, LEAD, TITLE } from "./styles.ts";
+import { clientWord, type Messages, stateWord } from "./words.ts";
+
+/** The app the "open the Design" button opens, on its Écrans page (KO-708). */
+const DESIGN_APP = "design";
+
+type Read =
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "read"; readonly data: ScreensRead };
+
+/** The screens by journey (`mockups.screens`), read again when something changed here or elsewhere. */
+function useScreens() {
+  const { projectId, call, onChanged, errorOf, version } = useModuleHost();
+  const [read, setRead] = useState<Read>({ kind: "loading" });
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    latest.current += 1;
+    const mine = latest.current;
+    call<ScreensRead>("mockups.screens", {
+      projectId,
+      ...(version ? { versionId: version } : {}),
+    }).then(
+      (data) => mine === latest.current && setRead({ kind: "read", data }),
+      (error) => {
+        if (mine !== latest.current) return;
+        const key = errorOf(error)?.key;
+        // What was read stays on the screen when a later read fails.
+        setRead((before) =>
+          before.kind === "read"
+            ? before
+            : {
+                kind:
+                  key === "mockups.error.teamOnly" || key === "kit.error.forbidden"
+                    ? "forbidden"
+                    : "failed",
+              },
+        );
+      },
+    );
+  }, [call, errorOf, projectId, version]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => onChanged?.(reload), [onChanged, reload]);
+  return { read, reload };
+}
+
+/**
+ * Whether the window is too narrow for the pane beside the canvas (a phone, a window pushed aside): the pane's tabs
+ * then come under the canvas, and the screens are picked in the screen's bar, the window's sidebar giving way below
+ * 620 px (rule "one window, one block"). The window's frame is measured, so the pane moving does not flip it back.
+ */
+function useNarrow() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState({ pane: false, sidebar: false });
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const frame = (element.closest(".ko-shell-window__frame") as HTMLElement | null) ?? element;
+    const observer = new ResizeObserver(() => {
+      const window = frame.getBoundingClientRect().width;
+      const own = element.getBoundingClientRect().width;
+      setNarrow((before) => {
+        // Beside the canvas, the pane takes its width from the screen's own; under it, the screen has it back.
+        const room = before.pane ? own - PANE_WIDTH : own;
+        const next = { pane: room < 520, sidebar: window < 620 };
+        return next.pane === before.pane && next.sidebar === before.sidebar ? before : next;
+      });
+    });
+    observer.observe(frame);
+    if (frame !== element) observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, narrow };
+}
+
+/** One section per journey in the window's sidebar: its screens in order, each with where it stands. */
+function JourneysSidebar({
+  data,
+  selected,
+  onOpen,
+  m,
+}: {
+  data: ScreensRead;
+  selected: string | undefined;
+  onOpen(id: string): void;
+  m: Messages;
+}) {
+  const client = clientWord(m, data.client);
+  return (
+    <>
+      {data.journeys.map((journey) => (
+        <WindowSidebarSection
+          key={journey.id ?? "loose"}
+          label={journey.title ?? m["mockups.sidebar.loose"]()}
+          entries={journey.screens.map((screen) => ({
+            id: screen.id,
+            label: screen.title,
+            count: stateWord(m, screen.state, client),
+            current: screen.id === selected,
+            onSelect: () => onOpen(screen.id),
+          }))}
+        />
+      ))}
+    </>
+  );
+}
+
+/** A sentence in the middle of the window, and what to do about it. */
+function Notice({
+  title,
+  lead,
+  action,
+}: {
+  title: string;
+  lead?: string;
+  action?: { label: string; onSelect(): void };
+}) {
+  return (
+    <div style={CENTER}>
+      <h1 style={TITLE}>{title}</h1>
+      {lead ? <p style={{ ...LEAD, maxInlineSize: 420 }}>{lead}</p> : null}
+      {action ? (
+        <Button variant="primary" onClick={action.onSelect}>
+          {action.label}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The Mockups window (KO-801, board FinMaquettesADessiner): the journeys of the validated list and their screens in the
+ * sidebar, each with where it stands; the screen's bar (id, title, state, the supports kept, "Jouer"); the dotted canvas
+ * with the main support's frame, "Pas encore dessiné" until it is drawn (KO-802 renders a mockup); and the pane with the
+ * Agent, Retouche and Avis tabs (filled by KO-804, KO-807 and KO-809). It opens on the first screen to draw, else the
+ * first to review; before the list is validated it says so and opens the Design.
+ */
+export default function MockupsScreen({ params, navigate }: AppWindowProps) {
+  const { locale } = useFormat();
+  const m = useMemo(() => bindMessages(mockupsMessages, locale), [locale]);
+  const { openApp } = useShell();
+  const { read, reload } = useScreens();
+  const { ref, narrow } = useNarrow();
+  const data = read.kind === "read" ? read.data : undefined;
+  const screens: MockupScreen[] = data?.journeys.flatMap((journey) => journey.screens) ?? [];
+  const asked = params.screen;
+  const selectedId = asked ?? data?.start ?? undefined;
+  const screen = screens.find((item) => item.id === selectedId);
+  const main = data?.supports[0]?.id ?? "phone";
+  const [support, setSupport] = useState<SupportId>();
+  const shown: SupportId =
+    support && data?.supports.some((item) => item.id === support) ? support : main;
+  const [playing, setPlaying] = useState(false);
+  const open = (id: string) => {
+    setPlaying(false);
+    navigate(id ? `/screen/${encodeURIComponent(id)}` : "/");
+  };
+  const trail: WindowCrumb[] = [
+    {
+      id: "mockups",
+      label: m["mockups.app.title"](),
+      // The app's own page: the screen it opens on (the first to draw).
+      onSelect: () => open(data?.start ?? ""),
+    },
+    ...(screen
+      ? [{ id: "screen", label: m["mockups.trail.screen"]({ id: screen.id, title: screen.title }) }]
+      : []),
+  ];
+  useKokloPage(
+    screen
+      ? {
+          title: m["mockups.trail.screen"]({ id: screen.id, title: screen.title }),
+          subject: { deliverable: "design", page: "mockup", screen: screen.id, support: shown },
+        }
+      : undefined,
+  );
+  const head = (
+    <>
+      <WindowBreadcrumb label={m["mockups.trail.label"]()} items={trail} />
+      {data ? <JourneysSidebar data={data} selected={screen?.id} onOpen={open} m={m} /> : null}
+    </>
+  );
+  let body: ReactNode;
+  if (read.kind === "loading") {
+    body = (
+      <div style={{ padding: 32 }}>
+        <SkeletonList label={m["mockups.load.loading"]()} />
+      </div>
+    );
+  } else if (read.kind === "failed") {
+    body = (
+      <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12, padding: 32 }}>
+        <span>{m["mockups.load.failed"]()}</span>
+        <Button onClick={reload}>{m["mockups.load.retry"]()}</Button>
+      </div>
+    );
+  } else if (read.kind === "forbidden") {
+    body = <Notice title={m["mockups.load.forbidden"]()} />;
+  } else if (!read.data.listValidated) {
+    body = (
+      <Notice
+        title={m["mockups.noList.title"]()}
+        lead={m["mockups.noList.lead"]()}
+        action={{
+          label: m["mockups.noList.open"](),
+          onSelect: () => openApp(DESIGN_APP, "/screens"),
+        }}
+      />
+    );
+  } else if (screens.length === 0) {
+    body = <Notice title={m["mockups.noScreens.title"]()} />;
+  } else if (!screen) {
+    const start = read.data.start;
+    body = (
+      <Notice
+        title={m["mockups.unknown.title"]()}
+        {...(start
+          ? { action: { label: m["mockups.unknown.back"](), onSelect: () => open(start) } }
+          : {})}
+      />
+    );
+  } else {
+    const client = clientWord(m, read.data.client);
+    const pane = (
+      <ScreenPane key={screen.id} screen={screen} client={client} inline={narrow.pane} m={m} />
+    );
+    body = (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          minBlockSize: "100%",
+          ...(narrow.pane ? {} : { blockSize: "100%" }),
+        }}
+      >
+        <ScreenBar
+          screen={screen}
+          client={client}
+          supports={read.data.supports.map((item) => item.id)}
+          support={shown}
+          onSupport={setSupport}
+          playing={playing}
+          onPlay={setPlaying}
+          picker={
+            narrow.sidebar ? (
+              <ScreenPicker data={read.data} selected={screen.id} onOpen={open} m={m} />
+            ) : null
+          }
+          m={m}
+        />
+        <Canvas screen={screen} support={shown} inline={narrow.pane} m={m} />
+        {narrow.pane ? pane : <WindowPane width={PANE_WIDTH}>{pane}</WindowPane>}
+      </div>
+    );
+  }
+  return (
+    <>
+      {head}
+      <div ref={ref} style={{ blockSize: "100%" }}>
+        {body}
+      </div>
+    </>
+  );
+}

@@ -247,7 +247,7 @@ const byId = (a: DemoScreen, b: DemoScreen) => a.id.localeCompare(b.id, "en", { 
  * v0.2.0 (board FinDesignV2): v0.1.0 is being built, its screens validated, S-14 changed for v0.2.0 and S-15 new there.
  * `design.screens` answers the screens a version touches, as the module does; the version filter reads again.
  */
-type BrowseDemo = "screens" | "journey" | "v2" | "sheet";
+export type BrowseDemo = "screens" | "journey" | "v2" | "sheet";
 const isBrowse = (demo: DesignDemo): demo is BrowseDemo =>
   demo === "screens" || demo === "journey" || demo === "v2" || demo === "sheet";
 const BROWSE_AT: Record<BrowseDemo, string> = {
@@ -301,8 +301,8 @@ const SHEET_FEATURES: Record<string, { title: string; criteria: number }> = {
   "F-006": { title: "Choisir une employée", criteria: 2 },
 };
 
-type BrowseState = "to_draw" | "to_review" | "with_client" | "validated";
-type BrowseScreen = {
+export type BrowseState = "to_draw" | "to_review" | "with_client" | "validated";
+export type BrowseScreen = {
   id: string;
   title: string;
   purpose: string;
@@ -312,7 +312,7 @@ type BrowseScreen = {
 };
 
 /** Board FinDesign's 14 screens, then S-15, new in v0.2.0. */
-const BROWSE_SCREENS: BrowseScreen[] = [
+export const BROWSE_SCREENS: BrowseScreen[] = [
   ["S-01", "Accueil du salon", "resa", ["F-001"], "Le salon, ses horaires et « Réserver »."],
   [
     "S-02",
@@ -367,7 +367,7 @@ const BROWSE_SCREENS: BrowseScreen[] = [
   plannedFor: id === "S-15" ? "0.2.0" : "0.1.0",
 }));
 
-const BROWSE_JOURNEYS = [
+export const BROWSE_JOURNEYS = [
   { id: "P-resa", title: "Réserver", description: "De l’accueil à la confirmation." },
   {
     id: "P-apres",
@@ -392,7 +392,7 @@ function browseVersions(demo: BrowseDemo) {
 }
 
 /** A screen's state in a browse demo: board FinDesign's, or all of v0.1.0 validated once it is built. */
-function browseState(demo: BrowseDemo, id: string): BrowseState {
+export function browseState(demo: BrowseDemo, id: string): BrowseState {
   if (id === "S-15") return "to_draw";
   if (demo === "v2") return "validated";
   if (["S-01", "S-02", "S-03"].includes(id)) return "validated";

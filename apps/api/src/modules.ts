@@ -12,6 +12,7 @@ import {
   type ValidatedModules,
   validateModules,
 } from "@koklo/kit";
+import { mockups } from "@koklo/mockups";
 import { review } from "@koklo/review";
 import { team } from "@koklo/team";
 import { versions } from "@koklo/versions";
@@ -24,6 +25,7 @@ export const installedModules: readonly AnyModule[] = [
   review,
   versions,
   design,
+  mockups,
   team,
 ];
 

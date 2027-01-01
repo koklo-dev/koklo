@@ -24,6 +24,7 @@
     "@koklo/kit": "workspace:*",
     "@koklo/llm": "workspace:*",
     "@koklo/mail": "workspace:*",
+    "@koklo/mockups": "workspace:*",
     "@koklo/review": "workspace:*",
     "@koklo/sync": "workspace:*",
     "@koklo/team": "workspace:*",

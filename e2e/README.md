@@ -75,7 +75,7 @@ pnpm --filter @koklo/e2e exec playwright test -c playwright.framing.config.ts
 ### The validation journey of v0.2.0 (KO-509)
 
 `journey/validation.spec.ts` runs on the same stack with every preview module of v0.2.0 on
-(`KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design`, `playwright.validation.config.ts`), in French:
+(`KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups`, `playwright.validation.config.ts`), in French:
 
 1. **Awa** creates the project, publishes the idea and invites **Marie**, who signs in with her code (read in the stub
    mailbox) so that the project has a client account.

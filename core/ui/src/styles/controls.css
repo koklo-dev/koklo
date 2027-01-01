@@ -332,6 +332,20 @@
   font-weight: var(--ko-weight-semibold);
 }
 
+/* The choice of a tool bar (a mockup's supports, its pane's tabs, FinMaquettes*): the pill, 36 px high, every choice in
+   the text colour, its items 12 px from their text and 2 px apart. */
+.ko-segmented--bar {
+  gap: 2px;
+  border-radius: var(--ko-radius-pill);
+}
+.ko-segmented--bar .ko-segmented__item {
+  block-size: 30px;
+  padding-inline: 12px;
+  border-radius: var(--ko-radius-pill);
+  font-size: var(--ko-text-small);
+  color: var(--ko-text);
+}
+
 /* The tools of a row (move, remove) show when the row is pointed at or has the focus; always where nothing hovers. */
 .ko-reveal {
   display: flex;

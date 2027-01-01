@@ -1,0 +1,280 @@
+import { Badge, type BadgeTone, Button, Segmented } from "@koklo/ui";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { MockupScreen, MockupScreenState, SupportId } from "../../domain/screens.ts";
+import type { ScreensRead } from "../../operations/screens.ts";
+import { CANVAS_GROUND, MONO } from "./styles.ts";
+import { clientWord, type Messages, stateChip, stateWord, supportName } from "./words.ts";
+
+const TONES: Record<MockupScreenState, BadgeTone> = {
+  to_draw: "neutral",
+  drawing: "info",
+  to_review: "changed",
+  with_client: "info",
+  validated: "new",
+};
+
+/**
+ * The screens in the screen's bar, for a window too narrow for its sidebar (below 620 px the window gives the sidebar's
+ * content entries up, rule "one window, one block"): a plain select, grouped by journey.
+ */
+export function ScreenPicker({
+  data,
+  selected,
+  onOpen,
+  m,
+}: {
+  data: ScreensRead;
+  selected: string;
+  onOpen(id: string): void;
+  m: Messages;
+}) {
+  const client = clientWord(m, data.client);
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: 8, inlineSize: "100%" }}>
+      <span style={{ fontSize: 14, color: "var(--ko-muted)" }}>{m["mockups.picker.label"]()}</span>
+      <select
+        value={selected}
+        onChange={(event) => onOpen(event.target.value)}
+        style={{
+          flex: 1,
+          minInlineSize: 0,
+          blockSize: 36,
+          paddingInline: 10,
+          border: "1px solid var(--ko-border-strong)",
+          borderRadius: 10,
+          background: "var(--ko-raised)",
+          color: "var(--ko-text)",
+          font: "inherit",
+          fontSize: 14,
+        }}
+      >
+        {data.journeys.map((journey) => (
+          <optgroup
+            key={journey.id ?? "loose"}
+            label={journey.title ?? m["mockups.sidebar.loose"]()}
+          >
+            {journey.screens.map((screen) => (
+              <option key={screen.id} value={screen.id}>
+                {m["mockups.picker.option"]({
+                  id: screen.id,
+                  title: screen.title,
+                  state: stateWord(m, screen.state, client),
+                })}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * The screen's bar (board FinMaquettesADessiner): `S-06`, its title, where it stands, the supports kept (the main one
+ * first) and "Jouer". Playing the journey is KO-806's: here "Jouer" only holds its pressed state, left with Escape.
+ */
+export function ScreenBar({
+  screen,
+  client,
+  supports,
+  support,
+  onSupport,
+  playing,
+  onPlay,
+  picker,
+  m,
+}: {
+  screen: MockupScreen;
+  client: string;
+  supports: readonly SupportId[];
+  support: SupportId;
+  onSupport(id: SupportId): void;
+  playing: boolean;
+  onPlay(playing: boolean): void;
+  /** The screens, when the sidebar is not there to pick them. */
+  picker: ReactNode;
+  m: Messages;
+}) {
+  useEffect(() => {
+    if (!playing) return;
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onPlay(false);
+    };
+    window.addEventListener("keydown", leave);
+    return () => window.removeEventListener("keydown", leave);
+  }, [playing, onPlay]);
+  return (
+    <div
+      style={{
+        boxSizing: "border-box",
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: 12,
+        rowGap: 10,
+        flex: "0 0 auto",
+        minBlockSize: 61,
+        padding: "12px 26px 12px 21px",
+        borderBlockEnd: "1px solid var(--ko-border)",
+      }}
+    >
+      {picker}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          minInlineSize: 0,
+          flex: "1 1 auto",
+        }}
+      >
+        <span style={{ ...MONO, flex: "none" }}>{screen.id}</span>
+        <h1
+          style={{
+            margin: 0,
+            minInlineSize: 0,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            fontSize: 17,
+            fontWeight: 600,
+          }}
+        >
+          {screen.title}
+        </h1>
+        <Badge tone={TONES[screen.state]} style={{ flex: "none", borderRadius: 8, blockSize: 26 }}>
+          {stateChip(m, screen.state, client)}
+        </Badge>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 18, flex: "none" }}>
+        {supports.length > 1 ? (
+          <Segmented
+            label={m["mockups.support.label"]()}
+            className="ko-segmented--bar"
+            options={supports.map((id) => ({ value: id, label: supportName(m, id) }))}
+            value={support}
+            onValueChange={(value) => onSupport(value as SupportId)}
+          />
+        ) : null}
+        <Button
+          variant="quiet"
+          icon="play_arrow"
+          aria-pressed={playing}
+          onClick={() => onPlay(!playing)}
+          style={{ blockSize: 36, paddingInline: 8, gap: 6, fontWeight: 500 }}
+        >
+          {m["mockups.play.label"]()}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Each support's frame, in its own px: a phone as the boards draw it, a laptop's page, a tablet. */
+const FRAMES: Record<SupportId, { width: number; height: number; radius: number }> = {
+  phone: { width: 390, height: 808, radius: 52 },
+  desktop: { width: 1280, height: 800, radius: 18 },
+  tablet: { width: 768, height: 1024, radius: 36 },
+};
+
+/** The canvas of board FinMaquettesADessiner, between the screen's bar, the sidebar and the pane. */
+const BOARD_CANVAS = { width: 821, height: 597 };
+
+/** The room kept around the frame on the canvas, in all (18 px above, 19 below on the board). */
+const ROOM = 37;
+
+/** The canvas's grid: a dot every 18 px, set from the frame's corner as the board sets it. */
+const GRID = 18;
+const mod = (value: number) => ((value % GRID) + GRID) % GRID;
+
+/** The canvas's size, followed as the window resizes. */
+function useSize() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ width: number; height: number }>();
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, size };
+}
+
+/**
+ * The dotted canvas with the support's frame, scaled to fit and never cropped. A screen not drawn shows its empty frame
+ * with "Pas encore dessiné" (KO-802 renders a drawn mockup in it, in a sandboxed frame).
+ */
+export function Canvas({
+  screen,
+  support,
+  inline,
+  m,
+}: {
+  screen: MockupScreen;
+  support: SupportId;
+  /** Under the bar in a narrow window: the canvas takes a phone's height instead of the window's. */
+  inline: boolean;
+  m: Messages;
+}) {
+  const { ref, size } = useSize();
+  const frame = FRAMES[support];
+  // Before the first measure (and where nothing measures), the board's canvas.
+  const room = size ?? BOARD_CANVAS;
+  const scale = Math.max(
+    0,
+    Math.min((room.width - ROOM) / frame.width, (room.height - ROOM) / frame.height),
+  );
+  const width = Math.round(frame.width * scale);
+  const height = Math.round(frame.height * scale);
+  // On whole pixels, so the dashed edge and the dots stay sharp.
+  const left = Math.max(0, Math.floor((room.width - width) / 2));
+  const top = Math.max(0, Math.floor((room.height - height) / 2));
+  return (
+    <div
+      ref={ref}
+      style={{
+        ...CANVAS_GROUND,
+        backgroundPosition: `${mod(left + 13)}px ${mod(top)}px`,
+        position: "relative",
+        flex: inline ? "0 0 auto" : "1 1 auto",
+        minBlockSize: inline ? 560 : 0,
+        overflow: "hidden",
+      }}
+    >
+      <section
+        aria-label={m["mockups.canvas.label"]({ id: screen.id, support: supportName(m, support) })}
+        data-support={support}
+        data-mockup={screen.mockup ? "drawn" : "placeholder"}
+        style={{
+          boxSizing: "border-box",
+          position: "absolute",
+          insetInlineStart: left,
+          insetBlockStart: top,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+          inlineSize: width,
+          blockSize: height,
+          border: "2px dashed var(--ko-border-strong)",
+          borderRadius: Math.round(frame.radius * scale),
+          padding: 24,
+          textAlign: "center",
+        }}
+      >
+        <strong style={{ fontSize: 15, fontWeight: 600, lineHeight: "22px" }}>
+          {m["mockups.canvas.notDrawn"]()}
+        </strong>
+        <span
+          style={{ maxInlineSize: 182, fontSize: 14, lineHeight: "21px", color: "var(--ko-muted)" }}
+        >
+          {m["mockups.canvas.notDrawnHint"]()}
+        </span>
+      </section>
+    </div>
+  );
+}
