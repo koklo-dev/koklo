@@ -26,6 +26,9 @@ importers:
       '@hono/node-server':
         specifier: 1.19.18
         version: 1.19.18(hono@4.13.24)
+      '@koklo/architecture':
+        specifier: workspace:*
+        version: link:../../modules/architecture
       '@koklo/contract':
         specifier: workspace:*
         version: link:../../core/platform
@@ -284,6 +287,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@koklo/architecture':
+        specifier: workspace:*
+        version: link:../../modules/architecture
       '@koklo/contract':
         specifier: workspace:*
         version: link:../../core/platform
