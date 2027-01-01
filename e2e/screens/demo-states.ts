@@ -484,6 +484,63 @@ function versionedSheet(version: string, group: string, feature: string, ready: 
   });
 }
 
+/** The apps of the engine's deliverables (KO-1312), by module, as their windows are named. */
+const DELIVERABLE_APPS = {
+  data: "Données",
+  technical: "Technique",
+  architecture: "Architecture",
+} as const;
+
+/**
+ * A deliverable's window (KO-1312) in the demo of `?deliverables=fige`, where the real modules answer over their seeds
+ * (`data-fige`, `technical-fige`, `architecture-fige`): opened on `at`, its title read, then what the page draws (the
+ * diagram's links, a list's rows, an item's sheet or file) before the capture.
+ */
+function deliverable(
+  module: keyof typeof DELIVERABLE_APPS,
+  at: string,
+  heading: string,
+  options: {
+    theme?: "dark";
+    shows?: (window: ReturnType<Page["getByRole"]>) => Promise<void>;
+  } = {},
+): DemoState {
+  return {
+    path: `/dev/shell?open=${module}&deliverables=fige&at=${encodeURIComponent(at)}${options.theme ? `&theme=${options.theme}` : ""}`,
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: DELIVERABLE_APPS[module], exact: true });
+      await window.getByRole("heading", { level: 1, name: heading, exact: true }).waitFor();
+      await options.shows?.(window);
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  };
+}
+
+/** A list of the window: its rows drawn. */
+const rowsDrawn = (window: ReturnType<Page["getByRole"]>) =>
+  window.getByRole("table").first().getByRole("row").nth(1).waitFor();
+
+/**
+ * Her page of a deliverable in "Votre projet" (FinMarieDonnees, FinMarieTechnique, KO-1307, KO-1308): at her validation,
+ * the charte and the screens sent, v0.1.0 handed to her with the Data and the Technical frozen and summarised; the entry
+ * under `Comment l’agence le construit` pressed and Koklo's points read.
+ */
+function clientDeliverable(entry: string, options: { theme?: "dark" } = {}): DemoState {
+  return {
+    path: `/dev/shell?who=marie&stage=validation&open=idea&design=screens&deliverables=fige${options.theme ? `&theme=${options.theme}` : ""}`,
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: "Votre projet", exact: true });
+      await window.getByRole("heading", { level: 1, name: "Ce que fera votre site" }).waitFor();
+      await window.getByRole("button", { name: entry, exact: true }).click();
+      await window.getByRole("heading", { level: 1, name: entry }).waitFor();
+      await window.getByRole("button", { name: "Voir le document complet" }).waitFor();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  };
+}
+
 const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   /** FinCadrageVide: the Functional window before anything is written (KO-403). */
   functionalEmpty: {
@@ -1277,6 +1334,69 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
    * FinMarieValider and FinMarieValiderSombre: "Votre projet" at her validation, open on what her site will do: six
    * groups of v0.1.0, four validated, one left (KO-507).
    */
+  /** FinDonnees: the Data's diagram, 6 tables in 4 domains and their links (KO-1304). */
+  dataDiagramme: deliverable("data", "/diagram", "Diagramme", {
+    shows: (window) => window.getByRole("table", { name: "Liens entre les tables" }).waitFor(),
+  }),
+  /** FinDonneesTables: the tables by domain (KO-1303, KO-1304). */
+  dataTables: deliverable("data", "/tables", "Tables", { shows: rowsDrawn }),
+  /** FinDonneesGroupe: the domain Réservations and its two tables. */
+  dataGroupe: deliverable("data", "/tables/reservations", "Réservations", { shows: rowsDrawn }),
+  /** FinDonneesTable: the sheet of `rendez_vous`, its fields. */
+  dataTable: deliverable("data", "/tables/reservations/rendez_vous", "Rendez-vous", {
+    shows: rowsDrawn,
+  }),
+  /** FinDonneesYaml: `rendez_vous` as the file the commit writes. */
+  dataYaml: deliverable("data", "/tables/reservations/rendez_vous?view=yaml", "Rendez-vous", {
+    shows: (window) => window.locator("pre").first().waitFor(),
+  }),
+  /** FinLivrablesSombre: the sheet of `rendez_vous` in the dark theme (KO-1312). */
+  dataTableSombre: deliverable("data", "/tables/reservations/rendez_vous", "Rendez-vous", {
+    theme: "dark",
+    shows: rowsDrawn,
+  }),
+  /** The Data's sample sets and the client's summary, for the dark check (no board). */
+  dataJeux: deliverable("data", "/samples", "Jeux d’exemple", { shows: rowsDrawn }),
+  dataResume: deliverable("data", "/summary", "Résumé pour le client"),
+  /** FinTechnique: the stack by role (KO-1308). */
+  technicalStack: deliverable("technical", "/stack", "Stack", { shows: rowsDrawn }),
+  /** FinTechniqueApi: the API's zone Créneaux (KO-1309). */
+  technicalApi: deliverable("technical", "/api/creneaux", "Créneaux", { shows: rowsDrawn }),
+  /** FinTechniqueOperation: `rdv.create`'s sheet, then its generated contract (KO-1309). */
+  technicalOperation: deliverable("technical", "/api/creneaux/rdv.create", "Réserver un créneau", {
+    shows: (window) => window.locator("pre").first().waitFor(),
+  }),
+  /** FinTechniqueEnv: the three environments (KO-1308). */
+  technicalEnv: deliverable("technical", "/environments", "Environnements", { shows: rowsDrawn }),
+  /** The requirements and an open choice, for the dark check (no board). */
+  technicalExigences: deliverable("technical", "/requirements", "Exigences", { shows: rowsDrawn }),
+  technicalSms: deliverable("technical", "/stack/externes/sms", "SMS", {
+    shows: (window) => window.getByRole("definition").first().waitFor(),
+  }),
+  /** The Architecture (KO-1310) has no board (KO-1252): its pages for the dark and phone checks. */
+  architectureSchema: deliverable("architecture", "/schema", "Schéma", {
+    shows: (window) => window.getByRole("table").first().waitFor(),
+  }),
+  architectureComposants: deliverable("architecture", "/components", "Composants", {
+    shows: rowsDrawn,
+  }),
+  architectureDecision: deliverable(
+    "architecture",
+    "/decisions/-/ADR-001",
+    "Une API typée dont le contrat est généré",
+  ),
+  architectureFlux: deliverable(
+    "architecture",
+    "/flows/-/reserver",
+    "Réserver un créneau avec acompte",
+  ),
+  /** FinMarieDonnees: her Data, in plain words (KO-1307); the dark twin for the dark check. */
+  "client-data": clientDeliverable("Vos données"),
+  "client-data-dark": clientDeliverable("Vos données", { theme: "dark" }),
+  /** FinMarieTechnique: her Technical, in plain words (KO-1308). */
+  "client-technical": clientDeliverable("La technique"),
+  "client-technical-dark": clientDeliverable("La technique", { theme: "dark" }),
+  "client-architecture": clientDeliverable("L’architecture"),
   /** FinMarieEcrans: `Les écrans` in "Votre projet", by journey (KO-710); dark for the sprint's dark check. */
   "client-screens": clientScreens(),
   "client-screens-dark": clientScreens("dark"),
@@ -1629,6 +1749,23 @@ const DESIGN_DARK = [
   // Marie's pinned words in the Avis tab (KO-809).
   "mockupsAvis",
   "mockupsAvisPlusieurs",
+  // The engine's deliverables (KO-1312): FinLivrablesSombre draws the sheet of a table, the others have no dark board.
+  "dataDiagramme",
+  "dataTables",
+  "dataGroupe",
+  "dataYaml",
+  "dataJeux",
+  "dataResume",
+  "technicalStack",
+  "technicalApi",
+  "technicalOperation",
+  "technicalEnv",
+  "technicalExigences",
+  "technicalSms",
+  "architectureSchema",
+  "architectureComposants",
+  "architectureDecision",
+  "architectureFlux",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
