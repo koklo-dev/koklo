@@ -165,15 +165,23 @@ function host({
   items = seeded(),
   permissions = ["data.read"],
   fail = new Set<string>(),
+  proposable = false,
+  answers = {},
 }: {
   items?: Item[];
   permissions?: string[];
   fail?: Set<string>;
+  /** The deliverable has Koklo's proposal (KO-1305). */
+  proposable?: boolean;
+  /** Other operations (`data.propose`, `data.proposal`), answered by the test. */
+  answers?: Record<string, (input: Record<string, unknown>) => unknown>;
 } = {}) {
   const calls: { id: string; input: Record<string, unknown> }[] = [];
   const answer = (id: string, input: Record<string, unknown>): unknown => {
     const section = input.section as string;
     const held = items.filter((item) => item.section === section);
+    const own = answers[id];
+    if (own) return own(input);
     switch (id) {
       case "data.overview":
         return {
@@ -205,6 +213,7 @@ function host({
           items: items.length,
           toReview: items.length > 0 ? 2 : 0,
           canWrite: permissions.includes("data.write"),
+          proposable,
         };
       case "data.groups":
         return {
@@ -284,7 +293,7 @@ function host({
       return key ? { key, params: {} } : undefined;
     },
     proposalLabels: {} as ModuleHost["proposalLabels"],
-    proposalErrorText: () => undefined,
+    proposalErrorText: (error) => (error as { text?: string }).text,
   };
   return { module, calls };
 }
@@ -567,6 +576,173 @@ describe("a deliverable's window (KO-1303)", () => {
     expect(
       await screen.findByRole("heading", { name: "Vous n’avez pas accès à Données" }),
     ).toBeTruthy();
+  });
+});
+
+const RUN = {
+  id: "run-1",
+  depth: "essential",
+  state: "done",
+  total: 6,
+  written: 6,
+  leftOut: [{ title: "Historique des modifications", reason: "Utile plus tard." }],
+  error: null,
+  errorKey: null,
+};
+
+describe("Koklo's proposal in a deliverable's window (KO-1305)", () => {
+  it("welcomes the empty app with Koklo's proposal or writing by hand, and opens the choice dialog", async () => {
+    const onCreate = vi.fn();
+    const { user } = open(
+      "/",
+      {
+        items: [],
+        permissions: ["data.read", "data.write"],
+        proposable: true,
+        answers: { "data.proposal": () => ({ run: null }) },
+      },
+      undefined,
+      { onCreate },
+    );
+    expect(await screen.findByRole("heading", { name: "Données est encore vide" })).toBeTruthy();
+    // One Koklo button at a time: the welcome's, not the sidebar's.
+    expect(screen.getAllByRole("button", { name: "Proposer avec Koklo" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Écrire à la main" }));
+    expect(onCreate).toHaveBeenCalledWith("tables", null);
+
+    await user.click(screen.getByRole("button", { name: "Proposer avec Koklo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Proposer Données avec Koklo" });
+    const choices = within(dialog).getAllByRole("radio");
+    expect(choices.map((choice) => choice.getAttribute("value"))).toEqual([
+      "essential",
+      "complete",
+      "hand",
+    ]);
+    expect((choices[0] as HTMLInputElement).checked).toBe(true);
+    expect(within(dialog).getByText("Recommandé")).toBeTruthy();
+    await user.click(within(dialog).getByRole("radio", { name: "Écrire à la main" }));
+    await user.click(within(dialog).getByRole("button", { name: "Écrire à la main" }));
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows Koklo at work on the sidebar's button, then what it wrote and left out, then the proposals to review", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    let proposed = false;
+    const made = host({
+      items: [],
+      permissions: ["data.read", "data.write"],
+      proposable: true,
+      answers: {
+        "data.proposal": () => ({ run: proposed ? RUN : null }),
+        "data.propose": () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      },
+    });
+    render(
+      <ModuleHostProvider host={made.module}>
+        <Window start="/" />
+      </ModuleHostProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Proposer avec Koklo" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("radio", { name: "Complet" }));
+    await user.type(within(dialog).getByRole("textbox"), "Pas de compte cliente");
+    await user.click(within(dialog).getByRole("button", { name: "Lancer" }));
+    expect(made.calls.find((call) => call.id === "data.propose")?.input).toEqual({
+      projectId: PROJECT,
+      depth: "complete",
+      instruction: "Pas de compte cliente",
+    });
+    // The welcome and the sidebar say Koklo is writing; no button to ask again.
+    expect((await screen.findByRole("status")).textContent).toContain("Koklo propose…");
+    expect(screen.queryByRole("button", { name: "Proposer avec Koklo" })).toBeNull();
+    proposed = true;
+    finish({ run: RUN, items: [], groups: 4, notices: [] });
+    expect(await screen.findByText("6 propositions de Koklo à relire.")).toBeTruthy();
+    expect(screen.getByText("Laissé de côté : Historique des modifications.")).toBeTruthy();
+    expect(screen.getByText("Historique des modifications · Utile plus tard.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Fermer le message" }));
+    expect(screen.queryByText("6 propositions de Koklo à relire.")).toBeNull();
+    // The overview was read again once Koklo was done.
+    expect(made.calls.filter((call) => call.id === "data.overview").length).toBeGreaterThan(1);
+  });
+
+  it("follows a proposal another window started, with its count", async () => {
+    open("/tables", {
+      permissions: ["data.read", "data.write"],
+      proposable: true,
+      answers: {
+        "data.proposal": () => ({
+          run: { ...RUN, state: "writing", total: 6, written: 2, leftOut: [] },
+        }),
+      },
+    });
+    expect(await screen.findByText(/Koklo propose… 2 \/ 6/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Relire/ })).toBeNull();
+  });
+
+  it("says why in Koklo's words when there is no AI key, links to the Settings, and leaves the deliverable as it was", async () => {
+    // With proposals to review, the sidebar's button opens the Review; once none, it proposes.
+    const reviewing = open("/tables", {
+      permissions: ["data.read", "data.write"],
+      proposable: true,
+      answers: { "data.proposal": () => ({ run: null }) },
+    });
+    await reviewing.user.click(
+      await screen.findByRole("button", { name: "Relire 2 propositions" }),
+    );
+    expect(openApp).toHaveBeenCalledWith("review", "/deliverable/data");
+    cleanup();
+    const reader = open("/tables", {
+      permissions: ["data.read", "data.write"],
+      proposable: true,
+      answers: {
+        "data.overview": () => ({
+          version: "0.1.0",
+          state: "open",
+          frozenAt: null,
+          signed: false,
+          sections: [
+            {
+              id: "tables",
+              kind: "list",
+              flat: false,
+              unit: "table",
+              items: 1,
+              groups: 1,
+              toReview: 0,
+            },
+          ],
+          measures: [],
+          items: 1,
+          toReview: 0,
+          canWrite: true,
+          proposable: true,
+        }),
+        "data.groups": () => ({ section: "tables", groups: [], ungrouped: 1, total: 1 }),
+        "data.proposal": () => ({ run: null }),
+        "data.propose": () => {
+          throw Object.assign(new Error("no key"), {
+            key: "kit.error.agentUnavailable",
+            text: "Koklo ne peut pas encore proposer ici : aucune IA n'est configurée pour cette organisation.",
+          });
+        },
+      },
+    });
+    await reader.user.click(await screen.findByRole("button", { name: "Proposer avec Koklo" }));
+    await reader.user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Lancer" }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("aucune IA n'est configurée");
+    expect(alert.textContent).toContain("Données reste tel qu’il était.");
+    await reader.user.click(within(alert).getByRole("button", { name: "Ajouter une clé d’IA" }));
+    expect(openApp).toHaveBeenCalledWith("settings");
+    expect(reader.calls.filter((call) => call.id === "data.propose")).toHaveLength(1);
   });
 });
 

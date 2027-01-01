@@ -10,7 +10,7 @@ import {
   SkeletonList,
   useFormat,
 } from "@koklo/ui";
-import { type ReactNode, useCallback, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { WindowBreadcrumb, type WindowCrumb } from "../components/window-breadcrumb.tsx";
 import { WindowSidebarSection } from "../components/window-sidebar-section.tsx";
 import { type ShellMessages, shellMessagesFor } from "../i18n.ts";
@@ -38,6 +38,13 @@ import {
   viewOf,
   type Words,
 } from "./pages.tsx";
+import {
+  ProposalNoticeView,
+  ProposalSideButton,
+  ProposeDialog,
+  proposingText,
+  useDeliverableProposal,
+} from "./proposal.tsx";
 import { useRead } from "./use-read.ts";
 import type { DeliverableKinds, DeliverableTranslate, DeliverableView } from "./view.ts";
 
@@ -48,8 +55,8 @@ export interface DeliverableWindowProps extends AppWindowProps {
   /** The section kinds the module draws (`diagram`, `summary`). */
   readonly kinds?: DeliverableKinds;
   /**
-   * `Proposer avec Koklo`: shown to a person who may write the deliverable, where the module gives it (KO-1305 plugs
-   * Koklo's proposal here).
+   * `Proposer avec Koklo` in place of the window's own (KO-1305): the window opens its choice dialog and calls
+   * `<module>.propose` when the deliverable has a proposal (the overview's `proposable`) and this is left out.
    */
   readonly onPropose?: () => void;
   /** Adds an item by hand to a section whose view names its `create` label (in the open group, or none). */
@@ -106,6 +113,14 @@ export function DeliverableWindow({
   const words: Words = { m, t, app, module: view.module };
   // The search swaps the page under the field while the person types: the field that comes with it keeps the focus.
   const typing = useRef(false);
+  // Koklo's proposal (KO-1305): the dialog, the sidebar's button while Koklo writes, what it says when it is done.
+  const [choosing, setChoosing] = useState(false);
+  const proposal = useDeliverableProposal(
+    host,
+    call,
+    Boolean(data?.proposable && data.canWrite),
+    overview.reload,
+  );
 
   if (!canRead || overview.error === "kit.error.forbidden") {
     return (
@@ -142,19 +157,25 @@ export function DeliverableWindow({
   };
   const sectionTitle = (item: Section) => t(viewOf(view, item.id)?.title ?? item.id);
   const createLabel = section ? viewOf(view, section.id)?.create : undefined;
+  // `Proposer avec Koklo`: the module's own, else the window's dialog where the deliverable has a proposal.
+  const propose = !data.canWrite
+    ? undefined
+    : (onPropose ?? (data.proposable ? () => setChoosing(true) : undefined));
+  // `Écrire à la main`: the first section that adds an item by hand, in no group.
+  const byHandSection = onCreate
+    ? sections.find((item) => item.kind === "list" && viewOf(view, item.id)?.create)
+    : undefined;
+  const byHand =
+    data.canWrite && onCreate && byHandSection ? () => onCreate(byHandSection.id, null) : undefined;
+  const empty = data.items === 0 && data.sections.every((item) => item.groups === 0);
+  const onReview = hasApp(REVIEW_APP)
+    ? () => openApp(REVIEW_APP, `/deliverable/${view.deliverable}`)
+    : undefined;
   const openGroup = address.group && address.group !== DELIVERABLE_NO_GROUP ? address.group : null;
   const end: End = {
     status: statusOf(data, m, format.date),
     actions: (
       <>
-        {data.toReview > 0 && hasApp(REVIEW_APP) ? (
-          <Button size="sm" onClick={() => openApp(REVIEW_APP, `/deliverable/${view.deliverable}`)}>
-            {m["shell.deliverable.review"]({ count: data.toReview })}
-          </Button>
-        ) : null}
-        {data.canWrite && onPropose && data.items > 0 ? (
-          <ProposeButton words={words} onPropose={onPropose} quiet />
-        ) : null}
         {data.canWrite && onCreate && createLabel && section && !address.item && !address.query ? (
           <Button size="sm" icon="add" onClick={() => onCreate(section.id, openGroup)}>
             {t(createLabel)}
@@ -192,7 +213,9 @@ export function DeliverableWindow({
       words={words}
       end={end}
       nav={nav}
-      onPropose={onPropose}
+      onPropose={propose}
+      onByHand={byHand}
+      proposing={proposal.writing ? proposingText(words, proposal.run) : null}
       onEdit={onEdit}
       onAsk={() => openPanel("koklo")}
     />
@@ -208,6 +231,17 @@ export function DeliverableWindow({
       />
       <WindowSidebarSection
         label={m["shell.deliverable.sections"]({ app })}
+        lead={
+          <ProposalSideButton
+            words={words}
+            writing={proposal.writing}
+            run={proposal.run}
+            toReview={data.toReview}
+            onReview={onReview}
+            // The empty app's welcome offers it already: one Koklo button at a time.
+            onPropose={empty ? undefined : propose}
+          />
+        }
         hideLabel
         entries={sections.map((item) => {
           const open = item.id === section?.id;
@@ -243,8 +277,35 @@ export function DeliverableWindow({
           />
         ) : null}
         {overview.error ? <Failed words={words} onRetry={overview.reload} /> : null}
+        {proposal.notice ? (
+          <ProposalNoticeView
+            words={words}
+            notice={proposal.notice}
+            onDismiss={proposal.dismiss}
+            onRetry={() => setChoosing(true)}
+            onSettings={() => openApp("settings")}
+          />
+        ) : null}
         {page}
       </Page>
+      <ProposeDialog
+        open={choosing}
+        onOpenChange={setChoosing}
+        words={words}
+        propose={view.propose}
+        onStart={(depth, instruction) => {
+          setChoosing(false);
+          void proposal.start(depth, instruction);
+        }}
+        onByHand={
+          byHand
+            ? () => {
+                setChoosing(false);
+                byHand();
+              }
+            : undefined
+        }
+      />
     </>
   );
 }
@@ -335,29 +396,48 @@ function statusOf(
   return null;
 }
 
-function ProposeButton({
+/**
+ * The empty app's welcome (board FinDonnees' empty state): it is never a blank page. Whoever may write chooses Koklo's
+ * proposal or writing by hand; while Koklo writes, it says so.
+ */
+function Welcome({
   words,
+  canWrite,
   onPropose,
-  quiet = false,
+  onByHand,
+  proposing,
 }: {
   words: Words;
-  onPropose(): void;
-  quiet?: boolean;
+  canWrite: boolean;
+  onPropose: (() => void) | undefined;
+  onByHand: (() => void) | undefined;
+  proposing: string | null;
 }) {
-  return quiet ? (
-    <Button
-      size="sm"
-      variant="quiet"
-      className="ko-button--koklo-text"
-      icon="auto_awesome"
-      onClick={onPropose}
-    >
-      {words.m["shell.deliverable.propose"]()}
-    </Button>
-  ) : (
-    <Button variant="koklo" icon="auto_awesome" onClick={onPropose}>
-      {words.m["shell.deliverable.propose"]()}
-    </Button>
+  const { m, app } = words;
+  return (
+    <EmptyState
+      title={m["shell.deliverable.empty"]({ app })}
+      description={
+        proposing ??
+        (canWrite ? m["shell.deliverable.emptyHint"]() : m["shell.deliverable.emptyReadOnly"]())
+      }
+      actions={
+        canWrite && !proposing && (onPropose || onByHand) ? (
+          <>
+            {onPropose ? (
+              <Button variant="koklo" icon="auto_awesome" onClick={onPropose}>
+                {m["shell.deliverable.propose"]()}
+              </Button>
+            ) : null}
+            {onByHand ? (
+              <Button icon="edit" onClick={onByHand}>
+                {m["shell.deliverable.writeByHand"]()}
+              </Button>
+            ) : null}
+          </>
+        ) : null
+      }
+    />
   );
 }
 
@@ -377,6 +457,8 @@ function SectionPage({
   end,
   nav,
   onPropose,
+  onByHand,
+  proposing,
   onEdit,
   onAsk,
 }: {
@@ -394,6 +476,9 @@ function SectionPage({
   end: End;
   nav: Navigation;
   onPropose: (() => void) | undefined;
+  onByHand: (() => void) | undefined;
+  /** What Koklo does now (`Koklo propose… 3 / 6`); null while it writes nothing. */
+  proposing: string | null;
   onEdit: DeliverableWindowProps["onEdit"];
   onAsk(): void;
 }) {
@@ -413,6 +498,21 @@ function SectionPage({
   const group = address.group;
   const list = { host, call, section, shown, words, end };
 
+  // An empty deliverable welcomes the person on every section, its diagram too: never a blank page.
+  if (overview.items === 0 && overview.sections.every((item) => item.groups === 0)) {
+    return (
+      <>
+        {head}
+        <Welcome
+          words={words}
+          canWrite={overview.canWrite}
+          onPropose={onPropose}
+          onByHand={onByHand}
+          proposing={proposing}
+        />
+      </>
+    );
+  }
   if (section.kind !== "list") {
     const Kind = kinds[section.kind];
     return (
@@ -432,26 +532,6 @@ function SectionPage({
         ) : (
           <EmptyState title={m["shell.deliverable.kindMissing"]()} />
         )}
-      </>
-    );
-  }
-  if (overview.items === 0 && overview.sections.every((item) => item.groups === 0)) {
-    return (
-      <>
-        {head}
-        <EmptyState
-          title={m["shell.deliverable.empty"]({ app })}
-          description={
-            overview.canWrite
-              ? m["shell.deliverable.emptyHint"]()
-              : m["shell.deliverable.emptyReadOnly"]()
-          }
-          actions={
-            overview.canWrite && onPropose ? (
-              <ProposeButton words={words} onPropose={onPropose} />
-            ) : null
-          }
-        />
       </>
     );
   }
