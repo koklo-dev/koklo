@@ -117,13 +117,22 @@ export {
 } from "./migrate/index.ts";
 export {
   emitMockup,
+  emitMockupDocument,
+  MOCKUP_DOCUMENT_FILE,
+  MOCKUP_DOCUMENT_MAX_BYTES,
   MOCKUP_DRAWERS,
   MOCKUP_FILE,
   type Mockup,
+  type MockupDocument,
+  MockupDocumentSchema,
   type MockupDrawer,
   MockupSchema,
+  mockupDocumentKeyOf,
+  mockupDocumentPathOf,
   mockupPathOf,
   parseMockup,
+  parseMockupDocument,
+  utf8Bytes,
 } from "./mockup.ts";
 export { parseAdrMarkdown } from "./parse/adr-markdown.ts";
 export { parseFeatureMarkdown } from "./parse/feature-markdown.ts";

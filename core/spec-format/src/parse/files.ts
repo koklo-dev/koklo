@@ -24,12 +24,12 @@ type FileResult = { ok: true; value: unknown; id?: string } | { ok: false; issue
 
 function checkVersion(path: string, data: unknown): Issue | undefined {
   if (data === null || typeof data !== "object" || !("spec_version" in data)) return undefined;
-  if ([1, 2, 3, 4].includes(data.spec_version as number)) return undefined;
-  const message = `Version de spec non prise en charge : ${JSON.stringify(data.spec_version)} (les versions 1, 2, 3 et 4 le sont).`;
+  if ([1, 2, 3, 4, 5].includes(data.spec_version as number)) return undefined;
+  const message = `Version de spec non prise en charge : ${JSON.stringify(data.spec_version)} (les versions 1, 2, 3, 4 et 5 le sont).`;
   return structIssue("STRUCT_UNSUPPORTED_SPEC_VERSION", path, message, "/spec_version");
 }
 
-/** Entity schemas of the format, read from the manifest: 2 for `spec_version` 2, 3 or 4, otherwise 1 (absent, invalid or refused further on). */
+/** Entity schemas of the format, read from the manifest: 2 for `spec_version` 2, 3, 4 or 5, otherwise 1 (absent, invalid or refused further on). */
 function specVersionOf(files: readonly SpecFile[]): SpecVersion {
   const manifest = files.find((file) => file.path === "koklo.project.yaml");
   const loaded = manifest ? loadYaml(manifest.path, manifest.content) : undefined;
@@ -37,7 +37,7 @@ function specVersionOf(files: readonly SpecFile[]): SpecVersion {
   return data !== null &&
     typeof data === "object" &&
     "spec_version" in data &&
-    (data.spec_version === 2 || data.spec_version === 3 || data.spec_version === 4)
+    [2, 3, 4, 5].includes(data.spec_version as number)
     ? 2
     : 1;
 }
