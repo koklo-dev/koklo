@@ -46,7 +46,10 @@ type Load<T> =
   | { readonly kind: "read"; readonly data: T };
 
 /** A read of the host that follows the project's changes (`onChanged`); `key` undefined reads nothing. */
-export function useRead<T>(key: string | undefined, read: () => Promise<T>): Load<T> & { reload(): void } {
+export function useRead<T>(
+  key: string | undefined,
+  read: () => Promise<T>,
+): Load<T> & { reload(): void } {
   const { onChanged } = useModuleHost();
   const [state, setState] = useState<{ key: string; load: Load<T> }>();
   const latest = useRef(0);
@@ -560,7 +563,10 @@ export function DrawingCard({
           </div>
         </div>
         {drawing.retouch ? (
-          <p data-drawing-retouch="" style={{ ...NOTE, marginBlockStart: 10, overflowWrap: "anywhere" }}>
+          <p
+            data-drawing-retouch=""
+            style={{ ...NOTE, marginBlockStart: 10, overflowWrap: "anywhere" }}
+          >
             {m["mockups.drawing.retouch"]({ request: drawing.retouch.request })}
           </p>
         ) : null}

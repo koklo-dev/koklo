@@ -320,152 +320,152 @@ export async function kokloDrawing(
   input: KokloDrawInput,
   retouch?: KokloRetouch,
 ): Promise<Prepared> {
-    await refuseClient(ctx);
-    if (input.documents) {
-      const documents = Object.fromEntries(
-        SUPPORT_IDS.flatMap((id) => {
-          const html = input.documents?.[id];
-          return typeof html === "string" ? [[id, html]] : [];
-        }),
-      );
-      return {
-        documents,
-        drawnBy: await callerDrawer(ctx),
-        session: null,
-        retried: false,
-        summary: "",
-        notices: [],
-      };
-    }
-    // Koklo's own door is a model run already: Koklo draws in its conversation and passes the documents.
-    if (isKoklo(ctx)) {
-      throw new Invalid({
-        key: "kit.error.agentNested",
-        message: "Koklo's door never nests a model run: pass the documents you drew.",
-      });
-    }
-    const opened = await ctx.call<DrawingRead>("mockups.startDrawing", {
-      projectId: input.projectId,
-      screenId: input.screenId,
-      drawer: "koklo",
-      ...(retouch ? { retouch: { request: retouch.request, element: retouch.element } } : {}),
-    });
-    // The steps are stored as the person reads them, in their language, as a local agent reports its own: the module's
-    // own catalog, which the platform's translator does not hold.
-    const m = bindMessages(mockupsMessages, ctx.locale);
-    let steps: Step[] = [];
-    const report = async (next: Step[], failed = false) => {
-      // A step is a line of at most 120 characters (`mockups.reportDrawing`).
-      steps = next.map((step) =>
-        step.label.length > 120 ? { ...step, label: `${step.label.slice(0, 119)}…` } : step,
-      );
-      await ctx.call("mockups.reportDrawing", {
-        projectId: input.projectId,
-        drawingId: opened.id,
-        steps,
-        failed,
-      });
+  await refuseClient(ctx);
+  if (input.documents) {
+    const documents = Object.fromEntries(
+      SUPPORT_IDS.flatMap((id) => {
+        const html = input.documents?.[id];
+        return typeof html === "string" ? [[id, html]] : [];
+      }),
+    );
+    return {
+      documents,
+      drawnBy: await callerDrawer(ctx),
+      session: null,
+      retried: false,
+      summary: "",
+      notices: [],
     };
-    try {
-      const [brief, charte] = await Promise.all([
-        ctx.call<BriefRead>("design.brief", {
-          projectId: input.projectId,
-          screenId: input.screenId,
-        }),
-        charteOf(ctx),
-      ]);
-      const [features, neighbours] = await Promise.all([
-        featuresOf(ctx, brief),
-        neighboursOf(ctx, input.screenId),
-      ]);
-      const supports = brief.supports.map((support) => support.id);
-      const drawnSupports = supports.length > 0 ? supports : (["phone", "desktop"] as SupportId[]);
-      const drawBrief: DrawBrief = {
-        sheet: sheetOf(brief),
-        charte,
-        features,
-        supports: brief.supports.map(({ id, width }) => ({ id, width })),
-        neighbours,
-      };
-      const read = readSteps(m, drawBrief, brief.system?.state === "validated");
-      const drawLabel = retouch
-        ? m["mockups.koklo.stepRetouch"]({
-            revision: retouch.revision,
-            supports: supportsLine(m, drawnSupports),
-          })
-        : m["mockups.koklo.stepDraw"]({ supports: supportsLine(m, drawnSupports) });
-      const checkLabel = m["mockups.koklo.stepCheck"]();
+  }
+  // Koklo's own door is a model run already: Koklo draws in its conversation and passes the documents.
+  if (isKoklo(ctx)) {
+    throw new Invalid({
+      key: "kit.error.agentNested",
+      message: "Koklo's door never nests a model run: pass the documents you drew.",
+    });
+  }
+  const opened = await ctx.call<DrawingRead>("mockups.startDrawing", {
+    projectId: input.projectId,
+    screenId: input.screenId,
+    drawer: "koklo",
+    ...(retouch ? { retouch: { request: retouch.request, element: retouch.element } } : {}),
+  });
+  // The steps are stored as the person reads them, in their language, as a local agent reports its own: the module's
+  // own catalog, which the platform's translator does not hold.
+  const m = bindMessages(mockupsMessages, ctx.locale);
+  let steps: Step[] = [];
+  const report = async (next: Step[], failed = false) => {
+    // A step is a line of at most 120 characters (`mockups.reportDrawing`).
+    steps = next.map((step) =>
+      step.label.length > 120 ? { ...step, label: `${step.label.slice(0, 119)}…` } : step,
+    );
+    await ctx.call("mockups.reportDrawing", {
+      projectId: input.projectId,
+      drawingId: opened.id,
+      steps,
+      failed,
+    });
+  };
+  try {
+    const [brief, charte] = await Promise.all([
+      ctx.call<BriefRead>("design.brief", {
+        projectId: input.projectId,
+        screenId: input.screenId,
+      }),
+      charteOf(ctx),
+    ]);
+    const [features, neighbours] = await Promise.all([
+      featuresOf(ctx, brief),
+      neighboursOf(ctx, input.screenId),
+    ]);
+    const supports = brief.supports.map((support) => support.id);
+    const drawnSupports = supports.length > 0 ? supports : (["phone", "desktop"] as SupportId[]);
+    const drawBrief: DrawBrief = {
+      sheet: sheetOf(brief),
+      charte,
+      features,
+      supports: brief.supports.map(({ id, width }) => ({ id, width })),
+      neighbours,
+    };
+    const read = readSteps(m, drawBrief, brief.system?.state === "validated");
+    const drawLabel = retouch
+      ? m["mockups.koklo.stepRetouch"]({
+          revision: retouch.revision,
+          supports: supportsLine(m, drawnSupports),
+        })
+      : m["mockups.koklo.stepDraw"]({ supports: supportsLine(m, drawnSupports) });
+    const checkLabel = m["mockups.koklo.stepCheck"]();
+    await report([
+      ...read,
+      { label: drawLabel, state: "current" },
+      { label: checkLabel, state: "next" },
+    ]);
+    const schema = drawSchemaOf(drawnSupports);
+    const sources = drawSources(drawBrief);
+    const ask = async (replaces?: string) => {
+      const outcome = await askKoklo(ctx, {
+        module: "mockups",
+        instructions: drawInstructions,
+        schema,
+        request: retouch ? retouch.request : input.direction,
+        ...(input.depth ? { depth: input.depth } : {}),
+        sources,
+        ...(replaces ? { replaces } : {}),
+        size: "document",
+      });
+      if (outcome.status === "refused") {
+        throw new Invalid({ key: outcome.messageKey, message: "An AI key was pasted" });
+      }
+      return { drawing: drawingOf(outcome.output, drawnSupports), notices: outcome.notices };
+    };
+    const first = await ask(retouch ? retouchData(retouch) : undefined);
+    if (!first.drawing) {
+      throw new Invalid({
+        key: "mockups.error.drawingInvalid",
+        message: "Koklo's answer is not one HTML document per support.",
+      });
+    }
+    let drawing: Drawing = first.drawing;
+    let notices = [...first.notices];
+    let retried = false;
+    const findings = fixableFindings(checkOf(drawing, brief, charte));
+    if (findings.length > 0) {
+      // One retry with the check's findings; a second answer out of shape keeps the first drawing.
+      retried = true;
       await report([
         ...read,
-        { label: drawLabel, state: "current" },
-        { label: checkLabel, state: "next" },
+        { label: drawLabel, state: "done" },
+        { label: checkLabel, state: "done" },
+        {
+          label: m["mockups.koklo.stepRetry"]({ count: findings.length }),
+          state: "current",
+        },
       ]);
-      const schema = drawSchemaOf(drawnSupports);
-      const sources = drawSources(drawBrief);
-      const ask = async (replaces?: string) => {
-        const outcome = await askKoklo(ctx, {
-          module: "mockups",
-          instructions: drawInstructions,
-          schema,
-          request: retouch ? retouch.request : input.direction,
-          ...(input.depth ? { depth: input.depth } : {}),
-          sources,
-          ...(replaces ? { replaces } : {}),
-          size: "document",
-        });
-        if (outcome.status === "refused") {
-          throw new Invalid({ key: outcome.messageKey, message: "An AI key was pasted" });
-        }
-        return { drawing: drawingOf(outcome.output, drawnSupports), notices: outcome.notices };
-      };
-      const first = await ask(retouch ? retouchData(retouch) : undefined);
-      if (!first.drawing) {
-        throw new Invalid({
-          key: "mockups.error.drawingInvalid",
-          message: "Koklo's answer is not one HTML document per support.",
-        });
+      const second = await ask(retryData(drawing, findings));
+      if (second.drawing) {
+        drawing = second.drawing;
+        notices = [...new Set([...notices, ...second.notices])];
       }
-      let drawing: Drawing = first.drawing;
-      let notices = [...first.notices];
-      let retried = false;
-      const findings = fixableFindings(checkOf(drawing, brief, charte));
-      if (findings.length > 0) {
-        // One retry with the check's findings; a second answer out of shape keeps the first drawing.
-        retried = true;
-        await report([
-          ...read,
-          { label: drawLabel, state: "done" },
-          { label: checkLabel, state: "done" },
-          {
-            label: m["mockups.koklo.stepRetry"]({ count: findings.length }),
-            state: "current",
-          },
-        ]);
-        const second = await ask(retryData(drawing, findings));
-        if (second.drawing) {
-          drawing = second.drawing;
-          notices = [...new Set([...notices, ...second.notices])];
-        }
-        checkOf(drawing, brief, charte);
-      }
-      await report(steps.map((step) => ({ ...step, state: "done" as const })));
-      return {
-        documents: drawing.documents,
-        drawnBy: { kind: "koklo", name: "Koklo" },
-        session: { id: opened.id, steps },
-        retried,
-        summary: drawing.summary,
-        notices: notices.map((key) => ctx.t(key)),
-      };
-    } catch (error) {
-      // The session ends as failed and the screen stays as it was; the person reads why from the error.
-      await report(
-        steps.length > 0 ? steps : [{ label: m["mockups.koklo.stepFailed"](), state: "done" }],
-        true,
-      ).catch(() => undefined);
-      throw error;
+      checkOf(drawing, brief, charte);
     }
+    await report(steps.map((step) => ({ ...step, state: "done" as const })));
+    return {
+      documents: drawing.documents,
+      drawnBy: { kind: "koklo", name: "Koklo" },
+      session: { id: opened.id, steps },
+      retried,
+      summary: drawing.summary,
+      notices: notices.map((key) => ctx.t(key)),
+    };
+  } catch (error) {
+    // The session ends as failed and the screen stays as it was; the person reads why from the error.
+    await report(
+      steps.length > 0 ? steps : [{ label: m["mockups.koklo.stepFailed"](), state: "done" }],
+      true,
+    ).catch(() => undefined);
+    throw error;
   }
+}
 
 /** Saves what Koklo drew (the `run` of `mockups.draw` and `mockups.askRetouch`) and ends its session as pushed. */
 export async function saveKokloDrawing(
@@ -473,61 +473,61 @@ export async function saveKokloDrawing(
   input: { readonly projectId: string; readonly screenId: string },
   prepared: Prepared,
 ): Promise<DrawRead> {
-    const { documents, drawnBy, session, retried, summary, notices } = prepared;
-    await refuseClient(ctx);
-    if (session) {
-      // Read again in the write's transaction: someone may have relaunched or abandoned it while Koklo drew.
-      const [row] = await ctx.db.select(mockupsDrawings, {
-        where: { id: session.id, projectId: input.projectId },
+  const { documents, drawnBy, session, retried, summary, notices } = prepared;
+  await refuseClient(ctx);
+  if (session) {
+    // Read again in the write's transaction: someone may have relaunched or abandoned it while Koklo drew.
+    const [row] = await ctx.db.select(mockupsDrawings, {
+      where: { id: session.id, projectId: input.projectId },
+    });
+    if (row?.state !== "running") {
+      throw new Conflict({
+        key: "mockups.error.drawingEnded",
+        params: { id: input.screenId },
+        message: `The drawing of ${input.screenId} was ended while Koklo drew it.`,
       });
-      if (row?.state !== "running") {
-        throw new Conflict({
-          key: "mockups.error.drawingEnded",
-          params: { id: input.screenId },
-          message: `The drawing of ${input.screenId} was ended while Koklo drew it.`,
-        });
-      }
     }
-    let saved: Awaited<ReturnType<typeof saveMockup>>;
-    try {
-      saved = await saveMockup(ctx, { screen: input.screenId, documents, drawnBy });
-    } catch (error) {
-      // This transaction rolls back: the session ends as failed in its own, and the screen stays as it was (KO-1236
-      // aside: `design.markScreenDrawn` runs in its own transaction too).
-      if (session) {
-        await ctx
-          .call("mockups.reportDrawing", {
-            projectId: input.projectId,
-            drawingId: session.id,
-            steps: session.steps,
-            failed: true,
-          })
-          .catch(() => undefined);
-      }
-      throw error;
-    }
-    if (session) {
-      const [ended] = await ctx.db.update(
-        mockupsDrawings,
-        { id: session.id },
-        { state: "pushed", endedAt: new Date() },
-      );
-      if (ended) await emitChanged(ctx, ended);
-    }
-    return {
-      screen: saved.screen,
-      revision: saved.revision,
-      supports: saved.supports,
-      removed: saved.removed,
-      previousState: saved.previousState,
-      check: checkOut(saved.check) ?? { lines: [] },
-      drawing: session?.id ?? null,
-      drawnBy,
-      retried,
-      summary,
-      notices: [...notices],
-    };
   }
+  let saved: Awaited<ReturnType<typeof saveMockup>>;
+  try {
+    saved = await saveMockup(ctx, { screen: input.screenId, documents, drawnBy });
+  } catch (error) {
+    // This transaction rolls back: the session ends as failed in its own, and the screen stays as it was (KO-1236
+    // aside: `design.markScreenDrawn` runs in its own transaction too).
+    if (session) {
+      await ctx
+        .call("mockups.reportDrawing", {
+          projectId: input.projectId,
+          drawingId: session.id,
+          steps: session.steps,
+          failed: true,
+        })
+        .catch(() => undefined);
+    }
+    throw error;
+  }
+  if (session) {
+    const [ended] = await ctx.db.update(
+      mockupsDrawings,
+      { id: session.id },
+      { state: "pushed", endedAt: new Date() },
+    );
+    if (ended) await emitChanged(ctx, ended);
+  }
+  return {
+    screen: saved.screen,
+    revision: saved.revision,
+    supports: saved.supports,
+    removed: saved.removed,
+    previousState: saved.previousState,
+    check: checkOut(saved.check) ?? { lines: [] },
+    drawing: session?.id ?? null,
+    drawnBy,
+    retried,
+    summary,
+    notices: [...notices],
+  };
+}
 
 export const drawMockup = defineOperation({
   id: "mockups.draw",

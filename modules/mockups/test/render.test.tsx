@@ -557,7 +557,12 @@ describe("retouching a drawn screen (KO-807, board FinMaquettesRetouche)", () =>
   });
 
   it("has Koklo draw the retouch from the current revision, for the element selected", async () => {
-    const asked = vi.fn(() => ({ screen: "S-05", drawer: "koklo", drawing: null, drawn: { revision: 3 } }));
+    const asked = vi.fn(() => ({
+      screen: "S-05",
+      drawer: "koklo",
+      drawing: null,
+      drawn: { revision: 3 },
+    }));
     const { view, user, call } = open(
       { check: checkOut(S05_CHECK) },
       {
@@ -580,7 +585,10 @@ describe("retouching a drawn screen (KO-807, board FinMaquettesRetouche)", () =>
     expect((screen.getByRole("combobox", { name: "Agent" }) as HTMLSelectElement).value).toBe(
       "koklo",
     );
-    await user.type(screen.getByRole("textbox", { name: "Ou décrivez la retouche à l’agent" }), "Plus haut");
+    await user.type(
+      screen.getByRole("textbox", { name: "Ou décrivez la retouche à l’agent" }),
+      "Plus haut",
+    );
     await user.click(screen.getByRole("button", { name: "Envoyer à l’agent" }));
     expect(call).toHaveBeenCalledWith("mockups.askRetouch", {
       projectId: "p1",

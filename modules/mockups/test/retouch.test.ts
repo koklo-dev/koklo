@@ -10,12 +10,7 @@ import {
 } from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
 import { S05_DESKTOP, S05_PHONE } from "../src/demo/fin-mockups.ts";
-import {
-  componentStyle,
-  elementIn,
-  retouchData,
-  retouchDocument,
-} from "../src/domain/retouch.ts";
+import { componentStyle, elementIn, retouchData, retouchDocument } from "../src/domain/retouch.ts";
 import { sanitizeDocument } from "../src/domain/sanitize.ts";
 import { reportDrawing, startDrawing } from "../src/operations/drawings.ts";
 import { askRetouch, retouchMockup } from "../src/operations/retouch.ts";
@@ -105,13 +100,13 @@ describe("a retouch by hand, in a document (KO-807)", () => {
     ]);
     const out = retouchDocument(S05_PHONE, "cta", {
       component: { name: "Bouton secondaire", style },
-      marginTop: 32,
+      marginAbove: 32,
     });
     const html = out.kind === "changed" ? out.html : "";
     expect(html).toContain('data-component="Bouton secondaire"');
     expect(html).toMatch(/style="background: #FBF6F1;.*padding-inline: 20px; margin-top: 32px"/);
     // A margin set again replaces the one before; a component taken away drops its name.
-    const again = retouchDocument(html, "cta", { marginTop: 8, component: null });
+    const again = retouchDocument(html, "cta", { marginAbove: 8, component: null });
     const next = again.kind === "changed" ? again.html : "";
     expect(next).not.toContain("margin-top: 32px");
     expect(next).toContain("margin-top: 8px");
@@ -131,12 +126,7 @@ type Row = Record<string, unknown> & { id: string };
 
 /** S-05 drawn on phone and desktop (version 2, board FinMaquettes), the Design answering; `state` is the screen's. */
 function contextOf(
-  options: {
-    state?: string;
-    drawn?: boolean;
-    answers?: unknown[];
-    actor?: "awa" | "client";
-  } = {},
+  options: { state?: string; drawn?: boolean; answers?: unknown[]; actor?: "awa" | "client" } = {},
 ) {
   const rows: Row[] = [];
   const spec: { kind: string; key: string; version: number; data: Record<string, unknown> }[] =
@@ -207,7 +197,12 @@ function contextOf(
       case "design.markScreenDrawn":
         return { previous: options.state ?? "to_review", state: "to_review", changed: true };
       case "functional.get":
-        return { feature: { title: "Coordonnées", criteria: [1, 2, 3, 4].map(String).map((text) => ({ text })) } };
+        return {
+          feature: {
+            title: "Coordonnées",
+            criteria: [1, 2, 3, 4].map(String).map((text) => ({ text })),
+          },
+        };
       case "mockups.screens":
         return { journeys: [] };
       case "agents.listTokens":
@@ -278,12 +273,14 @@ function contextOf(
 }
 
 const retouch = (ctx: OperationContext, input: Record<string, unknown>) =>
-  runOperation(retouchMockup, { projectId: PROJECT, screenId: "S-05", element: "cta", ...input }, ctx);
+  runOperation(
+    retouchMockup,
+    { projectId: PROJECT, screenId: "S-05", element: "cta", ...input },
+    ctx,
+  );
 
-const htmlOf = (
-  spec: ReturnType<typeof contextOf>["spec"],
-  support: string,
-): string => String(spec.find((item) => item.key === `S-05/${support}`)?.data.html ?? "");
+const htmlOf = (spec: ReturnType<typeof contextOf>["spec"], support: string): string =>
+  String(spec.find((item) => item.key === `S-05/${support}`)?.data.html ?? "");
 
 describe("mockups.retouch (KO-807)", () => {
   it("saves version 3 with the new text on phone and desktop, retouched by Awa, checked again", async () => {
@@ -324,7 +321,7 @@ describe("mockups.retouch (KO-807)", () => {
     expect(htmlOf(reminder.spec, "desktop")).toBe(S05_DESKTOP);
 
     const margin = contextOf();
-    const moved = await retouch(margin.ctx, { marginTop: 32, support: "phone" });
+    const moved = await retouch(margin.ctx, { marginAbove: 32, support: "phone" });
     expect(moved.changed).toEqual(["phone"]);
     expect(htmlOf(margin.spec, "phone")).toContain("margin-top: 32px");
   });
@@ -408,7 +405,12 @@ describe("mockups.askRetouch (KO-807)", () => {
   it("has Koklo draw version 3 from the current one, with the request", async () => {
     const retouched = S05_PHONE.replace("margin-top: 24px", "margin-top: 24px; position: sticky");
     const { ctx, rows, spec, requests } = contextOf({
-      answers: [{ documents: { phone: retouched, desktop: S05_DESKTOP }, summary: "Le bouton reste en bas." }],
+      answers: [
+        {
+          documents: { phone: retouched, desktop: S05_DESKTOP },
+          summary: "Le bouton reste en bas.",
+        },
+      ],
     });
     const out = await ask(ctx, { drawer: "koklo" });
     expect(out.drawer).toBe("koklo");

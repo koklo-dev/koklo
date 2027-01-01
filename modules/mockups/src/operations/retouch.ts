@@ -8,8 +8,8 @@
  */
 import { Conflict, defineOperation, Invalid, NotFound, type OperationContext, z } from "@koklo/kit";
 import {
-  componentStyle,
   type ComponentLook,
+  componentStyle,
   type RetouchChange,
   type RetouchComponent,
   retouchDocument,
@@ -20,13 +20,7 @@ import { SUPPORT_IDS, type SupportId } from "../domain/screens.ts";
 import { DOCUMENT_KIND, documentKeyOf, MOCKUP_KIND } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import { CheckLineOut, checkOut } from "./check.ts";
-import {
-  callerDrawer,
-  DrawOut,
-  kokloDrawing,
-  type Prepared,
-  saveKokloDrawing,
-} from "./draw.ts";
+import { callerDrawer, DrawOut, kokloDrawing, type Prepared, saveKokloDrawing } from "./draw.ts";
 import { Documents, DrawingOut, openDrawing, ScreenId } from "./drawings.ts";
 import { refuseClient } from "./screens.ts";
 
@@ -100,7 +94,7 @@ export type RetouchRead = z.infer<typeof RetouchOut>;
 export const retouchMockup = defineOperation({
   id: "mockups.retouch",
   summary:
-    'Retouches an element of a screen\'s mockup by hand (KO-807, the Retouche tab): the element is the one whose data-k is `element` (see mockups.mockup); give its new `text` (an input\'s value; refused for an element holding several texts), the `component` of the design system it now is (a name of design.system\'s components, written as data-component and drawn with the component\'s look when the charte sets one; null takes it away), and/or its `marginTop` in CSS px on `support` (left out: every support). The text and the component change on every support whose document holds the element. It saves a new revision "retouched by" the caller (sanitized, Koklo\'s check run again) and sets the screen back to "to review", a screen with the client or validated included: she validates the new revision again. `revision` is the revision you read: if another was saved since, nothing is written. Refused when no support holds the element or nothing changes. Team only; needs design.write.',
+    "Retouches an element of a screen's mockup by hand (KO-807, the Retouche tab): the element is the one whose data-k is `element` (see mockups.mockup); give its new `text` (an input's value; refused for an element holding several texts), the `component` of the design system it now is (a name of design.system's components, written as data-component and drawn with the component's look when the charte sets one; null takes it away), and/or its `marginAbove` in CSS px on `support` (left out: every support). The text and the component change on every support whose document holds the element. It saves a new revision \"retouched by\" the caller (sanitized, Koklo's check run again) and sets the screen back to \"to review\", a screen with the client or validated included: she validates the new revision again. `revision` is the revision you read: if another was saved since, nothing is written. Refused when no support holds the element or nothing changes. Team only; needs design.write.",
   permission: "design.write",
   effect: "write",
   input: z
@@ -110,14 +104,16 @@ export const retouchMockup = defineOperation({
       element: ElementKey,
       text: z.string().max(500).optional(),
       component: z.string().trim().min(1).max(80).nullable().optional(),
-      marginTop: z.number().int().min(0).max(400).optional(),
+      marginAbove: z.number().int().min(0).max(400).optional(),
       /** The support the margin is set on; left out, every support holding the element. */
       support: Support.optional(),
       revision: z.number().int().min(1).optional(),
     })
     .refine(
       (input) =>
-        input.text !== undefined || input.component !== undefined || input.marginTop !== undefined,
+        input.text !== undefined ||
+        input.component !== undefined ||
+        input.marginAbove !== undefined,
       { message: "Give a text, a component or a margin above.", path: ["text"] },
     ),
   output: RetouchOut,
@@ -145,8 +141,8 @@ export const retouchMockup = defineOperation({
       const change: RetouchChange = {
         text: input.text,
         component,
-        marginTop:
-          input.support === undefined || input.support === support ? input.marginTop : undefined,
+        marginAbove:
+          input.support === undefined || input.support === support ? input.marginAbove : undefined,
       };
       const outcome = retouchDocument(html, input.element, change);
       if (outcome.kind === "missing") continue;
