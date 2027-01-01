@@ -24,11 +24,13 @@ import { mockupsMessages } from "../../messages.ts";
 import type { DrawingRead } from "../../operations/drawings.ts";
 import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
+import type { KeyedElement } from "../render/layout.ts";
 import { useLayoutProbe } from "../render/layout-probe.tsx";
 import { AgentBrief, AgentLaunch, DrawingCard, useDrawing, useKokloDraw } from "./agent-tab.tsx";
 import { Canvas, type MockupState, ScreenBar, ScreenPicker } from "./canvas.tsx";
 import { CheckCard, type CheckTarget } from "./check-card.tsx";
-import { PANE_WIDTH, ScreenPane } from "./pane.tsx";
+import { PANE_WIDTH, ScreenPane, type Tab } from "./pane.tsx";
+import { elementName, RetouchTab } from "./retouch-tab.tsx";
 import { ReviewActions, ReviewHeader } from "./review-tab.tsx";
 import { CENTER, LEAD, TITLE } from "./styles.ts";
 import { clientWord, type Messages, stateWord, supportName } from "./words.ts";
@@ -256,7 +258,7 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(mockupsMessages, locale), [locale]);
   const { openApp } = useShell();
-  const { changed } = useModuleHost();
+  const { changed, can } = useModuleHost();
   const { read, reload } = useScreens();
   const { ref, narrow } = useNarrow();
   const data = read.kind === "read" ? read.data : undefined;
@@ -347,6 +349,30 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
     );
     return probe.links(shown).filter((link) => known.has(link.goto));
   }, [playing, shown, probe.layout, probe.links, data]);
+  // The pane's tab, and the element selected on the canvas in the Retouche tab (KO-807), for this screen only.
+  const [tab, setTab] = useState<Tab>("agent");
+  const [picked, setPicked] = useState<{ screen: string; key: string } | null>(null);
+  useEffect(() => {
+    if (screen?.id) setTab("agent");
+  }, [screen?.id]);
+  const selected = picked && picked.screen === screen?.id ? picked.key : null;
+  // The elements of each page drawn, read from the hidden copies when the Retouche tab opens, once they are laid out.
+  const elementsBy = useMemo(() => {
+    if (tab !== "retouch" || probe.layout.kind === "measuring") {
+      return new Map<SupportId, KeyedElement[]>();
+    }
+    return new Map(drawn.map((item) => [item.support, probe.elements(item.support)]));
+  }, [tab, probe.layout, probe.elements, drawn]);
+  const holding = selected
+    ? drawn
+        .map((item) => item.support)
+        .filter((id) => elementsBy.get(id)?.some((element) => element.key === selected))
+    : [];
+  const selectedElement = selected
+    ? (elementsBy.get(shown)?.find((element) => element.key === selected) ??
+      holding.flatMap((id) => elementsBy.get(id)?.filter((element) => element.key === selected) ?? [])[0] ??
+      null)
+    : null;
   const play = (on: boolean) => {
     setPlaying(on);
     if (on) announce(m["mockups.play.hint"]());
@@ -424,6 +450,31 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
         screen={screen}
         client={client}
         inline={narrow.pane}
+        tab={tab}
+        onTab={setTab}
+        retouch={
+          mockup.kind === "read" ? (
+            <RetouchTab
+              screen={screen}
+              client={client}
+              mockup={mockup.data}
+              element={selectedElement}
+              holding={holding}
+              support={shown}
+              koklo={koklo.state}
+              onKoklo={(request, element) => {
+                koklo.draw(screen.id, { request, element });
+                setTab("agent");
+              }}
+              onSaved={drawingChanged}
+              onAsked={() => {
+                drawingChanged();
+                setTab("agent");
+              }}
+              m={m}
+            />
+          ) : undefined
+        }
         agent={
           shownDrawing ? (
             <DrawingCard
@@ -506,6 +557,16 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           inline={narrow.pane}
           outlines={playing ? [] : outlines}
           play={playing ? { links, onGo: go } : null}
+          select={
+            tab === "retouch" && !playing && !shownDrawing && can("design.write")
+              ? {
+                  elements: elementsBy.get(shown) ?? [],
+                  selected,
+                  onSelect: (key) => setPicked({ screen: screen.id, key }),
+                  nameOf: (element) => elementName(m, element),
+                }
+              : null
+          }
           m={m}
         />
         {probe.probes}

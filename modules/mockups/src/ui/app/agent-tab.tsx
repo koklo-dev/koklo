@@ -46,7 +46,7 @@ type Load<T> =
   | { readonly kind: "read"; readonly data: T };
 
 /** A read of the host that follows the project's changes (`onChanged`); `key` undefined reads nothing. */
-function useRead<T>(key: string | undefined, read: () => Promise<T>): Load<T> & { reload(): void } {
+export function useRead<T>(key: string | undefined, read: () => Promise<T>): Load<T> & { reload(): void } {
   const { onChanged } = useModuleHost();
   const [state, setState] = useState<{ key: string; load: Load<T> }>();
   const latest = useRef(0);
@@ -100,7 +100,7 @@ export type KokloDraw =
   | { readonly kind: "failed"; readonly screen: string; readonly key: string };
 
 /**
- * Koklo draws a screen (`mockups.draw`): the call lasts as long as Koklo draws (a minute or two), so its state is the
+ * Koklo draws a screen (`mockups.draw`), or a retouch of it (`mockups.askRetouch`, KO-807): the call lasts as long as Koklo draws (a minute or two), so its state is the
  * window's, not the tab's, which gives way to the drawing card while it runs. A failure keeps its message key: the
  * tab says why in Koklo's words, with the Settings when there is no AI key.
  */
@@ -113,9 +113,19 @@ export function useKokloDraw(onChanged: () => void, m: Messages) {
   const changed = useRef(onChanged);
   changed.current = onChanged;
   const draw = useCallback(
-    (screen: string) => {
+    (screen: string, retouch?: { readonly request: string; readonly element: string | null }) => {
       setState({ kind: "running", screen, since: new Date().toISOString() });
-      call<{ revision: number }>("mockups.draw", { projectId, screenId: screen }).then(
+      // A retouch Koklo draws from the current revision (KO-807) lasts as long as a drawing.
+      const asked = retouch
+        ? call<{ drawn: { revision: number } | null }>("mockups.askRetouch", {
+            projectId,
+            screenId: screen,
+            request: retouch.request,
+            element: retouch.element,
+            drawer: "koklo",
+          }).then((out) => ({ revision: out.drawn?.revision ?? 0 }))
+        : call<{ revision: number }>("mockups.draw", { projectId, screenId: screen });
+      asked.then(
         (drawn) => {
           setState({ kind: "idle" });
           changed.current();
@@ -549,6 +559,11 @@ export function DrawingCard({
             <p style={{ ...ITEM_LINE, lineHeight: "17px", marginBlockStart: 0 }}>{line}</p>
           </div>
         </div>
+        {drawing.retouch ? (
+          <p data-drawing-retouch="" style={{ ...NOTE, marginBlockStart: 10, overflowWrap: "anywhere" }}>
+            {m["mockups.drawing.retouch"]({ request: drawing.retouch.request })}
+          </p>
+        ) : null}
         {drawing.steps.length === 0 ? (
           <p style={{ ...NOTE, marginBlockStart: 12 }}>
             {koklo ? m["mockups.koklo.waiting"]() : m["mockups.drawing.waiting"]()}

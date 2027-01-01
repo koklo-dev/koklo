@@ -7,6 +7,8 @@ import {
   boxesOf,
   type GotoLink,
   gotoLinksOf,
+  type KeyedElement,
+  keyedElementsOf,
   type MeasuredFault,
   measureLayout,
 } from "./layout.ts";
@@ -35,6 +37,11 @@ export interface LayoutProbe {
    * areas over the frame from them, the frame itself telling the window nothing.
    */
   links(support: SupportId): GotoLink[];
+  /**
+   * The elements of a support's page that carry `data-k` (KO-807), where they stand and what the Retouche tab shows of
+   * them: the canvas lays a hit area on each, the frame itself telling the window nothing.
+   */
+  elements(support: SupportId): KeyedElement[];
 }
 
 /** A short hash of a document (FNV-1a), so a new revision measures again. */
@@ -201,6 +208,13 @@ export function useLayoutProbe(
     },
     [documentOf],
   );
+  const elements = useCallback(
+    (support: SupportId) => {
+      const document = documentOf(support);
+      return document ? keyedElementsOf(document) : [];
+    },
+    [documentOf],
+  );
   const probes = (
     <div
       aria-hidden="true"
@@ -219,5 +233,5 @@ export function useLayoutProbe(
       ))}
     </div>
   );
-  return { probes, layout, locate, links };
+  return { probes, layout, locate, links, elements };
 }
