@@ -347,7 +347,7 @@ never a page that stacks everything.
 
 ### KO-1304 · Open the Data app: domains, tables, fields, diagram, sample sets
 
-**Module** `data` (new) · **Size** L · **Status** To do · **Depends on** KO-1303
+**Module** `data` (new) · **Size** L · **Status** In review · **Depends on** KO-1303
 
 **Screens**: `FinDonnees`, `FinDonneesTables`, `FinDonneesGroupe`, `FinDonneesTable`, `FinDonneesYaml`.
 
@@ -373,6 +373,59 @@ never a page that stacks everything.
 **Operations**: the generated `data.*`, `data.diagram`, `data.fieldsFor` (`data.read`).
 
 **Out of scope**: Koklo's proposal (KO-1305), the Review (KO-1306).
+
+**Built** (decisions to confirm with Jo):
+
+- **A thin module on the engine.** `modules/data` declares `defineDeliverable` with three sections: `diagram` (Diagramme,
+  drawing `data.table`), `tables` (a grouped list: groups are the domains of `data/groups.yaml`) and `samples` (flat).
+  The manifest spreads the engine's 19 operations and its `review`, `versionChanges` and `framing` participations, adds
+  `data.diagram` and `data.fieldsFor` (reads, `data.read`), `requires: ["framing"]`, the product space only, the Kit's
+  Data look (rust, `database`), no desktop tile. The app's routes are `deliverableRoutes`; one screen renders the
+  engine's `DeliverableWindow` with the module's view and its `diagram` kind.
+- **Previewed.** `data` joins `PREVIEW_MODULE_IDS` (`data` without `framing` stops the process), `dev.env`, the
+  staging manifest, the README and `docs/guides/preview-modules.md`, and is registered in the API and the worker like
+  `mockups`. The e2e configs are unchanged: no journey covers Data yet (KO-1312).
+- **Permissions.** `data` is in the product template's `defaultModules`, and migration `0035_data-in-product-spaces`
+  adds it to the product spaces already made (as `0031` did for the Design), so their roles hold `data.read` and
+  `data.write`. The client's space does not get it: every `data.*` operation answers 403 to Marie.
+- **Framing.** The folder's tiles open the module named after the deliverable when the instance has it, else the
+  framing's own page (Design, Versions, and now Data; later Technical, Architecture) instead of one branch per app.
+- **Editing a table by hand** (`Nouvelle table` on the Tables pages, `Modifier` on a table's page, for a person who may
+  write): name, domain, role; each field's name, type from the closed list, the table it cites (which makes it a
+  `uuid`), required, personal and note; relations with target and cardinality. Primary keys, enum values and text
+  lengths are kept as they are (no control yet). The page is the module's (`?edit=1` / `?new=1` on the window's
+  address), with the window's trail and the sections in its sidebar.
+- **The reference check.** A new Kit hook, `check(data, { key, keysOf })` on an item kind, runs in `createItem` and
+  `updateItem` before the write. Data refuses a field whose `reference` names no existing table
+  (`data.error.unknownReference`, with the field and the table), a relation to a missing table and a sample set naming
+  one; a table may cite itself. Deleting a table is not refused: the tables citing it are refused at their next save
+  (the acceptance criterion).
+- **The diagram**: the domains in their order as neutral boxes (title, `n tables`, each table a mono button that opens
+  its sheet), a `Sans domaine` box for tables in none, then `Liens entre les tables`: each declared relation, then each
+  reference no relation declares (drawn `n → 1`), `facultatif` when every field holding it is optional. No violet: the
+  board has none, the rule allows it only in text. The lead `6 tables en 4 domaines.` comes from the overview: a diagram
+  section now counts what the list of its item holds.
+- **Sheets.** A table's sheet says Domaine (the Kit now gives `sheet` the group's title), Rôle and Liée à, then its
+  fields (Champ, Type, Obligatoire, Note; `Clé` for the identifier, `→ table` for a reference). The list's columns are
+  Table, Rôle, Champs (`8 champs`, counted by a new `count` column option) and Liée à. Types and yes/no travel as the
+  module's message keys (`data.type.timestamp`), which the window now translates in cells and sheet values; the board's
+  `Réservations` under Champs on FinDonneesGroupe is taken as a board slip.
+- **Order.** Tables are listed and drawn in key order (`creneaux` before `rendez_vous`): the spec stores no order for
+  items, where the boards keep the order they were written (follow-up KO-1259).
+- **`data.fieldsFor`**: a name is a table (id or title, accents and spaces ignored) with all its fields, `table.field`,
+  or a field name in every table holding it; each field with its type, required, note, reference and personal;
+  unknown names listed.
+- **Seed**: `data-salon` (being framed, to edit) and `data-fige` (boards FinDonnees*: frozen for v0.1.0 on 6 Feb.,
+  v0.1.0 being built), from `src/demo/salon.ts`: 6 tables, 31 fields, 4 domains, 3 sample sets (the samples keep the
+  board's short texts: `Contenu` and `Sert à` of the list).
+- **Tests**: the module's domain, operations (in-memory spec), catalogs, manifest, diagram and editor tests;
+  `apps/api/test/data.integration.test.ts` (the 4 domains and `creneaux`'s sheet, a save refused with `cliente_id`
+  once `clientes` is removed, the client refused, the closed lists equal to the format's); the KO-1302 integration test
+  now runs on the real module; the seed's `data-fige`; the Kit's `check` and diagram counts; the shell's counts,
+  translated cells and edit places; the Framing folder's Data tile.
+- Found and left: item order (KO-1259); the Review and the Versions diff show the module's keys raw in a sheet's cells
+  (KO-1260, with KO-1306); domains and sample sets have no screen to edit them (their operations are on the three
+  doors), and removing a table cited by others says nothing (KO-1261).
 
 ---
 
