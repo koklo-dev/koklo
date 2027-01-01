@@ -4,6 +4,7 @@ import type { MockupScreen, MockupScreenState, SupportId } from "../../domain/sc
 import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
 import { fitOn, frameGeometry, roomOn } from "../render/frames.ts";
+import type { Box } from "../render/layout.ts";
 import { MockupFrame } from "../render/mockup-frame.tsx";
 import { CANVAS_GROUND, MONO } from "./styles.ts";
 import { clientWord, type Messages, stateChip, stateWord, supportName } from "./words.ts";
@@ -230,6 +231,7 @@ export function Canvas({
   width,
   mockup,
   inline,
+  outlines = [],
   m,
 }: {
   screen: MockupScreen;
@@ -239,6 +241,8 @@ export function Canvas({
   mockup: MockupState;
   /** Under the bar in a narrow window: the canvas takes a phone's height instead of the window's. */
   inline: boolean;
+  /** The elements a line of Koklo's check is about, on this support's page (KO-803): outlined over the frame, each once. */
+  outlines?: readonly Box[];
   m: Messages;
 }) {
   const { ref, size } = useSize();
@@ -340,6 +344,30 @@ export function Canvas({
         }}
       >
         {content}
+        {geometry && drawn !== null
+          ? outlines.map((box) => {
+              // The page's corner in the frame: inside its edge, under the browser's bar.
+              const top =
+                geometry.edge + (geometry.bar ? geometry.bar.height + geometry.bar.line : 0);
+              return (
+                <span
+                  key={`${box.x},${box.y},${box.width},${box.height}`}
+                  aria-hidden="true"
+                  data-outline=""
+                  style={{
+                    position: "absolute",
+                    insetInlineStart: (geometry.edge + box.x) * fit.scale - 3,
+                    insetBlockStart: (top + box.y) * fit.scale - 3,
+                    inlineSize: box.width * fit.scale + 6,
+                    blockSize: box.height * fit.scale + 6,
+                    border: "2px solid var(--ko-amber-text)",
+                    borderRadius: 6,
+                    pointerEvents: "none",
+                  }}
+                />
+              );
+            })
+          : null}
       </section>
     </div>
   );

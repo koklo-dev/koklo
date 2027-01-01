@@ -6,19 +6,39 @@ import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-desig
  * FinMaquettesADessiner, the 14 screens of v0.1.0 in 3 journeys (board FinDesign's states: S-01 to S-03 validated by
  * Marie, S-04 with her, S-05 drawn and to review, the others to draw), on S-06, the first to draw; `&mockups=drawn`
  * opens S-05, drawn by Claude Code on the phone and the desktop (boards FinMaquettes and FinMaquettesOrdinateur);
- * `&mockups=phoneonly` has S-05 drawn on the phone only; `&mockups=nolist` before the team validated the list of
+ * `&mockups=phoneonly` has S-05 drawn on the phone only; `&mockups=faults` has Koklo's check warn about a colour outside
+ * the charte, a criterion without its element and a title cut on the phone (KO-803); `&mockups=unchecked` is a revision
+ * saved before Koklo checked mockups; `&mockups=nolist` before the team validated the list of
  * screens; `loading` never answers; `failed` cannot read.
  */
-export type MockupsDemo = "board" | "drawn" | "phoneonly" | "nolist" | "loading" | "failed";
+export type MockupsDemo =
+  | "board"
+  | "drawn"
+  | "phoneonly"
+  | "faults"
+  | "unchecked"
+  | "nolist"
+  | "loading"
+  | "failed";
 
-const DEMOS: readonly MockupsDemo[] = ["drawn", "phoneonly", "nolist", "loading", "failed"];
+const DEMOS: readonly MockupsDemo[] = [
+  "drawn",
+  "phoneonly",
+  "faults",
+  "unchecked",
+  "nolist",
+  "loading",
+  "failed",
+];
 
 export const mockupsDemoOf = (value: string | null): MockupsDemo =>
   DEMOS.find((demo) => demo === value) ?? "board";
 
 /** Where the window opens: on S-05 for the drawn demos, else on the screen it picks (S-06). */
 export const mockupsDemoAt = (demo: MockupsDemo): string | undefined =>
-  demo === "drawn" || demo === "phoneonly" ? "/screen/S-05" : undefined;
+  demo === "drawn" || demo === "phoneonly" || demo === "faults" || demo === "unchecked"
+    ? "/screen/S-05"
+    : undefined;
 
 const supportsOf = (demo: MockupsDemo) =>
   demo === "phoneonly" ? ["phone" as const] : ["phone" as const, "desktop" as const];
@@ -60,15 +80,21 @@ const SAMPLE = import.meta.glob<{
   S05_PHONE: string;
   S05_DESKTOP: string;
   S05_MOCKUP: { drawnBy: { kind: "agent"; name: string }; address: string };
+  S05_CHECK: { lines: { id: string; status: "passed" | "warning" }[] };
+  S05_FAULTS_PHONE: string;
+  S05_FAULTS_CHECK: { lines: { id: string; status: "passed" | "warning" }[] };
 }>("../../../../modules/mockups/src/demo/fin-mockups.ts");
 
-/** `mockups.mockup` for S-05 as the module answers it: version 2, sent by Léa 4 minutes ago. */
+/** `mockups.mockup` for S-05 as the module answers it: version 2, sent by Léa 4 minutes ago, with Koklo's check. */
 async function s05Read(demo: MockupsDemo) {
   const load = Object.values(SAMPLE)[0];
   if (!load) throw new Error("The Mockups module's sample is not in this repository.");
   const sample = await load();
   const documents = [
-    { support: "phone" as const, html: sample.S05_PHONE },
+    {
+      support: "phone" as const,
+      html: demo === "faults" ? sample.S05_FAULTS_PHONE : sample.S05_PHONE,
+    },
     ...(demo === "phoneonly" ? [] : [{ support: "desktop" as const, html: sample.S05_DESKTOP }]),
   ];
   return {
@@ -81,7 +107,13 @@ async function s05Read(demo: MockupsDemo) {
       at: new Date(Date.now() - 4 * 60_000).toISOString(),
       address: sample.S05_MOCKUP.address,
       removed: {},
-      check: null,
+      // Koklo's check as the save stores it, computed by the module from the same documents (KO-803).
+      check:
+        demo === "unchecked"
+          ? null
+          : demo === "faults"
+            ? sample.S05_FAULTS_CHECK
+            : sample.S05_CHECK,
       documents: documents.map((document) => ({
         ...document,
         state: "drawn",

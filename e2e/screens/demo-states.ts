@@ -35,6 +35,11 @@ async function mockupDrawn(page: Page, support: string): Promise<void> {
   await frame.locator("body").evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/** Koklo's check has measured the layout of every support drawn (KO-803). */
+async function checkMeasured(page: Page): Promise<void> {
+  await page.locator('[data-check="layout"]:not([data-status="pending"])').waitFor();
+}
+
 async function openVersions(page: Page) {
   await dock(page).getByRole("button", { name: "Versions", exact: true }).click();
   await page.getByRole("region", { name: "Versions", exact: true }).waitFor();
@@ -871,6 +876,7 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=mockups&mockups=drawn",
     ready: async (page) => {
       await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
       await parkPointer(page);
     },
   },
@@ -881,6 +887,29 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await mockupDrawn(page, "Téléphone");
       await page.getByRole("radio", { name: "Ordinateur" }).click();
       await mockupDrawn(page, "Ordinateur");
+      await checkMeasured(page);
+      await parkPointer(page);
+    },
+  },
+  /**
+   * Koklo's check warning (KO-803, no board): a red outside the charte, a criterion without its element and the title
+   * cut on the phone, the cut title outlined on the canvas while its line is hovered.
+   */
+  mockupsAlertes: {
+    path: "/dev/shell?open=mockups&mockups=faults",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
+      await page.locator('[data-check="layout"]').hover();
+      await page.locator("[data-outline]").first().waitFor();
+    },
+  },
+  /** A revision saved before Koklo checked mockups (KO-803, no board): the card says so, the layout is still measured. */
+  mockupsSansControle: {
+    path: "/dev/shell?open=mockups&mockups=unchecked",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
       await parkPointer(page);
     },
   },
@@ -1319,6 +1348,8 @@ const DESIGN_DARK = [
   "mockupsRelire",
   "mockupsOrdinateur",
   "mockupsUnSupport",
+  "mockupsAlertes",
+  "mockupsSansControle",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {

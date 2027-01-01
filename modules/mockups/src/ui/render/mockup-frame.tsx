@@ -14,7 +14,7 @@ const LOOK = {
  * The fonts a document names that Koklo serves (the charte's free fonts, KO-705), as `@font-face` rules carried inside;
  * undefined while they are read, so the frame is drawn once, with its fonts.
  */
-function useFrameFonts(html: string): string | undefined {
+export function useFrameFonts(html: string): string | undefined {
   const names = webFontsNamedIn(html).join("|");
   const [faces, setFaces] = useState<{ names: string; css: string }>();
   useEffect(() => {
