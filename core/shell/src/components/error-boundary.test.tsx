@@ -13,8 +13,14 @@ const TEXTS: Record<string, string> = {
 const translate: Translate = (key) => (typeof key === "string" ? (TEXTS[key] ?? key) : key.key);
 
 /** Throws while it renders until `healed` is set: a community app with a bug, then fixed. */
-const failing = { healed: false };
+const failing = { healed: false, stale: false };
 function Broken({ text, healed }: { text: string; healed?: boolean }) {
+  // What the browser throws when a page opened before a deployment imports a file of the old build.
+  if (failing.stale) {
+    throw new TypeError(
+      "Failed to fetch dynamically imported module: https://koklo.test/assets/board-old.js",
+    );
+  }
   if (!healed && !failing.healed) throw new Error("bug in a community app");
   return <p>{text}</p>;
 }
@@ -78,6 +84,7 @@ const region = (name: string) => screen.getByRole("region", { name });
 
 beforeEach(() => {
   failing.healed = false;
+  failing.stale = false;
   // React reports caught render errors on the console; the boundary adds its own line with the code.
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -127,6 +134,24 @@ describe("one failing app keeps the desktop standing (KO-028)", () => {
       fireEvent.click(within(alert).getByRole("button", { name: "Recharger l’app" }));
     });
     expect(await within(window).findByText("board screen back")).toBeTruthy();
+  });
+});
+
+describe("a deployment since the page was opened", () => {
+  it("offers to reload the page, not the app, when a file of the old build is gone", async () => {
+    const reload = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload });
+    failing.stale = true;
+    renderShell({ windows: { w: "board", f: "board" }, locale: "fr" });
+    const window_ = await screen.findByRole("region", { name: "Board" });
+    const alert = await within(window_).findByRole("alert");
+    expect(within(alert).getByRole("heading", { name: "Koklo a été mis à jour" })).toBeTruthy();
+    expect(alert.textContent).toContain("ouvrir Board dans la nouvelle version");
+    expect(within(alert).queryByText(/^Code/)).toBeNull();
+    expect(within(alert).queryByRole("button", { name: "Recharger l’app" })).toBeNull();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Recharger la page" }));
+    expect(reload).toHaveBeenCalledOnce();
   });
 });
 
