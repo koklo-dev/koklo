@@ -6,6 +6,7 @@ import { SharedSidebarHeader, WindowSidebarSection } from "./window-sidebar-sect
 afterEach(cleanup);
 
 const load = () => Promise.resolve({ default: () => null });
+const HEADER = "Comment l’agence le construit";
 const WORDS: Readonly<Record<string, string>> = {
   "functional.client.group": "Ce que fera votre site",
   "data.client.group": "Comment l’agence le construit",
@@ -46,7 +47,7 @@ describe("sections that share a header (KO-1265)", () => {
     render(
       <SharedSidebarHeader.Provider value={true}>
         <WindowSidebarSection
-          label="Comment l’agence le construit"
+          label={HEADER}
           entries={[
             { id: "data", label: "Vos données", icon: "database", onSelect: () => undefined },
           ]}
