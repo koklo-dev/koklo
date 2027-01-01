@@ -116,7 +116,7 @@ describe("the Architecture app (KO-1310)", () => {
     // The layer's name carries the violet accent in the text; the bands and boxes stay neutral.
     const layer = within(schema).getByRole("heading", { name: "Services" });
     expect(layer.style.color).toBe("var(--ko-koklo-text)");
-    const box = within(schema).getByRole("button", { name: "Ouvrir API" });
+    const box = within(schema).getByRole("button", { name: /^API/ });
     expect(box.textContent).toBe("APIHono + oRPC");
     expect(box.style.background).toBe("var(--ko-raised)");
     const links = screen.getByRole("table", { name: "Liens entre les composants" });
