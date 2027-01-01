@@ -20,6 +20,7 @@ const mockup: Mockup = {
   drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
   pushedBy: "11111111-1111-4111-8111-111111111111",
   at: "2027-02-05T09:30:00.000Z",
+  address: "reserver.salon-lumiere.fr/coordonnees",
   removed: { phone: ["script", "onclick"] },
   check: { lines: [{ id: "charte", status: "passed" }] },
 };
@@ -35,11 +36,12 @@ describe("the mockup format (KO-802)", () => {
   });
 
   it("keeps the least a revision needs, and refuses what the format does not know", () => {
-    const { pushedBy: _p, removed: _r, check: _c, ...least } = mockup;
+    const { pushedBy: _p, removed: _r, check: _c, address: _a, ...least } = mockup;
     expect(MockupSchema.safeParse(least).success).toBe(true);
     expect(MockupSchema.safeParse({ ...least, html: "<p>" }).success).toBe(false);
     expect(MockupSchema.safeParse({ ...least, removed: { watch: ["x"] } }).success).toBe(false);
     expect(MockupSchema.safeParse({ ...least, supports: [] }).success).toBe(false);
+    expect(MockupSchema.safeParse({ ...least, address: "https://reserver.fr" }).success).toBe(false);
   });
 
   it("reads a planned_for past, as the Design's files", () => {

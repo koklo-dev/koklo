@@ -67,6 +67,17 @@ export const MockupSchema = z.strictObject({
   pushedBy: z.string().min(1).max(80).optional(),
   /** When this revision was written. */
   at: z.iso.datetime({ offset: true }),
+  /**
+   * The page's address as a browser bar shows it, without its scheme (`reserver.salon-lumiere.fr/coordonnees`): the
+   * desktop frame writes it. Left out, the frame shows none.
+   */
+  address: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .regex(/^[^\s:/]+(?:\/\S*)?$/, "an address without its scheme")
+    .optional(),
   /** What the sanitizer removed, per support; left out when it removed nothing. */
   removed: Removed.optional(),
   /** Koklo's check (KO-803); left out while none was computed. */
