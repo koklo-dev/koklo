@@ -282,6 +282,9 @@ describe("mockups.mockup (KO-802)", () => {
       "mockups.mockup",
       "mockups.document",
     ]);
-    expect(Object.keys(mockups.events ?? {})).toEqual(["mockups.revised"]);
+    expect(Object.keys(mockups.events ?? {})).toEqual([
+      "mockups.revised",
+      "mockups.drawingChanged",
+    ]);
   });
 });

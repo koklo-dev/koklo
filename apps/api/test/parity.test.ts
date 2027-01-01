@@ -297,13 +297,23 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);
   });
 
-  it("serves the Mockups module's operations on every door only when it is on (KO-801, KO-802)", () => {
+  it("serves the Mockups module's operations on every door only when it is on (KO-801, KO-802, KO-804)", () => {
     const inventory = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "functional", "review", "versions", "design", "mockups"],
     });
     expect(parityProblems(inventory)).toEqual([]);
-    for (const tool of ["mockups_screens", "mockups_mockup"]) {
+    for (const tool of [
+      "mockups_screens",
+      "mockups_mockup",
+      "mockups_check",
+      "mockups_startDrawing",
+      "mockups_abandonDrawing",
+      "mockups_reportDrawing",
+      "mockups_drawings",
+      "mockups_push",
+      "mockups_instructions",
+    ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
     }

@@ -1,8 +1,12 @@
 import { defineTable, integer, json, person, text, timestamp, uuid } from "@koklo/kit";
 
-/** A step a drawer reports ("read the validated charte"), in its own words, and when (KO-804). */
+/**
+ * A step a drawer reports ("A lu la charte validée"), in its own words: done, the one it is on, or one still to come
+ * (KO-804); `at` is when it was last reported.
+ */
 export interface DrawingStep {
   readonly label: string;
+  readonly state?: "done" | "current" | "next";
   readonly at: string;
 }
 
@@ -21,6 +25,11 @@ export const mockupsDrawings = defineTable(
     drawer: text(),
     /** The agent token the session waits for; null when Koklo draws. */
     tokenId: uuid().optional(),
+    /**
+     * The token's name when the session was launched ("Claude Code · poste de Léa", KO-804): the team reads who draws
+     * without reading another person's tokens.
+     */
+    agentName: text().optional(),
     /** Who launched it (the "start drawing" button); erased with her. */
     startedBy: person().optional(),
     steps: json<DrawingStep[]>(),
