@@ -26,6 +26,11 @@ import {
   deskWidgets,
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
+import {
+  DELIVERABLE_MODULES,
+  useDeliverablesDemo,
+  withDemoDeliverables,
+} from "./shell-demo-deliverables.ts";
 import { designDemoAt, designDemoOf, withDemoDesign } from "./shell-demo-design.ts";
 import { demoOverview, withDemoFraming, writtenOf } from "./shell-demo-framing.ts";
 import { withDemoFunctional } from "./shell-demo-functional.ts";
@@ -81,6 +86,9 @@ function useFramingDemo() {
       versions: found.modules.find((module) => module.id === "versions"),
       design: found.modules.find((module) => module.id === "design"),
       mockups: found.modules.find((module) => module.id === "mockups"),
+      // The engine's deliverables (KO-1312): Data, Technical and Architecture, for `?deliverables=`.
+      deliverables: found.modules.filter((module) => DELIVERABLE_MODULES.includes(module.id)),
+      all: found.modules,
       catalogs: found.catalogs,
     }),
     [found],
@@ -118,6 +126,7 @@ function TeamShellPage() {
         "versions",
         "design",
         "mockups",
+        ...DELIVERABLE_MODULES,
       ].includes(open)
       ? {
           w: open,
@@ -127,6 +136,10 @@ function TeamShellPage() {
           // `&mockups=drawn` opens the Mockups app on S-05, drawn on the phone and the desktop (FinMaquettes, KO-802).
           ...(open === "mockups"
             ? { at: mockupsDemoAt(mockupsDemoOf(query().get("mockups"))) }
+            : {}),
+          // `&at=/tables/reservations/rendez_vous` opens a deliverable's window on that page (KO-1312).
+          ...(DELIVERABLE_MODULES.includes(open) && query().get("at")
+            ? { at: query().get("at") ?? "/" }
             : {}),
         }
       : {};
@@ -146,37 +159,52 @@ function TeamShellPage() {
   // `?versions=changes` (KO-607), where the desktop follows v0.2.0 with `&follow=0.2.0`.
   const desk = versionsDemo === "desk" || versionsDemo === "changes";
   const [followed, setFollowed] = useState(() => query().get("follow") ?? "0.1.0");
+  // `?deliverables=fige` (KO-1312): the Data, the Technical and the Architecture frozen for v0.1.0, being built.
+  const deliverablesOn = query().get("deliverables") === "fige";
+  const deliverables = useDeliverablesDemo(deliverablesOn, framing.all, framing.catalogs, "team");
   const host = useMemo(
     () =>
-      withDemoMockups(
-        withDemoDesign(
-          withDemoVersions(
-            withDemoReview(
-              withDemoFunctional(
-                withDemoFraming(
-                  ideaOpen
-                    ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-                    : demoTeamHost(teamDemoOf(query().get("team")), {
-                        proposalLabels,
-                        proposalErrorText,
-                      }),
-                  query().get("framing") === "end",
-                  query().get("spec") === "frozen",
-                  writtenOf(query().get("spec")),
+      withDemoDeliverables(
+        withDemoMockups(
+          withDemoDesign(
+            withDemoVersions(
+              withDemoReview(
+                withDemoFunctional(
+                  withDemoFraming(
+                    ideaOpen
+                      ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+                      : demoTeamHost(teamDemoOf(query().get("team")), {
+                          proposalLabels,
+                          proposalErrorText,
+                        }),
+                    query().get("framing") === "end",
+                    query().get("spec") === "frozen",
+                    writtenOf(query().get("spec")),
+                  ),
+                  demoSpecOf(query().get("spec")),
+                  query().get("open") === "functional",
                 ),
-                demoSpecOf(query().get("spec")),
-                query().get("open") === "functional",
+                query().get("review") === "mid",
               ),
-              query().get("review") === "mid",
+              versionsDemo,
+              { followed, onFollow: setFollowed },
             ),
-            versionsDemo,
-            { followed, onFollow: setFollowed },
+            designDemo,
           ),
-          designDemo,
+          mockupsDemo,
         ),
-        mockupsDemo,
+        deliverables,
       ),
-    [ideaOpen, proposalLabels, proposalErrorText, versionsDemo, followed, designDemo, mockupsDemo],
+    [
+      ideaOpen,
+      proposalLabels,
+      proposalErrorText,
+      versionsDemo,
+      followed,
+      designDemo,
+      mockupsDemo,
+      deliverables,
+    ],
   );
   const np = query().get("np");
   const [target, setTarget] = useState<string | undefined>(
@@ -263,6 +291,7 @@ function TeamShellPage() {
             }),
             ...(framing.functional ? [framing.functional] : []),
             ...(framing.design ? [framing.design] : []),
+            ...(deliverables ? framing.deliverables : []),
             projectInfoModule,
           ],
     [
@@ -277,6 +306,8 @@ function TeamShellPage() {
       framing.versions,
       framing.design,
       framing.mockups,
+      framing.deliverables,
+      deliverables,
       framingOver,
       versionsDemo,
       desk,
@@ -289,7 +320,7 @@ function TeamShellPage() {
       ? ("idea" as const)
       : versionsDemo === "sent"
         ? ("validation" as const)
-        : versionsDemo === "all" || query().get("spec") === "versions"
+        : versionsDemo === "all" || query().get("spec") === "versions" || deliverablesOn
           ? ("construction" as const)
           : ("framing" as const);
   const deskList = useMemo(() => (desk ? deskVersionsOf(followed) : undefined), [desk, followed]);

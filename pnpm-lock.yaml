@@ -208,6 +208,9 @@ importers:
       '@koklo/kit':
         specifier: workspace:*
         version: link:../../core/kit
+      '@koklo/schema':
+        specifier: workspace:*
+        version: link:../../core/spec-format
       '@koklo/shell':
         specifier: workspace:*
         version: link:../../core/shell
