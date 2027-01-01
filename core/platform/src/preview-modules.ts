@@ -10,6 +10,7 @@ export const PREVIEW_MODULE_IDS = [
   "versions",
   "design",
   "mockups",
+  "data",
 ] as const;
 export type PreviewModuleId = (typeof PREVIEW_MODULE_IDS)[number];
 
@@ -57,6 +58,12 @@ export function previewModulesOf(value: string | undefined): PreviewModuleId[] {
   if (listed.includes("mockups") && !listed.includes("design")) {
     throw new Error(
       'Invalid configuration (KOKLO_PREVIEW_MODULES: "mockups" needs "design", whose screens it draws)',
+    );
+  }
+  // The Data app is opened from the Framing folder's Data tile, and counted in its folder (KO-1304).
+  if (listed.includes("data") && !listed.includes("framing")) {
+    throw new Error(
+      'Invalid configuration (KOKLO_PREVIEW_MODULES: "data" needs "framing", which holds the only way to open it)',
     );
   }
   return listed;
