@@ -37,12 +37,18 @@ import { SCREEN_KIND } from "./domain/spec.ts";
  * Design, as a new
  * project's: the empty state.
  */
-/** Board FinDesign's Design with v0.1.0 being framed and v0.2.0 opened: 14 screens for v0.1.0, S-15 for v0.2.0. */
-async function screensByVersion({ world, spec }: SeedArgs): Promise<void> {
+/**
+ * Board FinDesign's Design with v0.1.0 being framed and v0.2.0 opened: 14 screens for v0.1.0, S-15 for v0.2.0;
+ * `validated`, screens the client validated beyond the board's three.
+ */
+async function screensByVersion(
+  { world, spec }: SeedArgs,
+  validated: readonly string[] = [],
+): Promise<void> {
   if (!spec?.version) return;
   await spec.version("0.1.0", "framing");
   await spec.version("0.2.0", "ideas");
-  for (const entity of finDesignVersionEntities(world.people.marie.id)) {
+  for (const entity of finDesignVersionEntities(world.people.marie.id, { validated })) {
     await spec.create(entity.kind, entity.data, entity.plannedFor);
   }
 }
@@ -123,7 +129,13 @@ export const designSeed = defineSeed({
       name: "design-ecrans",
       summary:
         "The screens of boards FinDesignEcrans and FinDesignParcours: v0.1.0 being framed with its 14 screens in 3 journeys, S-15 planned for v0.2.0.",
-      run: screensByVersion,
+      run: (args) => screensByVersion(args),
+    },
+    {
+      name: "design-marie-ecran-valide",
+      summary:
+        "Marie's screens of board FinMarieEcranValide: those of board FinMarieEcrans, S-04 validated by her too.",
+      run: (args) => screensByVersion(args, ["S-04"]),
     },
     {
       name: "design-marie-ecrans",

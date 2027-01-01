@@ -93,7 +93,7 @@ let db: Database;
 let pool: pg.Pool;
 
 beforeAll(async () => {
-  ({ db, pool } = await freshDatabase([fixture, framing, design]));
+  ({ db, pool } = await freshDatabase([fixture, framing, design, mockups]));
 });
 
 afterAll(async () => {
@@ -295,6 +295,34 @@ describe("pnpm seed (KO-016)", () => {
       { kind: "mockups.document", key: "S-05/desktop", path: "design/mockups/S-05/desktop.html" },
       { kind: "mockups.document", key: "S-05/phone", path: "design/mockups/S-05/phone.html" },
       { kind: "mockups.mockup", key: "S-05", path: "design/mockups/S-05.yaml" },
+    ]);
+  });
+
+  it("keeps S-04 validated by Marie for mockups-marie-valide, and Léa's drawing for mockups-en-cours (KO-811)", async () => {
+    const valid = await runSeed(db, [fixture, framing, design, mockups], "mockups-marie-valide");
+    expect(valid.steps).toEqual(
+      expect.arrayContaining(["design:design-marie-ecran-valide", "mockups:mockups-marie-valide"]),
+    );
+    const screen = await db.execute<{ state: string }>(
+      sql`select data->>'state' as state from spec_entities
+        where kind = 'design.screen' and key = 'S-04' and deleted_at is null`,
+    );
+    expect(screen.rows).toEqual([{ state: "validated" }]);
+    const mockup = await db.execute<{ revision: string; validated: string }>(
+      sql`select data->'validated'->>'revision' as revision, data->'validated'->>'supports' as validated
+        from spec_entities where kind = 'mockups.mockup' and key = 'S-04'`,
+    );
+    expect(mockup.rows).toEqual([{ revision: "3", validated: '["phone", "desktop"]' }]);
+
+    const drawing = await runSeed(db, [fixture, framing, design, mockups], "mockups-en-cours");
+    expect(drawing.steps).toEqual(
+      expect.arrayContaining(["design:design-overview", "mockups:mockups-en-cours"]),
+    );
+    const sessions = await db.execute<{ screen: string; state: string; agent_name: string }>(
+      sql`select screen, state, agent_name from mockups_drawings`,
+    );
+    expect(sessions.rows).toEqual([
+      { screen: "S-05", state: "running", agent_name: "Claude Code · poste de Léa" },
     ]);
   });
 

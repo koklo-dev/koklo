@@ -440,7 +440,8 @@ export interface PlannedEntity {
  */
 export function finDesignVersionEntities(
   client: string,
-  options: { built?: boolean; year?: number } = {},
+  /** `validated`: screens validated by the client beyond the board's three (S-04 on board FinMarieEcranValide). */
+  options: { built?: boolean; year?: number; validated?: readonly string[] } = {},
 ): PlannedEntity[] {
   const loyalty = finLoyaltyScreen();
   return finDesignEntities(client, options.year)
@@ -449,7 +450,10 @@ export function finDesignVersionEntities(
         const screen = entity.data as Screen;
         return {
           ...entity,
-          data: options.built ? { ...screen, state: "validated" } : screen,
+          data:
+            options.built || options.validated?.includes(screen.id)
+              ? { ...screen, state: "validated" }
+              : screen,
           plannedFor: "0.1.0",
         };
       }

@@ -1,5 +1,5 @@
-import { defineSeed } from "@koklo/kit";
-import { mockupsComments } from "./db/tables.ts";
+import { defineSeed, type SeedArgs } from "@koklo/kit";
+import { mockupsComments, mockupsDrawings } from "./db/tables.ts";
 import {
   S04_ANSWER,
   S04_DESKTOP,
@@ -22,12 +22,44 @@ const stored = (html: string) => {
 };
 
 /**
+ * The agent token Léa's drawing session waits for (board FinMaquettesEnCours): the seed writes the session, not the
+ * token, so the card reads the name kept on the session, as for a token revoked since.
+ */
+const LEA_AGENT_ID = "6b1f4c2e-8d3a-4e5b-9c7d-2a1b3c4d5e6f";
+
+/** S-04 with Marie (board FinMarieEcran), version 3, on the phone and the desktop. */
+async function s04WithMarie(
+  spec: NonNullable<SeedArgs["spec"]>,
+  lea: string,
+  validated?: { by: string; at: string },
+): Promise<void> {
+  await spec.create(MOCKUP_KIND, {
+    ...S04_MOCKUP,
+    supports: [...S04_MOCKUP.supports],
+    pushedBy: lea,
+    // Sent yesterday; a week ago when she validated it since.
+    at: new Date(Date.now() - (validated ? 7 : 1) * 24 * 60 * 60_000).toISOString(),
+    ...(validated
+      ? { validated: { ...validated, revision: S04_MOCKUP.revision, supports: ["phone", "desktop"] } }
+      : {}),
+  });
+  for (const [support, html] of [
+    ["phone", S04_PHONE],
+    ["desktop", S04_DESKTOP],
+  ] as const) {
+    await spec.create(DOCUMENT_KIND, { screen: "S-04", support, html: stored(html) });
+  }
+}
+
+/**
  * The Mockups module's demo data (KO-802). `mockups-relire` reproduces boards FinMaquettes and FinMaquettesOrdinateur:
  * board FinDesign's Design (`design-overview`) and S-05 "Vos coordonnées" drawn by Claude Code on Léa's machine, version
  * 2, on the phone and the desktop, to review. `mockups-marie-ecran` reproduces board FinMarieEcran (KO-808): Marie's
  * screens of board FinMarieEcrans and S-04 "Choix du créneau", version 3, on the phone and the desktop, waiting for her.
  * `mockups-avis` reproduces board FinMaquettesAvis (KO-809): the same S-04, Marie's word pinned yesterday on its button
- * and Léa's answer this morning.
+ * and Léa's answer this morning. `mockups-en-cours` reproduces board FinMaquettesEnCours (KO-811): board FinDesign's
+ * Design and Claude Code drawing S-05 on Léa's machine, three steps done. `mockups-marie-valide` reproduces board
+ * FinMarieEcranValide (KO-811): S-04 as Marie validated it, on the computer and the phone, six days ago.
  */
 export const mockupsSeed = defineSeed({
   states: [
@@ -65,18 +97,47 @@ export const mockupsSeed = defineSeed({
       extends: "design-marie-ecrans",
       async run({ world, spec }) {
         if (!spec) return;
-        await spec.create(MOCKUP_KIND, {
-          ...S04_MOCKUP,
-          supports: [...S04_MOCKUP.supports],
-          pushedBy: world.people.lea.id,
-          at: new Date(Date.now() - 24 * 60 * 60_000).toISOString(),
+        await s04WithMarie(spec, world.people.lea.id);
+      },
+    },
+    {
+      name: "mockups-marie-valide",
+      summary:
+        "Board FinMarieEcranValide: S-04, version 3, validated by Marie six days ago on the computer and the phone.",
+      extends: "design-marie-ecran-valide",
+      async run({ world, spec }) {
+        if (!spec) return;
+        await s04WithMarie(spec, world.people.lea.id, {
+          by: world.people.marie.id,
+          at: new Date(Date.now() - 6 * 24 * 60 * 60_000).toISOString(),
         });
-        for (const [support, html] of [
-          ["phone", S04_PHONE],
-          ["desktop", S04_DESKTOP],
-        ] as const) {
-          await spec.create(DOCUMENT_KIND, { screen: "S-04", support, html: stored(html) });
-        }
+      },
+    },
+    {
+      name: "mockups-en-cours",
+      summary:
+        "Board FinMaquettesEnCours: the Design of board FinDesign and Claude Code drawing S-05 on Léa's machine, three steps done.",
+      extends: "design-overview",
+      async run({ world, db }) {
+        const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+        const step = ago(1).toISOString();
+        await db.insert(mockupsDrawings, {
+          projectId: world.project.id,
+          screen: "S-05",
+          drawer: "agent",
+          tokenId: LEA_AGENT_ID,
+          agentName: "Claude Code · poste de Léa",
+          startedBy: world.people.lea.id,
+          steps: [
+            { label: "A lu la charte validée", state: "done", at: step },
+            { label: "A lu F-007 et 4 critères", state: "done", at: step },
+            { label: "A lu les champs du livrable Données", state: "done", at: step },
+            { label: "Dessine sur téléphone", state: "current", at: step },
+            { label: "Puis sur ordinateur", state: "next", at: step },
+          ],
+          state: "running",
+          startedAt: ago(3),
+        });
       },
     },
     {
