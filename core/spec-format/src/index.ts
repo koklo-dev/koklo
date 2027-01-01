@@ -115,6 +115,16 @@ export {
   type MigrationResult,
   migrateSpecToV2,
 } from "./migrate/index.ts";
+export {
+  emitMockup,
+  MOCKUP_DRAWERS,
+  MOCKUP_FILE,
+  type Mockup,
+  type MockupDrawer,
+  MockupSchema,
+  mockupPathOf,
+  parseMockup,
+} from "./mockup.ts";
 export { parseAdrMarkdown } from "./parse/adr-markdown.ts";
 export { parseFeatureMarkdown } from "./parse/feature-markdown.ts";
 export { parseSpecFiles } from "./parse/files.ts";

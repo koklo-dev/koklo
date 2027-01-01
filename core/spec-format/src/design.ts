@@ -214,11 +214,12 @@ function rekey(value: unknown, rename: (key: string) => string): unknown {
   );
 }
 
-const emitYaml = (value: unknown): string =>
+/** A value as a file of the Design spec: keys in snake_case (the mockups' files share it, KO-801). */
+export const emitYaml = (value: unknown): string =>
   stringify(rekey(value, snake), { lineWidth: 0, aliasDuplicateObjects: false });
 
 /** A file of the Design spec; a `planned_for` it carries (a later sprint plans screens) is read past. */
-function readYaml<S extends z.ZodType>(
+export function readYaml<S extends z.ZodType>(
   schema: S,
   path: string,
   content: string,
