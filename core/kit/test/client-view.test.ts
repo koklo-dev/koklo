@@ -259,7 +259,7 @@ describe("a module's group in another app's client window (clientGroup, KO-507)"
         ["need", undefined],
         ["all", "spec.client.group"],
       ]);
-      expect(joined?.sections).toEqual([{ id: "spec", load: section }]);
+      expect(joined?.sections).toEqual([{ id: "spec", load: section, group: "spec.client.group" }]);
       expect(joined?.start).toBe("/spec");
     }
     // It never becomes a tile of its own.

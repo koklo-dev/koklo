@@ -94,6 +94,12 @@ export interface SidebarSection {
   readonly id: string;
   /** Loads the component, given `SidebarSectionProps`. */
   readonly load: LoadComponent;
+  /**
+   * Message key of the header the section draws: sections whose headers read the same share one, drawn once by the host
+   * with their entries under it in the deliverables' order (KO-1265: `Comment l’agence le construit` over the Data, the
+   * Architecture and the Technical). Set by the host from a `clientGroup`'s label.
+   */
+  readonly group?: string;
 }
 
 export interface AppDefinition extends AppView {

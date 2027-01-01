@@ -82,7 +82,7 @@ function joined(
       ),
     ],
     sections: joining.flatMap(({ module, group }) =>
-      group.section ? [{ id: module, load: group.section }] : [],
+      group.section ? [{ id: module, load: group.section, group: group.label }] : [],
     ),
     ...(start ? { start } : {}),
   };
