@@ -1,4 +1,5 @@
 import { defineDeliverable, Invalid } from "@koklo/kit";
+import { dataSummaryInstructions } from "./agent/summary.ts";
 import {
   type DataFieldInput,
   linkedTables,
@@ -17,9 +18,15 @@ import { dataProposal } from "./proposal.ts";
 export const TABLE_KIND = "data.table";
 export const SAMPLE_KIND = "data.sample";
 export const GROUP_KIND = "data.group";
+export const SUMMARY_KIND = "data.summary";
 
 /** The sections of the Data app (boards FinDonnees*): the diagram, the tables by domain, the sample sets. */
-export const DATA_SECTIONS = { diagram: "diagram", tables: "tables", samples: "samples" } as const;
+export const DATA_SECTIONS = {
+  diagram: "diagram",
+  tables: "tables",
+  samples: "samples",
+  summary: "summary",
+} as const;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const tablesOf = (data: Readonly<Record<string, unknown>>) =>
@@ -29,7 +36,7 @@ const tablesOf = (data: Readonly<Record<string, unknown>>) =>
  * The Data deliverable on the Kit's engine (KO-1302): its tables are grouped by domain (`data/groups.yaml`, section
  * `tables`), its sample sets are one flat list, and the diagram draws the tables. The engine gives the generated
  * operations (`data.overview`, `data.items`, `data.createItem`…), with `data.read` and `data.write`, and the Review,
- * Versions and Framing participations, and Koklo's proposal (`data.propose`, KO-1305).
+ * Versions and Framing participations, Koklo's proposal (`data.propose`, KO-1305) and the client's summary (KO-1307).
  */
 export const dataDeliverable = defineDeliverable({
   module: "data",
@@ -44,6 +51,8 @@ export const dataDeliverable = defineDeliverable({
       item: SAMPLE_KIND,
       flat: true,
     },
+    // `Résumé pour le client` (KO-1307): what the client reads, for information, in her `Votre projet`.
+    { id: DATA_SECTIONS.summary, kind: "summary", title: "data.section.summary" },
   ],
   items: [
     {
@@ -132,4 +141,7 @@ export const dataDeliverable = defineDeliverable({
   ],
   // Koklo proposes the data model in proportion (KO-1305): `data.propose`, `data.proposal`, and the run table.
   proposal: dataProposal,
+  // Koklo writes the client's summary (KO-1307): `data.summary`, `data.writeSummary`, `data.updateSummary`,
+  // `data.clientSummary`.
+  summary: { instructions: dataSummaryInstructions },
 });

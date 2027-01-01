@@ -31,7 +31,7 @@ export function world(permissions: readonly string[] = ["data.read", "data.write
   /** The rows of `data_runs` (KO-1305). */
   const runs: (Record<string, unknown> & { id: string; createdAt: Date })[] = [];
   const keyOf = (kind: string, value: Record<string, unknown>) =>
-    kind === "data.group" ? "groups" : String(value.id);
+    kind === "data.group" ? "groups" : kind === "data.summary" ? "summary" : String(value.id);
   const matches = (row: Record<string, unknown>, where: Record<string, unknown> = {}) =>
     Object.entries(where).every(([key, value]) => row[key] === value);
   const db: OperationContext["db"] = {

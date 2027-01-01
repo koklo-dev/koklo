@@ -100,5 +100,9 @@
   "data.propose.reads": "Koklo lit le Fonctionnel de la version, l’idée et les données affichées des écrans, puis propose les tables en proportion. Tout reste à relire.",
   "data.propose.essential": "Au plus 8 tables, rangées par domaine, avec les seuls champs que les fonctionnalités utilisent. Ce qui dépasse est listé à part.",
   "data.propose.complete": "Toutes les tables, les parcours secondaires et 2 ou 3 jeux d’exemple. Plus long à relire.",
-  "data.propose.example": "Par exemple : pas de compte cliente, juste un prénom et un téléphone."
+  "data.propose.example": "Par exemple : pas de compte cliente, juste un prénom et un téléphone.",
+  "data.section.summary": "Résumé pour le client",
+  "data.lead.summary": "Écrit par Koklo, sans jargon. Le client le lit pour information.",
+  "data.client.title": "Vos données",
+  "data.client.group": "Comment l’agence le construit"
 }
