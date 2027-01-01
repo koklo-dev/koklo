@@ -201,6 +201,8 @@
   "kit.deliverable.error.signed": "v{version} est signée : son contenu ne change plus.",
   "kit.deliverable.error.frozen": "Ce livrable est figé pour v{version} : rouvrez-le depuis le dossier de cadrage pour le modifier.",
   "kit.deliverable.error.dismissed": "Ce livrable est mis de côté pour v{version}.",
+  "kit.deliverable.line": "{label} : {value}",
+  "kit.deliverable.error.laterVersion": "Une modification se prévoit pour une version au-dessus de v{version}, qui n’est pas signée.",
   "kit.deliverable.log.itemCreated": "« {title} » ajouté {deliverable, select, data {aux Données} technical {à la Technique} architecture {à l’Architecture} security {à la Sécurité} quality {à la Qualité} other {au livrable}}",
   "kit.deliverable.log.itemUpdated": "« {title} » modifié {deliverable, select, data {dans les Données} technical {dans la Technique} architecture {dans l’Architecture} security {dans la Sécurité} quality {dans la Qualité} other {dans le livrable}}",
   "kit.deliverable.log.itemMoved": "« {title} » déplacé {deliverable, select, data {dans les Données} technical {dans la Technique} architecture {dans l’Architecture} security {dans la Sécurité} quality {dans la Qualité} other {dans le livrable}}",

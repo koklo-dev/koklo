@@ -80,6 +80,7 @@ export const dataDeliverable = defineDeliverable({
         ];
       },
       table: (data) => ({
+        title: "data.sheet.fields",
         columns: [
           "data.column.field",
           "data.column.type",

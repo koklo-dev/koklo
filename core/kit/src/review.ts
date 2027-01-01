@@ -269,6 +269,8 @@ export const reviewSheet = z.object({
   rows: z.array(z.object({ label: z.string(), value: z.string() })),
   table: z
     .object({
+      /** Its heading (`Champs`), when the module names it (KO-1306). */
+      title: z.string().optional(),
       columns: z.array(z.string()),
       rows: z.array(z.array(z.string())),
     })
@@ -297,10 +299,15 @@ export const reviewProposalOutput = z.object({
     /** The number a new criterion takes; with `criteria`. */
     nextCriterion: z.number().int().min(1).optional(),
     /**
-     * What an engine deliverable's item holds (KO-1302), shown instead of criteria: its sheet's rows (a label, as a
-     * message key of the module, and the value) and its table (a table's fields), as the item's page draws them.
+     * What an engine deliverable's item holds (KO-1302), shown instead of criteria: its sheet's rows (a label and a
+     * value) and its table (a table's fields), as the item's page draws them, in the reader's language (KO-1306).
      */
     sheet: reviewSheet.optional(),
+    /**
+     * Where the item is changed, for an engine deliverable's item (KO-1306): the Review only accepts or sets it aside,
+     * `Modifier dans Données` opens this page of its module's app.
+     */
+    open: z.object({ app: z.string(), path: z.string() }).optional(),
     /** The version it is planned for; null: later. */
     plannedFor: z.string().nullable(),
     kind: z.enum(["new"]),

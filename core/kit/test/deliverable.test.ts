@@ -110,6 +110,13 @@ function world(
     { kind: string; key: string; data: Record<string, unknown> }[]
   >();
   const writes: KitSpecChange[] = [];
+  const evolutions: {
+    kind: string;
+    key: string;
+    version: string;
+    data: Record<string, unknown>;
+    revision: number;
+  }[] = [];
   let locks = 0;
   const keyOf = (kind: string, data: Record<string, unknown>) =>
     kind === "ledger.group" ? "groups" : String(data.id);
@@ -125,7 +132,10 @@ function world(
           .map(({ key, version, data, plannedFor }) => ({ key, version, data, plannedFor })),
       keys: async (kind) => rows.filter((row) => row.kind === kind).map((row) => row.key),
       versions: async () => versions,
-      evolutions: async () => [],
+      evolutions: async (kind) =>
+        evolutions
+          .filter((row) => row.kind === kind)
+          .map(({ kind: _, ...row }) => ({ ...row, baseVersion: 1, updatedAt: "" })),
       snapshot: async (kind, number) =>
         (snapshots.get(number) ?? [])
           .filter((entry) => entry.kind === kind)
@@ -152,6 +162,29 @@ function world(
             plannedFor: change.plannedFor ?? null,
           });
           return { key, version: 1 };
+        }
+        if (change.op === "update" && change.evolution !== undefined) {
+          const planned = evolutions.find(
+            (item) =>
+              item.kind === change.kind &&
+              item.key === change.key &&
+              item.version === change.evolution,
+          );
+          if ((planned?.revision ?? 0) !== change.baseVersion)
+            throw new Conflict({ key: "kit.error.editedMeanwhile" });
+          if (planned) {
+            planned.revision += 1;
+            planned.data = { ...change.data };
+            return { key: change.key, version: planned.revision };
+          }
+          evolutions.push({
+            kind: change.kind,
+            key: change.key,
+            version: change.evolution,
+            data: { ...change.data },
+            revision: 1,
+          });
+          return { key: change.key, version: 1 };
         }
         const row = rows.find(
           (item) => item.kind === change.kind && item.key === change.key && !item.deleted,
@@ -181,7 +214,7 @@ function world(
     if (!operation) throw new Error(`no ledger.${name}`);
     return runOperation(operation, { projectId: PROJECT, ...input } as never, ctx) as Promise<T>;
   };
-  return { ctx, rows, add, call, writes, snapshots, locks: () => locks };
+  return { ctx, rows, add, call, writes, snapshots, evolutions, locks: () => locks };
 }
 
 const lines = (count: number) =>
@@ -222,8 +255,8 @@ describe("defineDeliverable (KO-1302)", () => {
       deliverable: "data",
       state: "ledger.framingState",
       items: [
-        { kind: "ledger.account", open: "/accounts/{key}" },
-        { kind: "ledger.note", open: "/notes/{key}" },
+        { kind: "ledger.account", open: "/accounts/{group}/{key}" },
+        { kind: "ledger.note", open: "/notes/{group}/{key}" },
       ],
       app: "ledger",
     });
@@ -533,6 +566,13 @@ describe("defineDeliverable (KO-1302)", () => {
     expect(one.proposal).toMatchObject({ id: "accounts.b", title: "B", baseVersion: 1 });
     expect(one.proposal.criteria).toBeUndefined();
     expect(one.proposal.sheet.table.rows).toEqual([["f1", "text"]]);
+    // The sheet in the reader's words, and where the item is changed (KO-1306).
+    expect(one.proposal.sheet.rows).toEqual([{ label: "t(ledger.sheet.role)", value: "" }]);
+    expect(one.proposal.sheet.table.columns).toEqual([
+      "t(ledger.column.name)",
+      "t(ledger.column.type)",
+    ]);
+    expect(one.proposal.open).toEqual({ app: "ledger", path: "/accounts/reservations/b" });
     expect(one.siblings.map((sibling: Json) => sibling.id)).toEqual([
       "accounts.a",
       "accounts.b",
@@ -610,7 +650,68 @@ describe("defineDeliverable (KO-1302)", () => {
     const kept = diff.changes[0];
     expect(kept.what).toEqual({ unit: "line", changed: 1, of: 3, fields: ["content"] });
     expect(kept.after.map((line: Json) => line.mark)).toEqual(["same", "same", "added"]);
-    expect(kept.open).toEqual({ app: "ledger", path: "/accounts/kept" });
+    expect(kept.open).toEqual({ app: "ledger", path: "/accounts/reservations/kept" });
+    // Its lines in the reader's words: the sheet's rows labelled, then the table's rows.
+    expect(kept.after.map((line: Json) => line.text)).toEqual([
+      "t(kit.deliverable.line)",
+      "f1 · text",
+      "f2 · text",
+    ]);
+  });
+
+  it("plans a change of a frozen item for a later version, which the diff compares (KO-1306)", async () => {
+    const w = world([
+      {
+        number: "0.1.0",
+        current: true,
+        signed: false,
+        deliverables: { data: "frozen" },
+      },
+      { number: "0.2.0", current: false, signed: false },
+    ]);
+    w.add("ledger.account", { id: "kept", title: "Kept", role: "", lines: lines(2) }, "0.1.0");
+    // In its own version the item is frozen: it changes only for a later one.
+    await expect(
+      w.call("updateItem", { section: "accounts", id: "kept", baseVersion: 1, data: {} }),
+    ).rejects.toMatchObject({ messageKey: "kit.deliverable.error.frozen" });
+    await expect(
+      w.call("updateItem", {
+        section: "accounts",
+        id: "kept",
+        baseVersion: 0,
+        forVersion: "0.3.0",
+        data: { lines: lines(3) },
+      }),
+    ).rejects.toMatchObject({ messageKey: "kit.deliverable.error.laterVersion" });
+    const planned = await w.call<Json>("updateItem", {
+      section: "accounts",
+      id: "kept",
+      baseVersion: 0,
+      forVersion: "v0.2.0",
+      data: { lines: lines(3) },
+    });
+    expect(planned.planned).toEqual({ version: "0.2.0", revision: 1 });
+    expect(w.rows.find((row) => row.key === "kept")?.data.lines).toEqual(lines(2));
+    const read = await w.call<Json>("item", { section: "accounts", id: "kept", at: "0.2.0" });
+    expect(read.planned).toEqual({ version: "0.2.0", revision: 1 });
+    expect(read.sheet.table.rows).toHaveLength(3);
+    // Its revision is the base of the next change.
+    await expect(
+      w.call("updateItem", {
+        section: "accounts",
+        id: "kept",
+        baseVersion: 0,
+        forVersion: "0.2.0",
+        data: { role: "Again" },
+      }),
+    ).rejects.toMatchObject({ messageKey: "kit.error.editedMeanwhile" });
+
+    const diff = await w.call<Json>("diff", { from: "0.1.0", to: "0.2.0" });
+    expect(diff.changes.map((change: Json) => [change.id, change.change])).toEqual([
+      ["kept", "modified"],
+    ]);
+    expect(diff.changes[0].after.at(-1)).toEqual({ id: "f3", text: "f3 · text", mark: "added" });
+    expect(diff.changes[0].what).toEqual({ unit: "line", changed: 1, of: 4, fields: ["content"] });
   });
 
   it("runs the item's check across the items before writing, with its key and the keys that exist", async () => {
