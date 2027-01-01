@@ -9,7 +9,7 @@
   gap: var(--ko-space-4);
   min-block-size: 100%;
   min-inline-size: 0;
-  padding: 34px clamp(16px, 4cqi, 40px) 24px;
+  padding: 32px clamp(16px, 4cqi, 40px) 24px;
 }
 
 .ko-deliverable-head {
@@ -96,7 +96,33 @@
   gap: var(--ko-space-4);
 }
 .ko-deliverable-list .ko-table td {
-  padding-block: 12px;
+  padding-block: 13px 11px;
+  /* Whole pixels, so rows stand 45 px apart (47 for groups) as on the boards, rather than drifting half a pixel each. */
+  line-height: 20px;
+}
+.ko-deliverable-list--groups .ko-table td {
+  line-height: 22px;
+}
+/*
+ * The smaller texts of a row (a mono key, a secondary word) keep their line inside the words' strut, so the row stays as
+ * tall as the others, and sit a pixel higher, on the boards' line.
+ */
+.ko-deliverable-list :is(.ko-deliverable-cell--mono, .ko-deliverable-cell--secondary) {
+  line-height: 16px;
+  vertical-align: 1px;
+}
+/* The boards' engine tables (FinDonneesTables, FinDonneesTable): a quiet head, words at their regular weight, 18 px in. */
+.ko-deliverable-list .ko-table thead tr,
+.ko-deliverable-sheet__table thead tr {
+  background: var(--ko-sunken);
+}
+.ko-deliverable-list .ko-table th,
+.ko-deliverable-sheet__table th {
+  font-weight: var(--ko-weight-regular);
+}
+.ko-deliverable-list .ko-table :is(th, td),
+.ko-deliverable-sheet__table :is(th, td) {
+  padding-inline: 18px;
 }
 .ko-deliverable-cell--name {
   font-size: var(--ko-text-body);
@@ -119,7 +145,7 @@
 .ko-deliverable-sheet {
   display: flex;
   flex-direction: column;
-  gap: var(--ko-space-5);
+  gap: var(--ko-space-4);
 }
 .ko-deliverable-sheet__rows {
   margin: 0;
@@ -159,8 +185,13 @@
   color: var(--ko-muted);
 }
 .ko-deliverable-sheet .ko-deliverable-sheet__table td {
+  padding-block: 10px;
   font-size: var(--ko-text-small);
+  line-height: 21px;
   color: var(--ko-muted);
+}
+.ko-deliverable-sheet .ko-deliverable-sheet__table td span {
+  vertical-align: top;
 }
 .ko-deliverable-sheet .ko-deliverable-sheet__table td.ko-deliverable-sheet__key {
   font-family: var(--ko-font-mono);
@@ -219,6 +250,16 @@
 
 .ko-deliverable-switch {
   align-self: flex-start;
+}
+.ko-deliverable-switch.ko-segmented--bar {
+  gap: 0;
+}
+.ko-deliverable-switch .ko-segmented__item {
+  padding-inline: 14px;
+  font-weight: var(--ko-weight-regular);
+}
+.ko-deliverable-switch .ko-segmented__item:is([data-state="checked"], [data-state="active"]) {
+  font-weight: var(--ko-weight-semibold);
 }
 
 /* The Fiche / YAML switch and what the person may do with the item (`Modifier`), on one line. */
@@ -293,7 +334,8 @@
   grid-template-columns: 230px 1fr;
   gap: var(--ko-space-4);
   padding: 16px 20px;
-  line-height: 1.5;
+  /* The boards' rows (FinMarieDonnees): 55 px for a line, 77 for two. */
+  line-height: 1.45;
 }
 .ko-deliverable-summary__point + .ko-deliverable-summary__point {
   border-block-start: 1px solid var(--ko-border);
@@ -362,6 +404,15 @@
   .ko-deliverable-head__end .ko-search {
     inline-size: 100%;
   }
+  /* The name wraps rather than cut, its key below it. */
+  .ko-deliverable-head__line {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .ko-deliverable-head__title,
+  .ko-deliverable-head__subtitle {
+    white-space: normal;
+  }
   .ko-deliverable-sheet__row,
   .ko-deliverable-summary__point {
     grid-template-columns: 1fr;
@@ -372,5 +423,12 @@
   }
   .ko-deliverable-summary__foot {
     flex-wrap: wrap;
+  }
+  /* The lists stack each row in one column (`ko-table--stack`), tighter than the boards' rows; the row opens alone. */
+  .ko-deliverable-list .ko-table--stack td {
+    padding: 2px 18px;
+  }
+  .ko-deliverable-list .ko-table--stack td:has(> .ko-deliverable-cell__chevron) {
+    display: none;
   }
 }
