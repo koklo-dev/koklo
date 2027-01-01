@@ -118,7 +118,11 @@ interface ListedFeature {
 
 /**
  * The features' titles and criteria counts, read through `functional.list` (the Functional module's operation, no
- * import of it); an empty map where the Functional spec is off or cannot be read by the person.
+ * import of it); an empty map where the Functional spec is off or cannot be read by the person. The version's own list
+ * first, where each feature modified for it has its criteria as that version will have them; then every feature, for
+ * those the version's list leaves out: a feature planned for an earlier version, or not planned yet, still has its
+ * criteria (a screen of v0.2.0 serving a feature frozen in v0.1.0; found by KO-811, where such a feature read as "its
+ * criteria could not be read").
  */
 async function featuresOf(
   ctx: OperationContext,
@@ -128,16 +132,20 @@ async function featuresOf(
 ): Promise<Map<string, ListedFeature>> {
   const found = new Map<string, ListedFeature>();
   if (ids.length === 0) return found;
+  const passes = version === "all" ? ["all"] : [version, "all"];
   try {
-    for (let page = 1; page <= 50; page += 1) {
-      const listed = await ctx.call<{ features: ListedFeature[]; total: number }>(
-        "functional.list",
-        { projectId, version, page, pageSize: 100 },
-      );
-      for (const feature of listed.features) {
-        if (ids.includes(feature.id)) found.set(feature.id, feature);
+    for (const pass of passes) {
+      for (let page = 1; page <= 50; page += 1) {
+        const listed = await ctx.call<{ features: ListedFeature[]; total: number }>(
+          "functional.list",
+          { projectId, version: pass, page, pageSize: 100 },
+        );
+        for (const feature of listed.features) {
+          if (ids.includes(feature.id) && !found.has(feature.id)) found.set(feature.id, feature);
+        }
+        if (found.size === ids.length || page * 100 >= listed.total) break;
       }
-      if (found.size === ids.length || page * 100 >= listed.total) break;
+      if (found.size === ids.length) break;
     }
   } catch {
     return found;
