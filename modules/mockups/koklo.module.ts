@@ -3,6 +3,12 @@ import { mockupsComments, mockupsDrawings } from "./src/db/tables.ts";
 import { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 import { readCheck } from "./src/operations/check.ts";
 import { clientScreen, requestChange, validateScreen } from "./src/operations/client.ts";
+import {
+  listComments,
+  pinComment,
+  replyComment,
+  resolveComment,
+} from "./src/operations/comments.ts";
 import { drawMockup } from "./src/operations/draw.ts";
 import {
   abandonDrawing,
@@ -27,6 +33,7 @@ export { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 export { mockupsMessages } from "./src/messages.ts";
 export type { CheckRead } from "./src/operations/check.ts";
 export type { ClientScreenRead } from "./src/operations/client.ts";
+export type { CommentsRead } from "./src/operations/comments.ts";
 export type { DrawRead } from "./src/operations/draw.ts";
 export type { DrawingRead, PushRead } from "./src/operations/drawings.ts";
 export type { MockupRead } from "./src/operations/mockup.ts";
@@ -74,6 +81,11 @@ export const mockups = defineModule({
     clientScreen,
     validateScreen,
     requestChange,
+    // Her pinned words and the team's answers (KO-809).
+    listComments,
+    pinComment,
+    replyComment,
+    resolveComment,
   ],
   tables: [mockupsDrawings, mockupsComments],
   migrations: new URL("./src/db/migrations/", import.meta.url),
@@ -95,6 +107,12 @@ export const mockups = defineModule({
       screen: z.string(),
       state: z.enum(["running", "pushed", "failed", "abandoned"]),
       steps: z.number().int(),
+    }),
+    // The client pinned a word, the team answered it, resolved it or opened it again (KO-809): the Avis tab reads again.
+    "mockups.commentsChanged": z.object({
+      screen: z.string(),
+      comment: z.uuid(),
+      change: z.enum(["pinned", "replied", "resolved", "reopened"]),
     }),
   },
   apps: [

@@ -18,7 +18,7 @@ import { ScreenId } from "./drawings.ts";
 import { clientOf, refuseClient } from "./screens.ts";
 
 /** Her screen in "Votre projet" (the Design's client page, KO-710): `/design/ecrans/S-05`. */
-const clientScreenPath = (id: string) => `/design/ecrans/${encodeURIComponent(id)}`;
+export const clientScreenPath = (id: string) => `/design/ecrans/${encodeURIComponent(id)}`;
 
 /** The supports the client validates on that the mockup does not draw, in the supports' order. */
 export function missingSupports(
