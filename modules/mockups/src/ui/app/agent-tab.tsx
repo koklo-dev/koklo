@@ -197,8 +197,8 @@ export function AgentBrief({
 
 /**
  * The bottom of the Agent tab of a screen to draw (board FinMaquettesADessiner): the person's local agents (her agent
- * tokens, KO-709) and "Lancer le dessin", which opens a drawing session for the one chosen; without a token, how to
- * make one. "Dessiner avec Koklo" is KO-805's: until then it says Koklo will soon draw screens itself.
+ * tokens, KO-709) and `Lancer le dessin`, which opens a drawing session for the one chosen; without a token, how to
+ * make one. `Dessiner avec Koklo` is KO-805's: until then it says Koklo will soon draw screens itself.
  */
 export function AgentLaunch({
   screen,

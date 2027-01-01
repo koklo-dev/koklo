@@ -71,7 +71,7 @@ export const BriefOut = z.object({
       revision: z.number().int(),
       state: z.enum(["proposed", "accepted", "validated"]),
       colors: z.array(z.object({ name: z.string(), value: z.string(), usage: z.string() })),
-      /** Who validated it for the client and when (KO-804: "validée par Marie le 3 févr."); null before. */
+      /** Who validated it for the client and when (KO-804: `validée par Marie le 3 févr.`); null before. */
       validated: z.object({ name: z.string().nullable(), at: z.string() }).nullable(),
     })
     .nullable(),
