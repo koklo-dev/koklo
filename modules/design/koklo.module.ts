@@ -27,8 +27,10 @@ import { setSupports } from "./src/operations/supports.ts";
 import { updateSystem } from "./src/operations/update.ts";
 import {
   diffVersions,
+  markScreenChangeRequested,
   markScreenDrawn,
   markScreenSent,
+  markScreenValidated,
   updateScreen,
 } from "./src/operations/versions.ts";
 import { privacy } from "./src/privacy.ts";
@@ -117,6 +119,9 @@ export const design = defineModule({
     updateScreen,
     markScreenDrawn,
     markScreenSent,
+    // Her answer on a screen she was sent (KO-808): the Mockups app's "Valider l'écran" and "Demander un changement".
+    markScreenValidated,
+    markScreenChangeRequested,
     diffVersions,
     // A screen's sheet (KO-709): what the coding agent receives, also `koklo design pull S-04`.
     getBrief,
@@ -185,12 +190,20 @@ export const design = defineModule({
         ],
         sidebar: [],
         section: () => import("./src/ui/client/client-system-sidebar.tsx"),
-        // The desktop's "waiting for your opinion" card: the charte to validate (`design.clientSystem`).
-        attention: {
-          operation: "design.clientSystem",
-          permission: "design.validate",
-          load: () => import("./src/ui/client/attention.ts"),
-        },
+        // The desktop's "waiting for your opinion" card: the charte to validate (`design.clientSystem`), and the screens
+        // sent to her to validate (`design.clientScreens`, KO-808).
+        attention: [
+          {
+            operation: "design.clientSystem",
+            permission: "design.validate",
+            load: () => import("./src/ui/client/attention.ts"),
+          },
+          {
+            operation: "design.clientScreens",
+            permission: "design.validate",
+            load: () => import("./src/ui/client/attention-screens.ts"),
+          },
+        ],
       },
     }),
   ],

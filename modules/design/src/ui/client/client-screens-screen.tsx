@@ -1,8 +1,9 @@
-import { type AppWindowProps, useKokloPage, WindowBreadcrumb } from "@koklo/shell";
+import { type AppWindowProps, useKokloPage, useModuleHost, WindowBreadcrumb } from "@koklo/shell";
 import { Button, Icon, SkeletonList, useFormat } from "@koklo/ui";
 import { type CSSProperties, useEffect, useId, useMemo, useRef } from "react";
 import { CLIENT_SCREENS, clientScreenPath } from "../../domain/address.ts";
 import type { SupportId } from "../../domain/spec.ts";
+import { ClientScreenPage } from "./client-screen-page.tsx";
 import { CLIENT_SCREEN_LOOKS, type Messages, messagesFor, opensForClient } from "./parts.ts";
 import {
   type ClientScreenRow,
@@ -79,16 +80,6 @@ const END: CSSProperties = {
 };
 const STATE: CSSProperties = { flex: 1, fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" };
 const CHEVRON: CSSProperties = { flex: "0 0 20px", display: "flex", justifyContent: "flex-end" };
-const PLACEHOLDER: CSSProperties = {
-  display: "grid",
-  placeItems: "center",
-  minBlockSize: 220,
-  padding: 24,
-  border: "1px dashed var(--ko-border-strong)",
-  borderRadius: 18,
-  textAlign: "center",
-};
-
 /** `sur téléphone et sur ordinateur`: the supports she validates each screen on, joined the French way. */
 function validatesOnWords(m: Messages, supports: readonly SupportId[]): string | undefined {
   const names = supports.map((id) =>
@@ -228,65 +219,13 @@ export function ClientScreensPage({
 }
 
 /**
- * One screen she opened (KO-710): read-only until the Mockups app draws it (sprint 8, `FinMarieEcran*`): its title, where
- * it stands for her, its purpose and journey, and the place of the drawing. A screen not ready, or unknown, says so.
- */
-export function ClientScreenPage({
-  read,
-  screenId,
-  onBack,
-  m,
-}: {
-  read: ClientScreensRead;
-  screenId: string;
-  onBack(): void;
-  m: Messages;
-}) {
-  const journey = read.journeys.find((item) => item.screens.some((s) => s.id === screenId));
-  const screen = journey?.screens.find((item) => item.id === screenId);
-  if (!screen || !opensForClient(screen.state)) {
-    return (
-      <div style={PAGE}>
-        <p style={MUTED}>{m["design.clientScreen.missing"]()}</p>
-        <div>
-          <Button size="sm" icon="arrow_back" onClick={onBack}>
-            {m["design.clientScreen.back"]()}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-  const look = CLIENT_SCREEN_LOOKS[screen.state];
-  return (
-    <div style={PAGE}>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
-        <div style={{ display: "grid", gap: 6, flex: 1, minInlineSize: 0 }}>
-          <h1 style={H1}>{screen.title}</h1>
-          {screen.purpose ? <p style={LEAD}>{screen.purpose}</p> : null}
-          {journey && journey.id !== null ? (
-            <p style={{ ...LEAD, fontSize: 14 }}>{journey.title}</p>
-          ) : null}
-        </div>
-        <strong style={{ fontSize: 14, fontWeight: 600, color: look.color, paddingBlockStart: 10 }}>
-          {m[look.label]()}
-        </strong>
-      </div>
-      <div style={PLACEHOLDER}>
-        <p style={{ ...MUTED, fontSize: 15, maxInlineSize: 420 }}>
-          {m["design.clientScreen.soon"]()}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/**
- * `Votre projet › Les écrans` (KO-710, board FinMarieEcrans) and one screen she opens, read with
- * `design.clientScreens`. Before the team validated the list, the page says so (the sidebar shows no entry then).
+ * `Votre projet › Les écrans` (KO-710, board FinMarieEcrans), read with `design.clientScreens`, and one screen she opens
+ * on its mockup to validate it or ask for a change (KO-808, board FinMarieEcran, read with `mockups.clientScreen`). Before the team validated the list, the page says so (the sidebar shows no entry then).
  */
 export default function ClientScreensScreen({ navigate, params }: AppWindowProps) {
   const format = useFormat();
   const m = useMemo(() => messagesFor(format.locale), [format.locale]);
+  const host = useModuleHost();
   const { load, reload } = useClientScreens();
   const screenId = params.screen ? decodeURIComponent(params.screen) : undefined;
   // Coming back to the window reads them again, quietly: the team may have sent a screen meanwhile.
@@ -362,12 +301,18 @@ export default function ClientScreensScreen({ navigate, params }: AppWindowProps
     <>
       {breadcrumb}
       {screenId ? (
-        <ClientScreenPage
-          read={read}
-          screenId={screenId}
-          onBack={() => navigate(CLIENT_SCREENS)}
-          m={m}
-        />
+        <div style={PAGE}>
+          <ClientScreenPage
+            key={screenId}
+            screenId={screenId}
+            onBack={() => navigate(CLIENT_SCREENS)}
+            onAnswered={() => {
+              void reload(true);
+              host.changed?.();
+            }}
+            m={m}
+          />
+        </div>
       ) : (
         <ClientScreensPage read={read} onOpen={(id) => navigate(clientScreenPath(id))} m={m} />
       )}

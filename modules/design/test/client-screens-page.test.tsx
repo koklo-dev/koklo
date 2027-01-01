@@ -67,6 +67,33 @@ const SCREENS = {
   ],
 };
 
+/** `mockups.clientScreen` for S-04 (KO-808, board FinMarieEcran): version 3 on phone and computer, waiting for her. */
+const S04 = {
+  screen: {
+    id: "S-04",
+    title: "Choix du créneau",
+    purpose: "La semaine, les heures libres, l’employée.",
+    state: "to_validate",
+  },
+  revision: 3,
+  address: "reserver.salon-lumiere.fr",
+  documents: [
+    {
+      support: "phone",
+      state: "drawn",
+      html: "<html><head></head><body><main>S-04</main></body></html>",
+    },
+    {
+      support: "desktop",
+      state: "drawn",
+      html: "<html><head></head><body><main>S-04</main></body></html>",
+    },
+  ],
+  validated: null,
+  canAnswer: true,
+  agency: { name: "Atelier Lumière", elide: "yes" },
+};
+
 const HIDDEN = {
   shared: false,
   version: null,
@@ -100,6 +127,10 @@ function open(
     call,
     can: () => true,
     proposalErrorText: () => undefined,
+    errorOf: (error: unknown) => {
+      const key = (error as { key?: string } | null)?.key;
+      return key ? { key, params: {} } : undefined;
+    },
     onChanged: () => () => undefined,
   } as unknown as ModuleHost;
   const path = at.path ?? "/design/ecrans";
@@ -120,7 +151,10 @@ function open(
 }
 
 async function a11y(container: HTMLElement) {
-  const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  const result = await axe.run(container, {
+    iframes: false,
+    rules: { "color-contrast": { enabled: false } },
+  });
   expect(result.violations.map((violation) => violation.id)).toEqual([]);
 }
 
@@ -162,33 +196,168 @@ describe("Les écrans in Marie's Votre projet (KO-710)", () => {
     await a11y(view.container);
   });
 
-  it("opens a ready screen: a read-only page until the Mockups app draws it", async () => {
+  it("opens a screen waiting for her on its mockup, phone and computer side by side (KO-808, FinMarieEcran)", async () => {
     const first = open({ "design.clientScreens": async () => SCREENS });
     await first.user.click(await screen.findByRole("button", { name: /^Choix du créneau/ }));
     expect(first.navigate).toHaveBeenCalledWith("/design/ecrans/S-04");
     cleanup();
-    const { view, navigate, user } = open(
-      { "design.clientScreens": async () => SCREENS },
+    const { view, navigate, user, call } = open(
+      { "design.clientScreens": async () => SCREENS, "mockups.clientScreen": async () => S04 },
       { path: "/design/ecrans/S-04", screen: "S-04" },
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Choix du créneau" })).toBeTruthy();
-    expect(screen.getByText("À valider")).toBeTruthy();
+    expect(call).toHaveBeenCalledWith("mockups.clientScreen", {
+      projectId: "p1",
+      screenId: "S-04",
+    });
     expect(screen.getByText("La semaine, les heures libres, l’employée.")).toBeTruthy();
-    expect(screen.getByText("Réserver")).toBeTruthy();
-    expect(screen.getByText(/L’écran dessiné s’affichera ici/)).toBeTruthy();
-    const trail = screen.getByRole("navigation", { name: "Où vous êtes" });
-    await user.click(within(trail).getByRole("button", { name: "Les écrans" }));
+    const supports = within(screen.getByRole("list", { name: "L’écran sur chaque support" }));
+    expect(supports.getAllByRole("listitem").map((item) => item.dataset.support)).toEqual([
+      "phone",
+      "desktop",
+    ]);
+    expect(supports.getByText("Sur téléphone")).toBeTruthy();
+    expect(supports.getByText("Sur ordinateur")).toBeTruthy();
+    // Each support in its sandboxed frame, as the team sees it (KO-802).
+    const frame = await screen.findByTitle("Choix du créneau, Sur téléphone");
+    expect(frame.getAttribute("sandbox")).toBe("");
+    expect(await screen.findByTitle("Choix du créneau, Sur ordinateur")).toBeTruthy();
+    expect(screen.getByText("reserver.salon-lumiere.fr")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Valider l’écran" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Demander un changement" })).toBeTruthy();
+    expect(
+      screen.getByText("Ou touchez un endroit de l’écran pour laisser un mot à l’équipe."),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retour aux écrans" }));
     expect(navigate).toHaveBeenCalledWith("/design/ecrans");
     await a11y(view.container);
   });
 
+  it("validates it once for both supports, then says when and on what (FinMarieEcranValide)", async () => {
+    let validated = false;
+    const { user, call } = open(
+      {
+        "design.clientScreens": async () => SCREENS,
+        "mockups.clientScreen": async () =>
+          validated
+            ? {
+                ...S04,
+                screen: { ...S04.screen, state: "validated" },
+                canAnswer: false,
+                validated: {
+                  at: "2027-02-06T10:00:00.000Z",
+                  supports: ["phone", "desktop"],
+                  by: "Marie Lefèvre",
+                  mine: true,
+                },
+              }
+            : S04,
+        "mockups.validate": async () => {
+          validated = true;
+          return {};
+        },
+      },
+      { path: "/design/ecrans/S-04", screen: "S-04" },
+    );
+    await user.click(await screen.findByRole("button", { name: "Valider l’écran" }));
+    expect(call).toHaveBeenCalledWith("mockups.validate", {
+      projectId: "p1",
+      screenId: "S-04",
+      revision: 3,
+    });
+    expect(
+      await screen.findByText(
+        "Vous avez validé cet écran le 6 févr., sur ordinateur et téléphone.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Valider l’écran" })).toBeNull();
+  });
+
+  it("asks for a change in her words: the screen goes back to the team", async () => {
+    const { user, call } = open(
+      {
+        "design.clientScreens": async () => SCREENS,
+        "mockups.clientScreen": async () => S04,
+        "mockups.requestChange": async () => ({ id: "x", at: "", state: "to_review" }),
+      },
+      { path: "/design/ecrans/S-04", screen: "S-04" },
+    );
+    await user.click(await screen.findByRole("button", { name: "Demander un changement" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(
+      dialog.getByText(
+        "Écrivez avec vos mots. L’équipe d’Atelier Lumière reçoit votre demande, ajuste l’écran et vous le renvoie.",
+      ),
+    ).toBeTruthy();
+    await user.type(dialog.getByRole("textbox"), "Le bouton « Choisir ce créneau »");
+    await user.click(dialog.getByRole("button", { name: "Envoyer à l’équipe" }));
+    expect(call).toHaveBeenCalledWith("mockups.requestChange", {
+      projectId: "p1",
+      screenId: "S-04",
+      revision: 3,
+      text: "Le bouton « Choisir ce créneau »",
+    });
+    expect(
+      (await screen.findAllByText(/Votre demande est partie : l’équipe ajuste l’écran/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Valider l’écran" })).toBeNull();
+  });
+
+  it("stacks the supports on a phone, Valider l’écran still under them", async () => {
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly done: ResizeObserverCallback) {}
+      observe() {
+        this.done(
+          [{ contentRect: { width: 340 } } as unknown as ResizeObserverEntry],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      open(
+        { "design.clientScreens": async () => SCREENS, "mockups.clientScreen": async () => S04 },
+        { path: "/design/ecrans/S-04", screen: "S-04" },
+      );
+      const list = await screen.findByRole("list", { name: "L’écran sur chaque support" });
+      expect(list.style.flexDirection).toBe("column");
+      const desktop = within(list).getAllByRole("listitem")[1] as HTMLElement;
+      expect(Number.parseFloat(desktop.style.inlineSize)).toBeLessThanOrEqual(340);
+      expect(screen.getByRole("button", { name: "Valider l’écran" })).toBeTruthy();
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+
   it("does not open a screen that is not ready, even from its address", async () => {
     open(
-      { "design.clientScreens": async () => SCREENS },
+      {
+        "design.clientScreens": async () => SCREENS,
+        "mockups.clientScreen": () =>
+          Promise.reject(Object.assign(new Error("not ready"), { key: "mockups.error.notReady" })),
+      },
       { path: "/design/ecrans/S-05", screen: "S-05" },
     );
     expect(await screen.findByText("Cet écran n’est pas encore prêt.")).toBeTruthy();
     expect(screen.queryByRole("heading", { level: 1, name: "Vos coordonnées" })).toBeNull();
+  });
+
+  it("says when the screen cannot be read, with Réessayer", async () => {
+    let fail = true;
+    const { user } = open(
+      {
+        "design.clientScreens": async () => SCREENS,
+        "mockups.clientScreen": () =>
+          fail ? Promise.reject(new Error("down")) : Promise.resolve(S04),
+      },
+      { path: "/design/ecrans/S-04", screen: "S-04" },
+    );
+    expect(await screen.findByText("L’écran n’a pas pu être chargé.")).toBeTruthy();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Choix du créneau" })).toBeTruthy();
   });
 
   it("shows nothing of it before the team validated the list", async () => {

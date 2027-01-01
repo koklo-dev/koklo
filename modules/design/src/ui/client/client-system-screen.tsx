@@ -189,19 +189,23 @@ function Requests({
 
 /**
  * "Demander un changement" (the dialog of board FinMarieChangement): "Qu'aimeriez-vous changer ?", her words, the note
- * that the team adjusts it and sends it back, "Annuler" and "Envoyer à l'équipe", which waits for words. It stays open
+ * that the team adjusts it and sends it back (on "La charte", KO-703, and on a screen, KO-808), "Annuler" and "Envoyer à l'équipe", which waits for words. It stays open
  * with what she typed when it fails, and says why.
  */
-function ChangeDialog({
+export function ChangeDialog({
   open,
-  agency,
+  subtitle,
+  note,
   onOpenChange,
   onSend,
   errorText,
   m,
 }: {
   open: boolean;
-  agency: ClientSystemRead["agency"];
+  /** What she asks a change on: "La charte", a screen's title. */
+  subtitle: string;
+  /** The note under her words: who receives it and what they do. */
+  note: string;
   onOpenChange(open: boolean): void;
   onSend(text: string): Promise<void>;
   errorText(error: unknown): string | undefined;
@@ -244,7 +248,7 @@ function ChangeDialog({
       open={open}
       onOpenChange={change}
       title={m["design.change.title"]()}
-      subtitle={m["design.client.system"]()}
+      subtitle={subtitle}
       closeLabel={m["design.change.close"]()}
       width={540}
       initialFocus={field}
@@ -269,9 +273,7 @@ function ChangeDialog({
           style={FIELD}
         />
         <p id={ids.note} style={{ ...MUTED, fontSize: 14, lineHeight: 1.5 }}>
-          {agency.name
-            ? m["design.change.note"]({ agency: agency.name, elide: agency.elide })
-            : m["design.change.noteNoAgency"]()}
+          {note}
         </p>
         {failure ? (
           <p
@@ -588,7 +590,12 @@ export default function ClientSystemScreen({ navigate }: AppWindowProps) {
       </p>
       <ChangeDialog
         open={asking}
-        agency={read.agency}
+        subtitle={m["design.client.system"]()}
+        note={
+          read.agency.name
+            ? m["design.change.note"]({ agency: read.agency.name, elide: read.agency.elide })
+            : m["design.change.noteNoAgency"]()
+        }
         onOpenChange={setAsking}
         onSend={async (text) => {
           await host.call("design.requestSystemChange", { projectId: host.projectId, text });

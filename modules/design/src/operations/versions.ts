@@ -1,6 +1,7 @@
 import {
   Conflict,
   defineOperation,
+  Forbidden,
   Invalid,
   NotFound,
   type OperationContext,
@@ -377,6 +378,109 @@ export const markScreenSent = defineOperation({
     output.changed
       ? message("design.log.screenSent", { id: output.screenId, title: output.title })
       : null,
+});
+
+/** Only the client answers a screen she was sent, in her own name: nobody of the agency, no agent of theirs. */
+async function refuseTeam(ctx: OperationContext, what: string): Promise<void> {
+  if (ctx.actor.kind === "system") throw new Forbidden({ message: `${what} is done by a person.` });
+  if (await ctx.can("design.write")) {
+    throw new Forbidden({
+      key: "design.error.screenClientOnly",
+      message: `${what} is the client's.`,
+    });
+  }
+}
+
+/** The screen with the client, read again in the write's transaction, or why it is not. */
+async function screenWithClient(ctx: OperationContext, screenId: string): Promise<PlannedScreen> {
+  const current = (await storedScreens(ctx)).find((screen) => screen.id === screenId);
+  if (!current || current.state === "proposed" || current.dismissed) {
+    throw new NotFound({ key: "design.error.noScreen", message: "No such screen on the list." });
+  }
+  if (current.state === "validated") {
+    throw new Conflict({
+      key: "design.error.screenValidated",
+      params: { id: current.id },
+      message: `${current.id} is already validated by the client.`,
+    });
+  }
+  if (current.state !== "with_client") {
+    throw new Conflict({
+      key: "design.error.screenNotWithClient",
+      params: { id: current.id },
+      message: `${current.id} does not wait for the client's validation.`,
+    });
+  }
+  refuseLocked(await versionLines(ctx), current.plannedFor ?? null);
+  return current;
+}
+
+const ClientAnswerInput = z.object({ projectId: z.uuid(), screenId: z.string().regex(SCREEN_ID) });
+
+/**
+ * The client validates a screen she was sent (KO-808): the Mockups module's "Valider l'écran" (`mockups.validate`, which
+ * records the revision and the supports she saw and tells the team) calls this, so the Design stays the owner of screen
+ * states. Only a screen with her moves; nobody is told here.
+ */
+export const markScreenValidated = defineOperation({
+  id: "design.markScreenValidated",
+  summary:
+    "Sets a screen of the Design to validated because the client validated its mockup (the Mockups app calls it from mockups.validate, KO-808, which records the revision and the supports she validated and tells the team; call mockups.validate, not this). Only a screen with_client moves. Only the client side, in her own name: nobody of the agency and no agent of an agency member. Refused for a screen not on the list, set aside, not with her, already validated, or in a version signed or whose Design is frozen. Only the screen's state changes; nobody is told.",
+  permission: "design.validate",
+  effect: "write",
+  input: ClientAnswerInput,
+  output: z.object({
+    screenId: z.string(),
+    title: z.string(),
+    state: z.literal("validated"),
+  }),
+  async run({ input, ctx }) {
+    await refuseTeam(ctx, "Validating a screen");
+    const current = await screenWithClient(ctx, input.screenId);
+    await ctx.spec.write({
+      op: "update",
+      kind: SCREEN_KIND,
+      key: current.id,
+      baseVersion: current.version,
+      data: { ...dataOf(current), state: "validated" } as unknown as Record<string, unknown>,
+    });
+    return { screenId: current.id, title: current.title, state: "validated" as const };
+  },
+  log: ({ output }) =>
+    message("design.log.screenValidated", { id: output.screenId, title: output.title }),
+});
+
+/**
+ * The client asks for a change on a screen she was sent (KO-808): the Mockups module's "Demander un changement"
+ * (`mockups.requestChange`, which keeps her words for the team and tells them) calls this; the screen goes back to the
+ * team, to review. Only a screen with her moves; nobody is told here.
+ */
+export const markScreenChangeRequested = defineOperation({
+  id: "design.markScreenChangeRequested",
+  summary:
+    "Sets a screen of the Design back to to_review because the client asked for a change on its mockup (the Mockups app calls it from mockups.requestChange, KO-808, which keeps her words for the team and tells them; call mockups.requestChange, not this). Only a screen with_client moves. Only the client side, in her own name. Refused for a screen not on the list, set aside, not with her, already validated, or in a version signed or whose Design is frozen. Only the screen's state changes; nobody is told.",
+  permission: "design.validate",
+  effect: "write",
+  input: ClientAnswerInput,
+  output: z.object({
+    screenId: z.string(),
+    title: z.string(),
+    state: z.literal("to_review"),
+  }),
+  async run({ input, ctx }) {
+    await refuseTeam(ctx, "Asking for a change on a screen");
+    const current = await screenWithClient(ctx, input.screenId);
+    await ctx.spec.write({
+      op: "update",
+      kind: SCREEN_KIND,
+      key: current.id,
+      baseVersion: current.version,
+      data: { ...dataOf(current), state: "to_review" } as unknown as Record<string, unknown>,
+    });
+    return { screenId: current.id, title: current.title, state: "to_review" as const };
+  },
+  log: ({ output }) =>
+    message("design.log.screenChangeRequested", { id: output.screenId, title: output.title }),
 });
 
 /**

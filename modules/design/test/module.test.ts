@@ -61,7 +61,12 @@ describe("the Design module (KO-701)", () => {
     expect(design.permissions).toEqual(["design.read", "design.write", "design.validate"]);
     // The client's own verbs (KO-703): no role of the agency holds design.validate.
     expect(design.clientOnly).toEqual(["design.validate"]);
-    const clients = ["design.validateSystem", "design.requestSystemChange"];
+    const clients = [
+      "design.validateSystem",
+      "design.requestSystemChange",
+      "design.markScreenValidated",
+      "design.markScreenChangeRequested",
+    ];
     for (const operation of design.operations) {
       expect([operation.id, operation.permission]).toEqual([
         operation.id,
@@ -82,8 +87,10 @@ describe("the Design module (KO-701)", () => {
       "design.dismissScreen",
       "design.dismissSystem",
       "design.journeys",
+      "design.markScreenChangeRequested",
       "design.markScreenDrawn",
       "design.markScreenSent",
+      "design.markScreenValidated",
       "design.overview",
       "design.proposeScreens",
       "design.proposeSystem",
@@ -116,7 +123,11 @@ describe("the Design module (KO-701)", () => {
       joins: "idea",
       label: "design.client.group",
       stage: "framing",
-      attention: { operation: "design.clientSystem", permission: "design.validate" },
+      // La charte to validate (KO-703) and the screens sent to her (KO-808).
+      attention: [
+        { operation: "design.clientSystem", permission: "design.validate" },
+        { operation: "design.clientScreens", permission: "design.validate" },
+      ],
     });
     expect(group?.routes.map((route) => route.path)).toEqual([
       "/design/charte",
