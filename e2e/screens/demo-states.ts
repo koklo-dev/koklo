@@ -49,7 +49,7 @@ async function openVersions(page: Page) {
 }
 
 /**
- * "Modifier la charte" (KO-705): waits for the charte's own fonts, then touches the element whose name matches, so its
+ * `Modifier la charte` (KO-705): waits for the charte's own fonts, then touches the element whose name matches, so its
  * inspector opens in the window's end column.
  */
 function editCharte(element: RegExp) {
@@ -786,7 +786,7 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
-  /** FinDesignModifier: "Modifier la charte" on the validated charte, Prune selected in the inspector (KO-705). */
+  /** FinDesignModifier: `Modifier la charte` on the validated charte, Prune selected in the inspector (KO-705). */
   designModifier: {
     path: "/dev/shell?open=design&design=edit",
     steps: editCharte(/^Prune/),
@@ -913,7 +913,7 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
-  /** "Dessiner avec Koklo" without an AI key (KO-805, no board): why, and the Settings; the screen as it was. */
+  /** `Dessiner avec Koklo` without an AI key (KO-805, no board): why, and the Settings; the screen as it was. */
   mockupsSansCle: {
     path: "/dev/shell?open=mockups&mockups=nokey",
     ready: async (page) => {
