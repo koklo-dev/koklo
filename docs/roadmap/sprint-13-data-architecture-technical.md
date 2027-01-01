@@ -764,7 +764,7 @@ ticket.
 
 ### KO-1309 · Define the API by zone and generate each operation's contract
 
-**Module** `technical` · **Size** M · **Status** To do · **Depends on** KO-1308
+**Module** `technical` · **Size** M · **Status** In review · **Depends on** KO-1308
 
 **Screens**: `FinTechniqueApi`, `FinTechniqueOperation`.
 
@@ -784,6 +784,57 @@ input.
 - Given a field unknown to Data, then the sheet warns and names it.
 
 **Operations**: `technical.contract` (read).
+
+**Built** (decisions to confirm with Jo):
+
+- **The API section** sits between Stack and Exigences (`api`, icon `api`, `Les opérations, par zone. La fiche fait foi,
+  le contrat est généré.`): groups are the zones (`tech/groups.yaml`, section `api`), columns `Opération`, `Appel` (mono)
+  and `Qui`. The `technical.operation` kind is the format's (`api/endpoints/<zone>.<verb>.yaml`); `OperationInput`
+  rewrites it for the module (a call is `METHOD /path` with `GET`, `POST`, `PUT`, `PATCH` or `DELETE`; a field names
+  the Data field it carries, `<table>.<field>`, or its own type). Left out, the access comes from the call: `GET` reads,
+  the others write. A new operation's key is the `<zone>.<verb>` given, else its zone and its call's verb
+  (`POST` → `create`, `GET` → `get`, `PUT` → `set`…). Measures: `8 opérations` with the rest.
+- **The operation's page**: the sheet says `Zone`, `Appel`, `Qui`, `Accès` (`Lit les données`, `Écrit des données`,
+  `Interne au site`) and `Appelée par` (its features), then `Champs` (Champ, Sens, Donnée ou type, Obligatoire, Note),
+  a Data field as `→ rendez_vous.creneau_id` in the accent. Under it, the sheet's checks then `Contrat généré`.
+- **`contractOf(operation, tables)`** (`src/domain/contract.ts`, pure): `oc.route({ method, path })` then
+  `.input(z.object({…}))` and `.output(z.object({…}))`, one field a line. Types from Data: uuid, text (`.max(n)` when
+  known), integer, decimal, boolean, timestamp (`z.iso.datetime()`), date, time, enum (`z.enum` when its values are
+  known), json (`z.unknown()`); a reference is always `z.uuid()`. A field is required unless the sheet, else Data, says
+  otherwise (`.optional()`). A field of its own is typed from its type; a Data field that does not exist from its own
+  type, else `z.unknown()`, with a comment. oRPC's path takes its parameters in braces (`/rendez-vous/:id` →
+  `/rendez-vous/{id}`), where the board writes the sheet's path; the route's name is the key with `_`
+  (`rdv_create`). The code's comments are in the reader's language (`// généré depuis la fiche`).
+- **`technical.contract`** (read, `technical.read`, three doors) reads Data through `data.diagram` and `data.fieldsFor`
+  with the person's own rights, and answers the contract, `data` (`read`, `empty` or `unavailable`), `missing` and
+  `uncalled`. **Checks**: a Data field the sheet names that Data does not hold is named on the sheet (`Absent des
+  Données : rendez_vous.motif.`); an operation is called by nobody when it names no feature (`Aucune fonctionnalité du
+  Fonctionnel n’appelle cette opération.`). While Data holds no table, or cannot be read (off, or no `data.read`),
+  nothing is checked and the sheet says so, so the board's seed (Technical alone) shows no false warning.
+- **The engine**: a section view may give `itemDetail`, drawn under an item's sheet (not on the YAML view), with the
+  module's `call` (`@koklo/shell`); `@koklo/ui` has `DeliverableNotices` (amber lines, `warning` icon, full contrast); an
+  item kind may give its `keyPattern`, so Koklo's `rdv.create` is kept (the Kit's proposal kept only `a-z0-9_-` keys).
+- **Koklo** proposes the API with the rest: its instructions describe the zones and operations (only fields the data
+  model holds), it now reads each table's fields (`data.fieldsFor`, `## Fields`), and "L'essentiel" holds at most 12
+  operations (40 "Complet"). The simulated model answers the salon's 8 operations in 4 zones from the board's texts:
+  25 proposals to review instead of 17.
+- **Seed**: `technical-salon` and `technical-fige` hold the 4 zones and 8 operations (`SALON_OPERATIONS`): every field
+  they name exists in the salon's Data (checked over Postgres); the opening hours have no table, their fields carry
+  their own type.
+- **Drifts with the boards** (KO-1312): the operation's header shows its key (`rdv.create`) where FinTechniqueOperation
+  shows the call in mono and the trail the call too (the engine gives an item's key there); the sheet holds more rows
+  than the board's `Appel` and `Qui` (the ticket's zone, access and fields); the board's contract is elided
+  (`/* … */`), ours holds the fields; the path's braces above.
+- **Tests**: `test/contract.test.ts` (creneau_id a uuid from Data, a reference whatever its type, every type, a missing
+  field once with its comment, a name quoted, the key); the module's operations (zones and counts, the sheet, keys and
+  access, the contract with Data, the unknown field and the uncalled operation, Data empty or off, not found), proposal
+  (fields read, the 8 operations with their keys), window (the zone's list, the page with its contract, the warnings,
+  axe); `@koklo/llm`'s simulated API; `apps/api/test/technical.integration.test.ts` (every salon operation's contract
+  finds its fields in Data, rdv.create typed, a field unknown to Data named, 403 to Marie, 404, the access list equal
+  to the format's); the seed's `technical-fige` paths.
+- Found and left: enum values and text lengths are not in `data.fieldsFor`, so the contract types them `z.string()`
+  (KO-1271); "nobody calls" reads the operation's own features, not whether they exist or a screen calls it (KO-1272);
+  writing an operation by hand joins KO-1270.
 
 ---
 
