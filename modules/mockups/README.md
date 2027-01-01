@@ -17,13 +17,24 @@ requires: the instance refuses `mockups` without it; see [preview modules](../..
 
 ## The spec
 
-| Kind             | File                       | Holds                                                                        |
-| ---------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| `mockups.mockup` | `design/mockups/S-nn.yaml` | screen, revision, supports drawn, who drew it (agent, Koklo, a person), when |
+| Kind               | File                              | Holds                                                                     |
+| ------------------ | --------------------------------- | ------------------------------------------------------------------------- |
+| `mockups.mockup`   | `design/mockups/S-nn.yaml`        | the current revision: screen, revision, supports drawn, who drew it and who pushed it, when, the page's address, what the sanitizer removed, Koklo's check |
+| `mockups.document` | `design/mockups/S-nn/<support>.html` | the sanitized HTML drawn on one support (512 KB at most)               |
 
-The codec is `mockupCodec` in `core/sync` (a design spec: synced while the Design is previewed); the schema is
-`MockupSchema` in `core/spec-format` (`mockup.ts`). The file's name must match its screen. KO-801 stubs the format;
-KO-802 owns it, with the HTML drawn beside it.
+The codecs are `mockupCodec` and `mockupDocumentCodec` in `core/sync` (design specs: synced while the Design is
+previewed; writing the first mockup raises a project at `spec_version: 4` to 5); the schemas are `MockupSchema` and
+`MockupDocumentSchema` in `core/spec-format` (`mockup.ts`). The format is described in the
+[mockup format guide](../../docs/guides/mockup-format.md) (KO-802).
+
+### Saving a revision
+
+`saveMockup(ctx, { screen, documents, drawnBy, pushedBy?, address?, check? })` (exported, internal to the module: the
+push KO-804, Koklo's drawing KO-805 and the retouch KO-807 call it) sanitizes each support's document
+(`sanitizeDocument`, `src/domain/sanitize.ts`), refuses one above 512 KB (`mockups.error.tooLarge`), writes the next
+revision (yaml + the documents that changed, in the caller's spec transaction; the supports not redrawn keep their
+document), emits `mockups.revised` (screen, revision, supports, drawer's kind, how much was removed) and, last, sets the
+screen back to `to_review` through `design.markScreenDrawn`.
 
 ## Tables
 
@@ -43,34 +54,54 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   runs on a screen not yet validated) and its stored mockup, if any. It also gives `listValidated`, `start` (the
   screen the window opens on), the supports kept (main first) and the client's first name. The client is refused
   (`mockups.error.teamOnly`): she reads her screens in "Votre projet".
+- `mockups.mockup` (read, `design.read`, KO-802): a screen's current mockup (`screen`), or `null` before it is drawn:
+  its revision, supports, who drew it and pushed it, when, the page's address, what was removed, Koklo's check, and
+  per support its HTML, sanitized again as it is read (`drawn`), or `tooLarge` with its size. The client is refused
+  (her own read comes with KO-808).
 
 ## Window
 
 - The sidebar has one section per journey, each screen with its state word; the selected screen is highlighted.
 - The screen's bar: the id, the title, the state chip ("À dessiner", "L'agent dessine", "À relire", "Chez Marie",
   "Validé"), the supports segment when more than one is kept, and "Jouer" (a toggle for now; KO-806 plays the journey).
-- The canvas scales the support's frame (phone 390 × 808, desktop 1280 × 800, tablet 768 × 1024) to fit, never
-  cropped, on a dot grid.
+- The canvas draws the mockup of the support chosen in its frame, on a dot grid, scaled to fit, never cropped: the phone
+  (390 px wide, a rounded dark frame), the computer (a browser bar with its three dots and the page's address, 1440 px
+  wide) and the tablet (768 px). The document renders in an `iframe` with `sandbox=""` and a Content Security Policy
+  that loads nothing but what it carries (`src/ui/render/`): no script, no origin, no request, Koklo's included; the
+  charte's fonts are handed to it as `data:` URLs (`webFontFaces` in `@koklo/ui`). "Pas encore dessiné" before a
+  mockup, "Pas encore dessiné sur ordinateur" for a support not drawn yet, "Maquette trop lourde" above 512 KB.
 - The pane (310 px) holds the tabs Agent, Retouche and Avis. The Agent tab lists what the agent reads before drawing;
   its brief and buttons come with KO-804 and KO-805, the other tabs with KO-807 and KO-808.
 - Narrow window: below 620 px the sidebar gives way to a screen picker in the bar; with less than 520 px for the pane
   beside the canvas, the pane comes under it.
 - States: loading, error (with Réessayer), no validated list ("Ouvrir le Design"), no screens, unknown screen,
-  forbidden (the client), dark.
+  forbidden (the client), dark (the mockup keeps its own colours); on the canvas: not drawn, not drawn on this support,
+  loading, failed (Réessayer), too large.
 
 ## Boards
 
 - `FinMaquettesADessiner`: compared (demo state `mockupsADessiner`). The sidebar and the lights are drift
   (`one-window-rule`); the Agent brief's details and its bottom are pending (KO-804).
+- `FinMaquettes` (demo state `mockupsRelire`, phone) and `FinMaquettesOrdinateur` (`mockupsOrdinateur`, browser):
+  compared for the canvas (KO-802). The frame is a drift (KO-1226: the board draws S-05 in Georgia, the frame in
+  Fraunces and Inter); "Dessiné par…" and the buttons are pending (KO-806), "Contrôle de Koklo" pending (KO-803).
+  `mockupsUnSupport` (drawn on the phone only) is checked by hand.
 - `FinMaquettesSombre`, `FinMarieEcran*`: pending (KO-808, KO-811). `mockupsADessinerDark` and `mockupsNoList(Dark)`
   are checked by hand until then.
 
 ## Demo
 
 - `/dev/shell?open=mockups` opens the window on board FinDesign's 14 screens in 3 journeys, on S-06, with phone and
-  desktop kept (`mockupsADessiner` in `e2e/screens/demo-states.ts`). `&mockups=nolist` before the list is validated
+  desktop kept (`mockupsADessiner` in `e2e/screens/demo-states.ts`). `&mockups=drawn` opens S-05 drawn on both
+  supports (`mockupsRelire`; choosing "Ordinateur" gives `mockupsOrdinateur`), `&mockups=phoneonly` drawn on the phone
+  only (`mockupsUnSupport`); the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
   (`mockupsNoList`), `&mockups=loading` and `&mockups=failed` for the loading and error states. Each has a `…Dark`
   twin with `&theme=dark`.
+
+## Seed
+
+- `mockups-relire` (extends `design-overview`): S-05 drawn on the phone and the computer by "Claude Code · poste de
+  Léa", pushed by Léa, revision 1, to review.
 
 ## Privacy
 

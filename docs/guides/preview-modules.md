@@ -36,6 +36,8 @@ KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups
   holds a Design change moves a format 3 repository to `spec_version: 4`, and a legacy `design/screens/S-nn.json` is
   rewritten as `S-nn.yaml`.
 - The Mockups app (KO-801) draws the screens the Design lists: `mockups` without `design` is a configuration error too.
-  Its mockups (`design/mockups/S-nn.yaml`) are part of the Design spec, synced only while `design` is listed.
+  Its mockups (`design/mockups/S-nn.yaml` and the documents `design/mockups/S-nn/<support>.html`, KO-802) are part of
+  the Design spec, synced only while `design` is listed. A commit that holds a mockup moves a format 4 repository to
+  `spec_version: 5` (see the [mockup format](mockup-format.md)).
 
 The list is `PREVIEW_MODULE_IDS` (`core/platform/src/preview-modules.ts`). The flag goes away when v0.2.0 ships.
