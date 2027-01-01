@@ -1222,6 +1222,50 @@ shared engine and checks it by hand.
 
 ---
 
+### KO-1253 · Import a module's files when it is turned on, without waiting for a push
+
+**Module** `core/sync` · **Size** S · **Status** To do · **Depends on** KO-1301
+
+**Screens**: none.
+
+**Why**: found while building KO-1301. The sync reads git only when the branch's head moved. A module turned on
+(`design`, `data`…) while its files are already in the repository does not see them until the next push, and its
+first commit may write over a file it never read.
+
+**To build**
+
+- Remember which modules were on at the last import (in `project_sync`); when the set grows, read the head again for
+  the new modules' kinds only.
+
+**Acceptance criteria**
+
+- Given `data/tables/creneaux.yaml` in the repository and `data` turned on, then the next sync imports `creneaux`
+  without a push.
+
+---
+
+### KO-1254 · Read the other legacy French files of Technical and Architecture
+
+**Module** `core/spec-format` · **Size** S · **Status** To do · **Depends on** KO-1310
+
+**Screens**: none.
+
+**Why**: KO-1301 reads the legacy tables (`TableV2Schema`) and operations (`OperationSchema`) into the new kinds. The
+legacy stack choices (`tech/stack/<slug>.yaml`, `StackSchema`), requirements (`nfr/NFR-nnn.yaml`, `NfrSchema`) and
+components (`architecture/components/<slug>.yaml`) sit at the same paths and are left alone, as a file that does not
+parse; the environments (`tech/environments.yaml`) and the decisions (`ADR-nnn-<slug>.md`) are at other paths.
+
+**To build**
+
+- A `legacy` reader per kind (`defineItemFormat`), as for the tables; the single `tech/environments.yaml` split into one
+  file per environment, and `ADR-nnn-<slug>.md` moved to `ADR-nnn.md` (`relocate`, as `S-01.json`).
+
+**Acceptance criteria**
+
+- Given a legacy `tech/stack/base-de-donnees.yaml`, then it is read and rewritten in English at the next commit.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before
