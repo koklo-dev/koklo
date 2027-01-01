@@ -1,0 +1,1 @@
+ALTER TABLE "mockups_drawings" ADD COLUMN "agent_name" text;

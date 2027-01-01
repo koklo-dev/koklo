@@ -2,17 +2,27 @@ import { defineApp, defineModule, z } from "@koklo/kit";
 import { mockupsComments, mockupsDrawings } from "./src/db/tables.ts";
 import { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 import { readCheck } from "./src/operations/check.ts";
+import {
+  abandonDrawing,
+  listDrawings,
+  pushMockup,
+  readInstructions,
+  reportDrawing,
+  startDrawing,
+} from "./src/operations/drawings.ts";
 import { readMockup } from "./src/operations/mockup.ts";
 import { listScreens } from "./src/operations/screens.ts";
 import { privacy } from "./src/privacy.ts";
 import { mockupsSeed } from "./src/seed.ts";
 
 export { type CheckInput, checkMockup, type MockupCheck } from "./src/domain/check.ts";
+export { drawingInstructions } from "./src/domain/instructions.ts";
 export { sanitizeDocument } from "./src/domain/sanitize.ts";
 export { type SaveInput, type SaveResult, saveMockup } from "./src/domain/save.ts";
 export { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 export { mockupsMessages } from "./src/messages.ts";
 export type { CheckRead } from "./src/operations/check.ts";
+export type { DrawingRead, PushRead } from "./src/operations/drawings.ts";
 export type { MockupRead } from "./src/operations/mockup.ts";
 export type { ScreensRead } from "./src/operations/screens.ts";
 
@@ -38,7 +48,17 @@ export const mockups = defineModule({
   // Every operation uses the Design's permissions (the sprint's decision): reading a mockup is reading the Design.
   permissions: [],
   requires: ["design"],
-  operations: [listScreens, readMockup, readCheck],
+  operations: [
+    listScreens,
+    readMockup,
+    readCheck,
+    startDrawing,
+    abandonDrawing,
+    reportDrawing,
+    listDrawings,
+    pushMockup,
+    readInstructions,
+  ],
   tables: [mockupsDrawings, mockupsComments],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
@@ -52,6 +72,13 @@ export const mockups = defineModule({
       supports: z.array(z.enum(["phone", "desktop", "tablet"])),
       drawnBy: z.enum(["agent", "koklo", "person"]),
       removed: z.number().int(),
+    }),
+    // A drawing session was launched, reported its steps, was pushed or abandoned (KO-804): the screens read again.
+    "mockups.drawingChanged": z.object({
+      drawing: z.uuid(),
+      screen: z.string(),
+      state: z.enum(["running", "pushed", "failed", "abandoned"]),
+      steps: z.number().int(),
     }),
   },
   apps: [

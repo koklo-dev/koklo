@@ -3,9 +3,10 @@
  * and the retouches (KO-807). It is internal to the module, not an operation of its own: each caller is an operation
  * with its own permission (`design.write`) and door, and calls this in its transaction. A save sanitizes each support's
  * document (refusing one above 512 KB), writes the next revision of `design/mockups/S-nn.yaml` and the documents beside
- * it in the operation's one spec transaction with Koklo's check of the revision (KO-803), emits `mockups.revised`, and sets the screen back to "to review"
- * through the Design (`design.markScreenDrawn`, last, so a refusal there rolls the whole save back). A support the
- * revision does not draw again keeps its document from the previous revision.
+ * it in the operation's one spec transaction with Koklo's check of the revision (KO-803), emits `mockups.revised`, and sets
+ * the screen back to "to review" through the Design (`design.markScreenDrawn`, before the writes: `ctx.call` runs it in
+ * its own transaction, which would otherwise wait for the spec lock this one holds, KO-804). A support the revision does
+ * not draw again keeps its document from the previous revision.
  */
 import { Invalid, type OperationContext } from "@koklo/kit";
 import { type CheckInput, checkMockup, type MockupCheck } from "./check.ts";
@@ -158,6 +159,13 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
       supports.map((support) => [support, cleaned.get(support) ?? kept.get(support) ?? ""]),
     ),
   });
+  // The Design owns the screen's state. `ctx.call` runs the Design's write in its own transaction, so it comes before
+  // this save writes anything: after, it would wait for the project's spec lock this transaction holds (KO-804). A
+  // refusal there (a locked version) leaves everything as it was.
+  const marked = await ctx.call<{ previous: string }>("design.markScreenDrawn", {
+    projectId: ctx.projectId,
+    screenId: input.screen,
+  });
   const pushedBy = input.pushedBy ?? (ctx.actor.kind === "system" ? "koklo" : ctx.actor.userId);
   const data: MockupData = {
     screen: input.screen,
@@ -205,10 +213,6 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
     removed: Object.values(removed).reduce((sum, list) => sum + (list?.length ?? 0), 0),
   };
   await ctx.emit("mockups.revised", event);
-  const marked = await ctx.call<{ previous: string }>("design.markScreenDrawn", {
-    projectId: ctx.projectId,
-    screenId: input.screen,
-  });
   return {
     screen: input.screen,
     revision,
