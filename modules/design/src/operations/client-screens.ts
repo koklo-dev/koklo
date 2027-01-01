@@ -30,13 +30,15 @@ const hidden = {
   version: null,
   counts: { total: 0, validated: 0, toValidate: 0 },
   validatesOn: [],
+  canValidate: false,
+  next: null,
   journeys: [],
 };
 
 export const clientScreens = defineOperation({
   id: "design.clientScreens",
   summary:
-    'What the client reads of her screens (KO-710, "Les écrans" in "Votre projet", section "À quoi il ressemble", board FinMarieEcrans), once the team validated the list of screens: the screens of the version she follows (else the current one), by journey in their order, each with its title, its one-line purpose and where it stands for her (validated, to_validate: it waits for her opinion, not_ready: not drawn or not sent to her yet); how many there are, validated and waiting for her; and the supports she validates every screen on (phone, desktop, tablet). Screens set aside from the list, features, versions of the team, notes and states to code are never given. Empty (shared false) while the team has not validated the list.',
+    'What the client reads of her screens (KO-710, "Les écrans" in "Votre projet", section "À quoi il ressemble", board FinMarieEcrans), once the team validated the list of screens: the screens of the version she follows (else the current one), by journey in their order, each with its title, its one-line purpose and where it stands for her (validated, to_validate: it waits for her opinion, not_ready: not drawn or not sent to her yet); how many there are, validated and waiting for her, and the first one waiting (`next`, in the order of the journeys: the "waiting for your opinion" card of her desktop opens it); the supports she validates every screen on (phone, desktop, tablet); and whether the caller may validate screens (`canValidate`: the client side, with design.validate; a screen waiting for her opens on its mockup, mockups.clientScreen, where she validates it, mockups.validate, or asks for a change, mockups.requestChange). Screens set aside from the list, features, versions of the team, notes and states to code are never given. Empty (shared false) while the team has not validated the list.',
   permission: "design.read",
   effect: "read",
   input: z.object({ projectId: z.uuid() }),
@@ -53,6 +55,10 @@ export const clientScreens = defineOperation({
     }),
     /** The supports she validates each screen on, first first (`sur téléphone et sur ordinateur`). */
     validatesOn: z.array(z.enum(SUPPORT_IDS)),
+    /** The caller holds `design.validate`: the client side, who validates each screen (KO-808). */
+    canValidate: z.boolean(),
+    /** The first screen waiting for her opinion, in the journeys' order; null when none waits. */
+    next: z.object({ id: z.string(), title: z.string() }).nullable(),
     journeys: z.array(
       z.object({
         /** Null for the screens of no journey, last. */
@@ -84,6 +90,7 @@ export const clientScreens = defineOperation({
       screens,
     );
     const all = groups.flatMap((group) => group.screens);
+    const waiting = all.find((screen) => screen.state === "to_validate");
     const kept = (supports[0]?.data as { supports?: Support[] } | undefined)?.supports ?? [];
     return {
       shared: true,
@@ -96,6 +103,8 @@ export const clientScreens = defineOperation({
       validatesOn: orderedSupports(kept)
         .filter((support) => support.clientValidates && support.priority !== "excluded")
         .map((support) => support.id),
+      canValidate: await ctx.can("design.validate"),
+      next: waiting ? { id: waiting.id, title: waiting.title } : null,
       journeys: groups.map((group) => ({
         id: group.id,
         title: group.title,

@@ -13,6 +13,7 @@ import {
 import type { Journey, Screen } from "../src/domain/spec.ts";
 import { clientScreens } from "../src/operations/client-screens.ts";
 import { listScreens } from "../src/operations/read.ts";
+import screensAttention from "../src/ui/client/attention-screens.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const MARIE = "5d2f1b7e-0c4a-4e8b-9f3a-1b2c3d4e5f60";
@@ -104,6 +105,40 @@ describe("her screens' words (KO-710)", () => {
   });
 });
 
+describe("what waits for her on the desktop: her screens (KO-808)", () => {
+  const seen = (toValidate: number, canValidate = true) => ({
+    shared: true,
+    canValidate,
+    counts: { total: 14, validated: 3, toValidate },
+    next: toValidate > 0 ? { id: "S-04", title: "Choix du créneau" } : null,
+  });
+
+  it("opens the one screen waiting for her, or the list when several wait", () => {
+    expect(screensAttention(seen(1), "fr")).toEqual([
+      {
+        id: "design-screens",
+        path: "/design/ecrans/S-04",
+        title: "L’écran « Choix du créneau » attend votre avis",
+        detail:
+          "Regardez-le comme vos clientes le verront, puis validez-le ou demandez un changement.",
+        icon: "devices",
+        action: "Voir l’écran",
+      },
+    ]);
+    const two = screensAttention(seen(2), "fr");
+    expect(two.map((item) => [item.path, item.title])).toEqual([
+      ["/design/ecrans", "2 écrans attendent votre avis"],
+    ]);
+  });
+
+  it("says nothing when none waits, to a Viewer, or before the list is hers", () => {
+    expect(screensAttention(seen(0), "fr")).toEqual([]);
+    expect(screensAttention(seen(1, false), "fr")).toEqual([]);
+    expect(screensAttention({ ...seen(1), shared: false }, "fr")).toEqual([]);
+    expect(screensAttention(null, "fr")).toEqual([]);
+  });
+});
+
 describe("design.clientScreens: Les écrans in her Votre projet (KO-710)", () => {
   it("gives board FinMarieEcrans: v0.1.0's 14 screens in three journeys, 3 validated, 1 waiting for her", async () => {
     const read = await runOperation(clientScreens, input, marie(finDesignVersionEntities(MARIE)));
@@ -112,6 +147,9 @@ describe("design.clientScreens: Les écrans in her Votre projet (KO-710)", () =>
     // S-15 is planned for v0.2.0: not among the screens of the version she follows.
     expect(read.counts).toEqual({ total: 14, validated: 3, toValidate: 1 });
     expect(read.validatesOn).toEqual(["phone", "desktop"]);
+    // She validates screens; the first waiting for her opens from her desktop's card (KO-808).
+    expect(read.canValidate).toBe(true);
+    expect(read.next).toEqual({ id: "S-04", title: "Choix du créneau" });
     expect(read.journeys.map((journey) => [journey.title, journey.screens.length])).toEqual([
       ["Réserver", 7],
       ["Après la réservation", 2],
@@ -169,6 +207,7 @@ describe("design.clientScreens: Les écrans in her Votre projet (KO-710)", () =>
     expect(all).toHaveLength(14);
     expect(new Set(all.map((item) => item.state))).toEqual(new Set(["not_ready"]));
     expect(read.counts).toEqual({ total: 14, validated: 0, toValidate: 0 });
+    expect(read.next).toBeNull();
   });
 
   it("gives nothing while the list is proposed, or before any list", async () => {
@@ -182,6 +221,8 @@ describe("design.clientScreens: Les écrans in her Votre projet (KO-710)", () =>
       version: null,
       counts: { total: 0, validated: 0, toValidate: 0 },
       validatesOn: [],
+      canValidate: false,
+      next: null,
       journeys: [],
     });
     const none = await runOperation(clientScreens, input, marie([]));

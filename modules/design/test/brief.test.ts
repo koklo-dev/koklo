@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { design } from "../koklo.module.ts";
 import { finDesignFicheEntities, finEmailsChange } from "../src/demo/fin-design.ts";
 import { getBrief } from "../src/operations/brief.ts";
-import { markScreenDrawn, markScreenSent, updateScreen } from "../src/operations/versions.ts";
+import {
+  markScreenChangeRequested,
+  markScreenDrawn,
+  markScreenSent,
+  markScreenValidated,
+  updateScreen,
+} from "../src/operations/versions.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const MARIE = "5d2f1b7e-0c4a-4e8b-9f3a-1b2c3d4e5f60";
@@ -348,5 +354,59 @@ describe("design.markScreenSent: the team sends a reviewed screen to the client 
       messageKey: "design.error.versionLocked",
     });
     await expect(send("S-05", { team: false })).rejects.toBeTruthy();
+  });
+});
+
+describe("design.markScreenValidated and markScreenChangeRequested: her answer on a screen (KO-808)", () => {
+  const client = { team: false, write: false };
+  const input = { projectId: PROJECT, screenId: "S-04" };
+
+  it("sets S-04, with her, validated when she validates it", async () => {
+    const { ctx, store } = contextOf(client);
+    const out = await runOperation(markScreenValidated, input, ctx);
+    expect(out).toEqual({ screenId: "S-04", title: "Choix du créneau", state: "validated" });
+    expect(store.find((item) => item.key === "S-04")?.data.state).toBe("validated");
+    expect(markScreenValidated.log?.({ input, output: out })).toEqual({
+      key: "design.log.screenValidated",
+      params: { id: "S-04", title: "Choix du créneau" },
+    });
+    await expect(runOperation(markScreenValidated, input, ctx)).rejects.toMatchObject({
+      messageKey: "design.error.screenValidated",
+    });
+  });
+
+  it("sends S-04 back to the team, to review, when she asks for a change", async () => {
+    const { ctx, store } = contextOf(client);
+    const out = await runOperation(markScreenChangeRequested, input, ctx);
+    expect(out).toEqual({ screenId: "S-04", title: "Choix du créneau", state: "to_review" });
+    expect(store.find((item) => item.key === "S-04")?.data.state).toBe("to_review");
+    expect(markScreenChangeRequested.log?.({ input, output: out })).toMatchObject({
+      key: "design.log.screenChangeRequested",
+    });
+    await expect(runOperation(markScreenChangeRequested, input, ctx)).rejects.toMatchObject({
+      messageKey: "design.error.screenNotWithClient",
+    });
+  });
+
+  it("refuses the team, a screen not with her, not on the list, or of a signed version", async () => {
+    const answer = (screenId: string, options = {}) =>
+      runOperation(
+        markScreenValidated,
+        { projectId: PROJECT, screenId },
+        contextOf({ ...client, ...options }).ctx,
+      );
+    await expect(runOperation(markScreenValidated, input, contextOf().ctx)).rejects.toMatchObject({
+      messageKey: "design.error.screenClientOnly",
+    });
+    await expect(answer("S-05")).rejects.toMatchObject({
+      messageKey: "design.error.screenNotWithClient",
+    });
+    await expect(answer("S-01")).rejects.toMatchObject({
+      messageKey: "design.error.screenValidated",
+    });
+    await expect(answer("S-99")).rejects.toMatchObject({ messageKey: "design.error.noScreen" });
+    await expect(answer("S-04", { signed: true })).rejects.toMatchObject({
+      messageKey: "design.error.versionLocked",
+    });
   });
 });

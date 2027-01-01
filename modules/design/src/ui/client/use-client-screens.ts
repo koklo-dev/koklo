@@ -13,6 +13,10 @@ export interface ClientScreensRead {
     readonly toValidate: number;
   };
   readonly validatesOn: readonly SupportId[];
+  /** She validates screens (KO-808): the client side, not a Viewer. */
+  readonly canValidate: boolean;
+  /** The first screen waiting for her opinion. */
+  readonly next: { readonly id: string; readonly title: string } | null;
   readonly journeys: readonly ClientScreensJourney[];
 }
 
