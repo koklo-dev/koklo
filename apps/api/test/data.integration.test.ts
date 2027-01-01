@@ -2,11 +2,12 @@ import { DATA_CARDINALITIES, DATA_FIELD_TYPES, dataMessages, SALON_TABLES } from
 import { coreRoleGrants, coreShares, type Database, projects, specEntities } from "@koklo/db";
 import { framingMessages } from "@koklo/framing";
 import { productSpace } from "@koklo/kit";
+import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
 import {
   DATA_CARDINALITIES as FORMAT_CARDINALITIES,
   DATA_FIELD_TYPES as FORMAT_TYPES,
 } from "@koklo/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
@@ -72,8 +73,9 @@ afterAll(async () => {
 // biome-ignore lint/suspicious/noExplicitAny: each test reads the shape its operation returns.
 type Json = Record<string, any>;
 
-function instance() {
+function instance(options: { llm?: boolean } = {}) {
   const h = harness(db, {
+    ...(options.llm ? { llm: new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS) } : {}),
     as: (request) => people[request.headers.get("x-test-user") ?? ""],
     previewModules: ["framing", "data"],
     modules: loadModules(installedModules, ["idea", "framing", "team", "data"]),
@@ -269,5 +271,62 @@ describe("the Data app (KO-1304)", () => {
   it("keeps the module's closed lists those of the spec format", () => {
     expect([...DATA_FIELD_TYPES]).toEqual([...FORMAT_TYPES]);
     expect([...DATA_CARDINALITIES]).toEqual([...FORMAT_CARDINALITIES]);
+  });
+});
+
+describe("Koklo proposes the data model (KO-1305)", () => {
+  it("says why when there is no AI key, and leaves the data model as it was", async () => {
+    const { ok, call } = instance();
+    const refused = await call("data.propose", { depth: "essential" });
+    expect(refused.status).toBe(400);
+    expect(refused.json.data).toMatchObject({ key: "kit.error.agentUnavailable" });
+    expect((await ok("data.overview")).items).toBe(0);
+    const { run } = await ok("data.proposal");
+    expect(run).toMatchObject({ state: "failed", errorKey: "kit.error.agentUnavailable" });
+    expect(run.error).toEqual(expect.any(String));
+  });
+
+  it("proposes the salon's 6 tables in 4 domains with the simulated AI, all to review, and keeps them the next time", async () => {
+    const { ok, call } = instance({ llm: true });
+    const out = await ok("data.propose", {});
+    expect(out.items.map((item: Json) => item.id).sort()).toEqual(
+      ["acomptes", "clientes", "creneaux", "employees", "prestations", "rendez_vous"].sort(),
+    );
+    expect(out.groups).toBe(4);
+    expect(out.run).toMatchObject({ state: "done", depth: "essential", total: 6, written: 6 });
+    expect(out.run.leftOut.map((entry: Json) => entry.title)).toContain(
+      "Historique des modifications",
+    );
+
+    const overview = await ok("data.overview");
+    expect(overview).toMatchObject({ items: 6, toReview: 6, proposable: true });
+    expect(overview.measures).toEqual([
+      { unit: "table", count: 6 },
+      { unit: "field", count: 31 },
+    ]);
+    const diagram = await ok("data.diagram");
+    expect(diagram.domains.map((domain: Json) => domain.title)).toEqual([
+      "Réservations",
+      "Clientes",
+      "Salon",
+      "Paiements",
+    ]);
+    const sheet = await ok("data.item", { section: "tables", id: "acomptes" });
+    expect(sheet.item).toMatchObject({
+      state: "to_review",
+      reason: expect.stringContaining("F-016"),
+    });
+    expect(sheet.file.content).toContain("proposed_by: koklo");
+
+    const [run] = (await db.execute(sql`select state, requested_by, written from data_runs`))
+      .rows as Json[];
+    expect(run).toEqual({ state: "done", requested_by: "awa", written: 6 });
+
+    // Proposed again, the tables already there stay as they are.
+    const again = await ok("data.propose", { depth: "complete" });
+    expect(again.items.map((item: Json) => item.id).sort()).toEqual(["charge", "demo", "limites"]);
+    expect(again.run.leftOut.filter((entry: Json) => entry.reason.length > 0)).toHaveLength(7);
+
+    expect((await call("data.propose", {}, "marie")).status).toBe(403);
   });
 });
