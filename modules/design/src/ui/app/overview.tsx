@@ -1,5 +1,5 @@
 import { Button, Icon, useFormat } from "@koklo/ui";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import type { DesignOverview } from "../../operations/read.ts";
 import { LogoPicker } from "./logo.tsx";
 import { ProposalFailure, ProposalProgress, type Proposing } from "./proposal.tsx";
@@ -34,6 +34,8 @@ import {
   TRACK,
 } from "./styles.ts";
 import {
+  clientOf,
+  drawnLine,
   type HowLine,
   howLines,
   type Messages,
@@ -150,21 +152,69 @@ function HowItWorks({
   );
 }
 
+const BANNER: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: "12px 24px",
+  margin: 0,
+  padding: "20px 20px 19px",
+  border: "1px solid var(--ko-border)",
+  borderRadius: 20,
+  background: "var(--ko-raised)",
+};
+
 /**
- * The Design's overview (board FinDesign): where it stands in one line, the cards Charte, Écrans and Supports, then how
- * the Design is made and what the coding agent receives. The banner `L’écran … est dessiné` comes with the Mockups app
- * (sprint 8).
+ * The banner `L’écran Vos coordonnées est dessiné` (board FinDesign, KO-810): the screen of the version drawn last that
+ * waits for the team's review, who drew it and on what, and `Ouvrir dans Maquettes` where the Mockups app is on.
+ */
+function DrawnBanner({
+  drawn,
+  client,
+  onOpen,
+  m,
+}: {
+  drawn: NonNullable<DesignOverview["drawn"]>;
+  client: string;
+  onOpen?: (() => void) | undefined;
+  m: Messages;
+}) {
+  return (
+    <section style={BANNER} aria-labelledby="design-drawn">
+      <span style={{ flex: "1 1 320px", display: "grid", gap: 5, minInlineSize: 0 }}>
+        <h2 id="design-drawn" style={{ ...H2, fontSize: 20, lineHeight: "26px" }}>
+          {m["design.drawn.title"]({ title: drawn.title })}
+        </h2>
+        <span style={{ ...CARD_LINE, fontSize: 15, lineHeight: "22px" }}>
+          {drawnLine(m, drawn, client)}
+        </span>
+      </span>
+      {onOpen ? (
+        <Button variant="primary" onClick={onOpen}>
+          {m["design.sheet.openMockups"]()}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * The Design's overview (board FinDesign): where it stands in one line, the cards Charte, Écrans and Supports, the
+ * banner of the screen last drawn to review (KO-810), then how the Design is made and what the coding agent receives.
  */
 export function Overview({
   data,
   onOpen,
   onFreeze,
+  onOpenMockups,
   m,
 }: {
   data: DesignOverview;
   onOpen(path: string): void;
   /** Freezes the Design for the version; gives why it was refused, or null. */
   onFreeze?: (version: string) => Promise<string | null>;
+  /** Opens a screen in the Mockups app (KO-810); absent where the desktop has no Mockups. */
+  onOpenMockups?: (screen: string) => void;
   m: Messages;
 }) {
   const { date } = useFormat();
@@ -218,6 +268,18 @@ export function Overview({
           <span style={CARD_LINE}>{supportsLine}</span>
         </Card>
       </ul>
+      {data.drawn ? (
+        <DrawnBanner
+          drawn={data.drawn}
+          client={clientOf(m, data)}
+          onOpen={
+            onOpenMockups && data.drawn
+              ? () => onOpenMockups(data.drawn?.screenId ?? "")
+              : undefined
+          }
+          m={m}
+        />
+      ) : null}
       <HowItWorks data={data} {...(onFreeze ? { onFreeze } : {})} m={m} />
     </div>
   );

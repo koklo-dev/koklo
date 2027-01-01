@@ -886,7 +886,18 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           m={m}
         />
       ) : (
-        <Overview data={{ ...data, version }} onOpen={navigate} onFreeze={freeze} m={m} />
+        <Overview
+          data={{ ...data, version }}
+          onOpen={navigate}
+          onFreeze={freeze}
+          {...(hasApp(MOCKUPS_APP)
+            ? {
+                onOpenMockups: (id: string) =>
+                  openApp(MOCKUPS_APP, `/screen/${encodeURIComponent(id)}`),
+              }
+            : {})}
+          m={m}
+        />
       )}
     </>
   );

@@ -155,7 +155,10 @@ function open(
 }
 
 async function a11y(container: HTMLElement) {
-  const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  const result = await axe.run(container, {
+    iframes: false,
+    rules: { "color-contrast": { enabled: false } },
+  });
   expect(result.violations.map((violation) => violation.id)).toEqual([]);
 }
 
@@ -207,6 +210,37 @@ describe("a screen's sheet (board FinDesignFiche, KO-709)", () => {
     // `Ouvrir dans Maquettes` shows where the desktop holds the Mockups app (KO-801): not here.
     expect(shell.hasApp).toHaveBeenCalledWith("mockups");
     expect(screen.queryByRole("button", { name: "Ouvrir dans Maquettes" })).toBeNull();
+    await a11y(view.container);
+  });
+
+  it("shows the phone mockup once drawn, and its version, supports and state (KO-810)", async () => {
+    const drawn: Brief = {
+      ...S04,
+      mockup: {
+        state: "drawn",
+        supports: ["phone", "desktop"],
+        revision: 2,
+        documents: [
+          { support: "phone", html: '<p data-k="title">Choisissez un créneau</p>' },
+          { support: "desktop", html: "<p>Choisissez un créneau</p>" },
+        ],
+      },
+    };
+    const { view } = open("/screen/S-04", { brief: async () => drawn });
+    const table = await screen.findByRole("table", {
+      name: "Ce que l’agent de code reçoit pour S-04",
+    });
+    expect(rowsOf(table)[0]).toEqual([
+      "Maquette",
+      "Version 2, téléphone et ordinateur, chez Marie",
+    ]);
+    const mockup = screen.getByRole("figure", { name: "Maquette de S-04 sur téléphone" });
+    expect(mockup.dataset.mockup).toBe("drawn");
+    expect(within(mockup).queryByText("Pas encore dessiné")).toBeNull();
+    // The shared renderer: a frame without any sandbox permission, once the fonts are read.
+    const frame = await within(mockup).findByTitle("Maquette de S-04 sur téléphone");
+    expect(frame.getAttribute("sandbox")).toBe("");
+    expect(frame.getAttribute("srcdoc")).toContain("Choisissez un créneau");
     await a11y(view.container);
   });
 

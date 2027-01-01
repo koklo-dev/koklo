@@ -160,6 +160,46 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     await a11y(view.container);
   });
 
+  it("says the screen last drawn waits for review, and opens it in Maquettes (KO-810)", async () => {
+    shell.hasApp.mockReturnValue(true);
+    const drawn: NonNullable<DesignOverview["drawn"]> = {
+      screenId: "S-05",
+      title: "Vos coordonnées",
+      drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+      sentBy: "Léa",
+      supports: ["phone", "desktop"],
+    };
+    const { view, user } = open(async () => ({ ...FIN_DESIGN, drawn }));
+    const banner = (
+      await screen.findByRole("heading", { level: 2, name: "L’écran Vos coordonnées est dessiné" })
+    ).closest("section") as HTMLElement;
+    expect(
+      within(banner).getByText(
+        "Claude Code l’a dessiné sur le poste de Léa, sur téléphone et ordinateur. Relisez-le avant de l’envoyer à Marie.",
+      ),
+    ).toBeTruthy();
+    await user.click(within(banner).getByRole("button", { name: "Ouvrir dans Maquettes" }));
+    expect(shell.openApp).toHaveBeenCalledWith("mockups", "/screen/S-05");
+    await a11y(view.container);
+    shell.hasApp.mockReturnValue(false);
+    cleanup();
+    open(async () => ({
+      ...FIN_DESIGN,
+      drawn: {
+        ...drawn,
+        drawnBy: { kind: "person", name: "Awa Diallo" },
+        supports: ["phone"],
+      },
+    }));
+    expect(
+      await screen.findByText(
+        "Awa l’a retouché, sur téléphone. Relisez-le avant de l’envoyer à Marie.",
+      ),
+    ).toBeTruthy();
+    // Without the Mockups app, no button.
+    expect(screen.queryByRole("button", { name: "Ouvrir dans Maquettes" })).toBeNull();
+  });
+
   it("shows how the Design is made, the screens being the step now", async () => {
     open(async () => FIN_DESIGN);
     const steps = within(

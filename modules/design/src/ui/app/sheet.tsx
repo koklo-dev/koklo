@@ -1,4 +1,12 @@
-import { Badge, Button, Icon, SkeletonList } from "@koklo/ui";
+import {
+  Badge,
+  Button,
+  DEFAULT_WIDTHS,
+  MockupFrame as DrawnFrame,
+  frameGeometry,
+  Icon,
+  SkeletonList,
+} from "@koklo/ui";
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { SupportId } from "../../domain/spec.ts";
 import type { Brief } from "../../operations/brief.ts";
@@ -149,14 +157,33 @@ export function textsLine(m: Messages, texts: readonly string[]): string | undef
   return m["design.sheet.textsMany"]({ count: texts.length, first, last });
 }
 
-/** "Pas encore dessinée, téléphone et ordinateur": the mockup's state on the supports kept. */
-function mockupLine(m: Messages, brief: Brief): string {
-  const state = m["design.sheet.mockupNotDrawn"]();
+/**
+ * The mockup's row: "Pas encore dessinée, téléphone et ordinateur" on the supports kept; once drawn (KO-810), "Version 2,
+ * téléphone et ordinateur, chez Marie": its revision, the supports drawn and where the screen stands.
+ */
+export function mockupLine(m: Messages, brief: Brief, client: string): string {
+  const drawn = brief.mockup.state === "drawn" && brief.mockup.revision !== null;
+  const state = drawn
+    ? m["design.sheet.mockupVersion"]({ revision: brief.mockup.revision ?? 0 })
+    : m["design.sheet.mockupNotDrawn"]();
+  const ids = drawn
+    ? brief.mockup.documents.map((document) => document.support)
+    : brief.mockup.supports;
   const supports = joined(
     m,
-    brief.mockup.supports.map((id) => supportName(m, id, true)),
+    ids.map((id) => supportName(m, id, true)),
   );
-  return supports ? m["design.sheet.mockupOn"]({ state, supports }) : state;
+  const line = supports ? m["design.sheet.mockupOn"]({ state, supports }) : state;
+  if (!drawn) return line;
+  const where =
+    brief.screen.state === "with_client"
+      ? m["design.sheet.mockupWithClient"]({ client })
+      : brief.screen.state === "validated"
+        ? m["design.sheet.mockupValidated"]({ client })
+        : brief.screen.state === "to_review"
+          ? m["design.sheet.mockupToReview"]()
+          : null;
+  return where ? m["design.sheet.mockupOn"]({ state: line, supports: where }) : line;
 }
 
 /** "F-004, F-005, F-006 · 8 critères"; the ids alone when the Functional spec could not count them. */
@@ -170,26 +197,52 @@ function featuresLine(m: Messages, brief: Brief): string | undefined {
 const noteSupports = (brief: Brief): SupportId[] =>
   brief.mockup.supports.length > 0 ? [...brief.mockup.supports] : ["phone", "desktop"];
 
+/** How wide the sheet draws the main support's frame (board FinDesignFiche: the phone is 211 px wide). */
+const FRAME_WIDTH = { phone: 211, tablet: 280, desktop: 340 } as const;
+
 /**
- * The mockup on the main support: its frame, kept so the Mockups app (sprint 8) draws inside it; "Pas encore dessiné"
- * until then, on the page colour of the design system.
+ * The mockup on the main support (KO-810): the drawn document in its support's frame, scaled to the sheet's column, in
+ * the shared sandboxed renderer (no script, no origin); "Pas encore dessiné" in an empty frame, on the page colour of the
+ * design system, while that support is not drawn.
  */
 function MockupFrame({ brief, m }: { brief: Brief; m: Messages }) {
-  const main = brief.mockup.supports[0] ?? "phone";
+  const main = brief.mockup.supports[0] ?? brief.mockup.documents[0]?.support ?? "phone";
+  const label = m["design.sheet.mockupLabel"]({
+    id: brief.screen.id,
+    support: supportName(m, main, true),
+  });
+  const document = brief.mockup.documents.find((item) => item.support === main);
+  if (brief.mockup.state === "drawn" && document) {
+    const width = brief.supports.find((support) => support.id === main)?.width;
+    const geometry = frameGeometry(main, width ?? DEFAULT_WIDTHS[main]);
+    const scale = FRAME_WIDTH[main] / geometry.width;
+    return (
+      <figure
+        aria-label={label}
+        data-support={main}
+        data-mockup="drawn"
+        style={{
+          flex: "none",
+          margin: 0,
+          inlineSize: FRAME_WIDTH[main],
+          blockSize: Math.round(geometry.height * scale),
+        }}
+      >
+        <DrawnFrame html={document.html} geometry={geometry} scale={scale} title={label} />
+      </figure>
+    );
+  }
   const palette = brief.system ? paletteOf(brief.system) : undefined;
   const desktop = main === "desktop";
   return (
     <figure
-      aria-label={m["design.sheet.mockupLabel"]({
-        id: brief.screen.id,
-        support: supportName(m, main, true),
-      })}
+      aria-label={label}
       data-support={main}
       style={{
         boxSizing: "border-box",
         flex: "none",
         margin: 0,
-        inlineSize: desktop ? 340 : main === "tablet" ? 280 : 211,
+        inlineSize: FRAME_WIDTH[main],
         blockSize: desktop ? 220 : main === "tablet" ? 380 : 437,
         padding: 7,
         borderRadius: desktop ? 14 : 30,
@@ -443,7 +496,7 @@ export function ScreenSheetPage({
     m["design.sheet.note"]({ support: supportName(m, note.support), text: note.text }),
   );
   const rows: { id: string; label: string; field?: SheetField; value: ReactNode }[] = [
-    { id: "mockup", label: m["design.sheet.rowMockup"](), value: mockupLine(m, brief) },
+    { id: "mockup", label: m["design.sheet.rowMockup"](), value: mockupLine(m, brief, client) },
     {
       id: "components",
       label: m["design.sheet.rowComponents"](),

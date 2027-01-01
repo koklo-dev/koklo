@@ -218,3 +218,39 @@ export function howLines(m: Messages, data: DesignOverview, day: DayOf): HowLine
     detail: details[step.id][1],
   }));
 }
+
+/**
+ * Who drew the screen of the banner and on what (KO-810): "Claude Code l’a dessiné sur le poste de Léa, sur téléphone
+ * et ordinateur. Relisez-le avant de l’envoyer à Marie." A local agent reads as its token's name before " · ", Koklo as
+ * itself, a person who retouched it by her first name.
+ */
+export function drawnLine(
+  m: Messages,
+  drawn: NonNullable<DesignOverview["drawn"]>,
+  client: string,
+): string {
+  const supports =
+    joined(
+      m,
+      drawn.supports.map((id) => supportName(m, id, true)),
+    ) ?? "";
+  const who =
+    drawn.drawnBy.kind === "koklo"
+      ? m["design.drawn.koklo"]({ supports })
+      : drawn.drawnBy.kind === "person"
+        ? m["design.drawn.person"]({
+            person: drawn.drawnBy.name.trim().split(/\s+/)[0] ?? "",
+            supports,
+          })
+        : drawn.sentBy
+          ? m["design.drawn.agent"]({
+              agent: drawn.drawnBy.name.split(" · ")[0] ?? drawn.drawnBy.name,
+              person: drawn.sentBy,
+              supports,
+            })
+          : m["design.drawn.agentAlone"]({
+              agent: drawn.drawnBy.name.split(" · ")[0] ?? drawn.drawnBy.name,
+              supports,
+            });
+  return `${who} ${m["design.drawn.review"]({ client })}`;
+}
