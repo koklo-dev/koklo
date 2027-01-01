@@ -13,6 +13,7 @@ import {
 } from "./src/operations/drawings.ts";
 import { readMockup } from "./src/operations/mockup.ts";
 import { listScreens } from "./src/operations/screens.ts";
+import { sendToClient } from "./src/operations/send.ts";
 import { privacy } from "./src/privacy.ts";
 import { mockupsSeed } from "./src/seed.ts";
 
@@ -27,6 +28,7 @@ export type { DrawRead } from "./src/operations/draw.ts";
 export type { DrawingRead, PushRead } from "./src/operations/drawings.ts";
 export type { MockupRead } from "./src/operations/mockup.ts";
 export type { ScreensRead } from "./src/operations/screens.ts";
+export type { SendRead } from "./src/operations/send.ts";
 
 /** The app's id: the Design sheet's "open in Mockups" button opens it (KO-801). */
 export const MOCKUPS_APP = "mockups";
@@ -61,6 +63,7 @@ export const mockups = defineModule({
     pushMockup,
     readInstructions,
     drawMockup,
+    sendToClient,
   ],
   tables: [mockupsDrawings, mockupsComments],
   migrations: new URL("./src/db/migrations/", import.meta.url),
