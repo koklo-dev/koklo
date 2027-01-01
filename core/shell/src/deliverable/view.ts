@@ -1,4 +1,4 @@
-import type { DeliverableOverview } from "@koklo/kit";
+import type { DeliverableItemPage, DeliverableOverview } from "@koklo/kit";
 import type { DeliverableCellKind } from "@koklo/ui";
 import type { ComponentType } from "react";
 
@@ -67,6 +67,22 @@ export interface DeliverableSectionView {
   readonly create?: string;
   /** Its items are changed by hand: their page has `Modifier`, where the window is given `onEdit`. */
   readonly editable?: boolean;
+  /**
+   * What an item's page shows under its sheet, drawn by the module (Technical's `Contrat généré` and the sheet's checks,
+   * KO-1309). Not on the YAML view.
+   */
+  readonly itemDetail?: ComponentType<DeliverableItemDetailProps>;
+}
+
+/** What an item's detail receives (`DeliverableSectionView.itemDetail`). */
+export interface DeliverableItemDetailProps {
+  readonly module: string;
+  readonly section: DeliverableSectionView;
+  /** The item's page as `<module>.item` gave it. */
+  readonly item: DeliverableItemPage;
+  readonly t: DeliverableTranslate;
+  /** Calls one of the module's operations for the open project: `call(`contract`)` runs `technical.contract`. */
+  call<Output = unknown>(operation: string, input?: Record<string, unknown>): Promise<Output>;
 }
 
 export interface DeliverableColumnView {

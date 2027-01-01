@@ -47,6 +47,7 @@ export { useDeliverableTranslate } from "./deliverable/use-translate.ts";
 export {
   type DeliverableClientView,
   type DeliverableColumnView,
+  type DeliverableItemDetailProps,
   type DeliverableKindProps,
   type DeliverableKinds,
   type DeliverableSectionView,
