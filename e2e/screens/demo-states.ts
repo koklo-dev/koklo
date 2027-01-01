@@ -974,6 +974,35 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * `Jouer` on S-05 (KO-806, no board): a press on `Continuer vers le paiement` follows its `data-goto` to S-06, not
+   * drawn yet, whose placeholder shows while the journey plays (`Quitter` in the bar).
+   */
+  mockupsJouer: {
+    path: "/dev/shell?open=mockups&mockups=drawn",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await checkMeasured(page);
+      await page.getByRole("button", { name: "Jouer" }).click();
+      await page.getByRole("button", { name: "Continuer vers le paiement : ouvrir S-06" }).click();
+      await page.getByRole("region", { name: "Maquette de S-06 sur Téléphone" }).waitFor();
+      await page.getByRole("button", { name: "Quitter" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** Sending S-05 drawn on the phone only is refused: Marie validates on the desktop too (KO-806, no board). */
+  mockupsRefus: {
+    path: "/dev/shell?open=mockups&mockups=phoneonly",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await page.getByRole("button", { name: "Valider, envoyer à Marie" }).click();
+      await page
+        .getByRole("alert")
+        .filter({ hasText: "pas encore dessiné sur l’ordinateur" })
+        .waitFor();
+      await parkPointer(page);
+    },
+  },
   /** The Mockups app before the team validated the list of screens (KO-801; no board). */
   mockupsNoList: {
     path: "/dev/shell?open=mockups&mockups=nolist",
@@ -1407,6 +1436,9 @@ const DESIGN_DARK = [
   // Koklo draws the screen (KO-805).
   "mockupsKokloDessine",
   "mockupsSansCle",
+  // Reviewing and playing a drawn screen (KO-806).
+  "mockupsJouer",
+  "mockupsRefus",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
