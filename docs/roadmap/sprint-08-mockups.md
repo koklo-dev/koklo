@@ -1,0 +1,431 @@
+# Sprint 8 · Mockups
+
+**Duration**: one week · **Version**: v0.3.0 · **Goal**: every screen of the validated list is drawn, one at a time, on
+the supports the team kept, checked by Koklo, reviewed by the team and validated by Marie on her phone and her
+computer. A local agent (Claude Code on Léa's machine) or Koklo itself draws the screen from its sheet (KO-709); the
+team plays it, retouches it by hand or by asking the agent, and sends it to Marie, who validates it or leaves a word
+pinned on the spot she means. When every screen of the version is validated, the Design can be frozen (KO-711) and
+each screen goes to the tickets with its mockup: the coding agent builds exactly what was thought.
+
+| Ticket | Title | Size |
+| --- | --- | --- |
+| KO-801 | Open the Mockups app and its screens by journey | M |
+| KO-802 | Store a mockup and render it safely on each support | L |
+| KO-803 | Let Koklo check a mockup | M |
+| KO-804 | Draw a screen with a local agent: brief, launch, progress, `koklo design push` | L |
+| KO-805 | Draw a screen with Koklo | M |
+| KO-806 | Review a drawn screen, on each support, and play the journey | M |
+| KO-807 | Retouch a screen by hand or by asking the agent | L |
+| KO-808 | Let Marie validate a screen on her phone and her computer, or ask for a change | M |
+| KO-809 | Pin a word on a screen and answer it (Avis) | M |
+| KO-810 | Show the mockup in the Design and follow it across versions | M |
+| KO-811 | Finish the sprint: dark mode, phone, screen comparison and the mockups journey | S |
+
+Order: KO-801 (the app), KO-802 then KO-803 (the mockup and its check: everything else stores or reads one), KO-804
+then KO-805 (who draws), KO-806 then KO-807 (the team), KO-808 then KO-809 (Marie), KO-810, KO-811 last.
+
+**Decisions taken for this sprint** (reversible, to confirm with Jo):
+
+- **A mockup is a plain HTML document per support**, written by the agent with the charte's tokens, stored in the
+  spec beside the screen (`design/mockups/S-05/phone.html`, `desktop.html`, `tablet.html`) and described by
+  `design/mockups/S-05.yaml`. HTML, not an image: the coding agent reads the exact structure, texts and tokens, the
+  team retouches an element, Marie pins a word on an element, and the screen comparison of sprint 9 renders it. The
+  document is sanitized on every write (no script, no event attribute, no external URL; only the charte's fonts,
+  which Koklo serves) and always rendered in a sandboxed frame without scripts or same origin.
+- **Elements are addressed by `data-k`** (a key the agent gives each meaningful element: `cta`, `field-phone`…), used
+  by the Retouche inspector, by Marie's pinned words and by Koklo's check (`data-criterion="F-007.2"` links an element
+  to an acceptance criterion, `data-state="error"` marks a drawn state, `data-goto="S-06"` is a link played by Jouer).
+- **A mockup has revisions** ("version 2"): every push, every drawing by Koklo and every retouch makes a new revision
+  of the screen's mockup. The screen goes back to "À relire"; a screen Marie had validated goes back to her.
+- **Screen states** stay those of sprint 7 (`to_draw`, `to_review`, `with_client`, `validated`): "L'agent dessine" is a
+  drawing session (table `mockups_drawings`), not a state of the spec, so a failed or abandoned session leaves the
+  screen as it was.
+- **Local agents are the person's agent tokens** (KO-709's personal agent tokens, named after the machine: "Claude
+  Code · poste de Léa"). "Lancer le dessin" opens a drawing session for that token; the agent finds it over MCP
+  (`mockups.drawings`), reports its steps (`mockups.reportDrawing`) and pushes (`koklo design push S-05` or
+  `mockups.push`). The Agents app (sprint 9) will list, pause and audit them; until then the select lists the person's
+  tokens.
+- **Koklo's check is computed on every new revision** and stored with it: the colours and fonts used are the charte's,
+  the sheet's exact texts are all there, each acceptance criterion of the screen's features has its element, each
+  state to code is drawn. "Aucun texte coupé ni chevauché" is measured by the browser that renders the mockup (the
+  frame reports overflowing or overlapping elements); the push reports the static part and the canvas adds the
+  measured part.
+- **Marie validates a screen once for all its validated supports** ("sur ordinateur et téléphone"), from "Votre
+  projet" › "Les écrans"; her change request and her pinned words reach the team in the Avis tab. The Review app's
+  Design requests stay KO-1220.
+- The module stays previewed (`KOKLO_PREVIEW_MODULES`), so `develop` stays releasable.
+
+**Data**:
+
+- Spec (written to Git like the rest of the Design): `design/mockups/S-nn.yaml` (screen, revision, supports drawn,
+  `drawn_by` with kind `agent` | `koklo` | `person` and name, `pushed_by`, `at`, the check's result, `planned_for` and
+  evolutions like screens), and one `design/mockups/S-nn/<support>.html` per support drawn. `spec_version: 5`, with
+  its migration (nothing to move: the kind is new).
+- Tables: `mockups_drawings` (session: screen, agent token or Koklo, steps, state `running` | `pushed` | `failed` |
+  `abandoned`, started, ended), `mockups_comments` (screen, revision, support, element key or point, author, text,
+  parent, resolved).
+
+---
+
+### KO-801 · Open the Mockups app and its screens by journey
+
+**Module** `mockups` (new) · **Size** M · **Status** To do · **Depends on** KO-707, KO-708
+
+**Screens**: `FinMaquettesADessiner` (frame, sidebar, empty canvas).
+
+**Why**: the screens are drawn one by one in their own app, next to the Design that lists them (Jo's rule: Design
+frames, Mockups draws).
+
+**To build**
+- The module `modules/mockups` (Kit module, previewed), its app icon (dark slate with the pen), its catalogs (fr, en)
+  and its window, following "one window, one block": the sidebar "Maquettes · Écran par écran" lists the journeys of
+  the validated screen list and their screens in order, each with its state ("validé", "chez Marie", "à relire", "en
+  cours", "à dessiner"), the selected one highlighted; long titles end with an ellipsis.
+- The screen's bar: breadcrumb "Maquettes › S-06 · Paiement de l'acompte", then "S-06", title, state chip ("À
+  dessiner", "L'agent dessine", "À relire", "Chez Marie", "Validé"), the supports segment ("Téléphone", "Ordinateur",
+  "Tablette": the supports kept, main first) and "Jouer".
+- The dotted canvas, the empty frame of the main support with "Pas encore dessiné" / "Lancez un agent local, ou
+  demandez à Koklo.", and the right pane with its tabs "Agent", "Retouche", "Avis" (filled by the next tickets).
+- The window opens on the first screen to draw (else the first to review); it opens from the dock, from Koklo and from
+  the Design sheet's "Ouvrir dans Maquettes" (shown from this ticket on). Before the screen list is validated, the
+  window says "La liste des écrans n'est pas encore validée." with "Ouvrir le Design".
+- Read operation `mockups.screens` (journeys, screens, state, whether a mockup exists, the supports kept).
+
+**Acceptance criteria**
+- Given a validated list of 14 screens in 3 journeys, when Awa opens Maquettes, then the sidebar shows the three
+  journeys and the window opens on S-06, the first screen to draw.
+- Given no validated list, then the window says so and offers to open the Design.
+- Given a client, then `mockups.screens` is refused (the client reads her screens in "Votre projet").
+
+**States to cover**: loading, error, no list, insufficient permissions, dark, narrow window (sidebar collapses).
+
+**Operations**: `mockups.screens` (read, permission `design.read`).
+
+**Data**: the module's tables above (migration), the spec kind `mockup` and its codec in `core/sync`.
+
+**Out of scope**: drawing (KO-804, KO-805), rendering a mockup (KO-802).
+
+---
+
+### KO-802 · Store a mockup and render it safely on each support
+
+**Module** `mockups`, `design`, `core/sync` · **Size** L · **Status** To do · **Depends on** KO-801
+
+**Screens**: `FinMaquettes` (phone frame), `FinMaquettesOrdinateur` (browser frame).
+
+**Why**: a mockup is what the coding agent reproduces; it must be stored in the spec like the rest, and no mockup may
+run code in the team's or Marie's browser.
+
+**To build**
+- The mockup format (see Decisions), its schema, parser, emitter and migration to `spec_version: 5`; a guide
+  `docs/guides/mockup-format.md` (allowed tags and CSS, `data-k`, `data-criterion`, `data-state`, `data-goto`, the
+  charte's tokens as CSS variables, size per support).
+- The sanitizer (`core` or the module's domain, pure and tested): keeps the document's structure and inline CSS,
+  drops scripts, event attributes, `javascript:` and external URLs, iframes, forms' actions; refuses a document above
+  512 KB per support; reports what it removed.
+- `mockups.save` (internal to the module, used by KO-804, KO-805, KO-807): writes a new revision (yaml + one html per
+  support) in one spec transaction, sets the screen `to_review`, emits `mockups.revised`.
+- The renderer (`@koklo/ui` or the module's UI): a sandboxed `iframe` (`sandbox` without `allow-scripts` nor
+  `allow-same-origin`, `srcdoc`, CSP `default-src 'none'; style-src 'unsafe-inline'; font-src <Koklo fonts>;
+  img-src data:`) inside the support's frame: phone (390 px, rounded dark frame), desktop (browser bar with the three
+  dots and the site's address, 1280 px scaled to the canvas), tablet; scaled to fit the canvas, never cropped.
+- The charte's fonts are served to the frame (the free fonts of KO-705, `@fontsource`).
+
+**Acceptance criteria**
+- Given a mockup with a `<script>` and an `onclick`, when it is saved, then both are removed and the revision says so.
+- Given S-05 drawn on phone and desktop, when Awa switches "Ordinateur", then the desktop document shows in the browser
+  frame, scaled, with the address of the project's site.
+- Given a mockup, then the frame cannot run script nor reach Koklo's origin (test on the iframe's attributes and CSP).
+- Given a spec at version 4, when it syncs, then it migrates to 5 without change.
+
+**States to cover**: not drawn, one support drawn out of two ("Pas encore dessiné sur ordinateur"), too large, dark
+(the frame keeps the mockup's own colours).
+
+**Operations**: `mockups.mockup` (read: revision, supports, html per support, `drawn_by`, check; `design.read`).
+
+**Data**: spec kind `mockup` (`design/mockups/S-nn.yaml` + `S-nn/<support>.html`), `spec_version: 5`.
+
+**Out of scope**: the check (KO-803), comparing revisions (KO-810).
+
+---
+
+### KO-803 · Let Koklo check a mockup
+
+**Module** `mockups` · **Size** M · **Status** To do · **Depends on** KO-802
+
+**Screens**: `FinMaquettes` (card "Contrôle de Koklo").
+
+**Why**: the team should not review by eye what a machine can check: the charte, the exact texts, the criteria and the
+layout.
+
+**To build**
+- The check, pure and tested, run by `mockups.save` and stored with the revision: "Couleurs et textes de la charte,
+  rien d'autre" (every colour is a charte colour or derived from one, every font a charte font), "Les 4 critères de
+  F-007 ont leur élément" (one line per feature: each criterion has an element with `data-criterion`), "Tous les
+  textes de la fiche sont là" (else the missing ones), "Les états à coder sont dessinés" (else the missing ones, e.g.
+  "Le message « téléphone mal écrit » n'est pas dessiné").
+- The layout check: the renderer measures, in the frame, the elements whose text overflows or that overlap another, on
+  each support, and reports "Aucun texte coupé ni chevauché, sur les deux supports" or the elements at fault (outlined
+  on the canvas when the line is hovered).
+- The card "Contrôle de Koklo" in the Agent tab: a green check per passed line, an orange mark per warning; a warning
+  never blocks "Valider, envoyer à Marie".
+
+**Acceptance criteria**
+- Given a mockup using `#ff0000` outside the charte, then the check says which colour and where.
+- Given F-007 with 4 criteria and 3 elements marked, then the line says "3 critères sur 4" and names the missing one.
+- Given a state "téléphone mal écrit" not drawn, then the line is a warning with its name.
+- Given a text that overflows its box on the phone, then the measured line names it.
+
+**States to cover**: all passed, warnings, check unavailable (old revision without check), dark.
+
+**Operations**: `mockups.check` (read: the stored check of a revision; `design.read`).
+
+**Out of scope**: comparing the built screen with its mockup (sprint 9).
+
+---
+
+### KO-804 · Draw a screen with a local agent: brief, launch, progress, `koklo design push`
+
+**Module** `mockups`, `apps/cli`, `core/mcp` · **Size** L · **Status** To do · **Depends on** KO-803
+
+**Screens**: `FinMaquettesADessiner`, `FinMaquettesEnCours`.
+
+**Why**: Jo's rule: a local agent draws the mockup on the developer's machine and sends it to Koklo; the team follows it
+step by step.
+
+**To build**
+- Agent tab of a screen to draw (`FinMaquettesADessiner`): "Attaquer cet écran", "L'agent lit avant de dessiner :", "La
+  charte" (validated by Marie on …), "Les fonctionnalités" (F-016, F-011 et leurs critères), "Les données" (the screen's
+  data, or "les champs du livrable Données" once it exists), "Les écrans voisins" ("pour garder le même parcours");
+  then "Agent local" with the select of the person's agent tokens, "Lancer le dessin" and "Dessiner avec Koklo"
+  (KO-805). Without a token, the select says "Aucun agent branché" with how to create one.
+- "Lancer le dessin" opens a drawing session for the token (`mockups.startDrawing`); the chip becomes "L'agent
+  dessine", the sidebar "en cours". The Agent tab (`FinMaquettesEnCours`): "Claude Code dessine", "Sur le poste de
+  Léa, depuis 3 min", the steps reported by the agent ("A lu la charte validée", "A lu F-007 et 4 critères", "A lu les
+  champs du livrable Données", "Dessine sur téléphone", "Puis sur ordinateur"), "Rien à faire : l'écran s'affiche ici
+  dès que l'agent l'envoie." and the command `koklo design push S-05`. The canvas shows what is already pushed, else a
+  skeleton. The page updates live (the session's events).
+- For the agent: `mockups.drawings` (the sessions waiting for this token), `mockups.reportDrawing` (a step),
+  `mockups.push` (the html per support; ends the session, saves a revision drawn by the agent, runs the check); `design.brief`
+  now returns the mockup (revision and html) and the drawing instructions (the format guide, in English). The MCP
+  server and Koklo's agent expose them (parity).
+- CLI: `koklo design push S-05 [--phone file] [--desktop file] [--tablet file]` (defaults: the files `koklo design
+  pull` left in `.koklo/screens/S-05/`, now also `instructions.md`), printing the check; `koklo design pull` writes the
+  current mockup's html when there is one.
+- A session with no step for 30 min is shown "L'agent ne répond plus" with "Relancer" and "Abandonner".
+
+**Acceptance criteria**
+- Given Léa's token "Claude Code · poste de Léa", when Awa launches the drawing of S-05, then the session waits for that
+  token and the sidebar says "en cours".
+- Given the agent reports two steps, then the Agent tab shows them checked without reloading.
+- Given `koklo design push S-05` with two files, then a revision is saved, the screen is "À relire" and the CLI prints
+  the check.
+- Given a token without `design.write`, then the push is refused.
+
+**States to cover**: no agent, session running, silent agent, push refused, dark.
+
+**Operations**: `mockups.startDrawing`, `mockups.abandonDrawing`, `mockups.reportDrawing`, `mockups.push` (permission
+`design.write`), `mockups.drawings` (read).
+
+**Out of scope**: listing, pausing and auditing agents (Agents app, sprint 9).
+
+---
+
+### KO-805 · Draw a screen with Koklo
+
+**Module** `mockups`, `core/agent` · **Size** M · **Status** To do · **Depends on** KO-804
+
+**Screens**: `FinMaquettesADessiner` ("Dessiner avec Koklo"), `FinMaquettesEnCours` (Koklo as the drawer).
+
+**Why**: a team without a local agent still gets its screens drawn, with the organization's AI key.
+
+**To build**
+- `mockups.draw` (an `asksKoklo` action): Koklo reads the brief (charte, features and criteria, data, neighbour
+  screens' mockups, the format guide) and writes the html of each support kept, proportionate (rule `cadrage-libre`).
+  The session is a drawing session by Koklo; the Agent tab says "Koklo dessine" with its steps. The result goes through
+  `mockups.save` (sanitizer, check); when the static check fails, Koklo gets one retry with the check's findings.
+- Errors in Koklo's words (no key, provider refused, too long), the screen left as it was.
+
+**Acceptance criteria**
+- Given S-06 to draw and a configured key, when Awa presses "Dessiner avec Koklo", then a revision drawn by Koklo is
+  saved on phone and desktop and the screen is "À relire".
+- Given a first answer using a colour outside the charte, then Koklo retries once with the finding.
+- Given no AI key, then the button says why and links to the Settings.
+
+**States to cover**: drawing, failed, no key, dark.
+
+**Operations**: `mockups.draw` (action, `design.write`, asks Koklo).
+
+---
+
+### KO-806 · Review a drawn screen, on each support, and play the journey
+
+**Module** `mockups` · **Size** M · **Status** To do · **Depends on** KO-803
+
+**Screens**: `FinMaquettes`, `FinMaquettesOrdinateur`.
+
+**Why**: the team looks at the screen as the client will, checks it, and sends it to Marie only when it is right.
+
+**To build**
+- Agent tab of a screen to review: "Dessiné par Claude Code" (or "par Koklo", "retouché par Awa"), "Envoyé par Léa il
+  y a 4 min · version 2", the check (KO-803), then "Valider, envoyer à Marie" and "Demander une retouche" (opens the
+  Retouche tab).
+- "Valider, envoyer à Marie" (`mockups.sendToClient`): the screen is "Chez Marie" and she is notified (Koklo's
+  notification, in her language); refused while a support the client validates on is not drawn.
+- "Jouer": the canvas plays the journey: a click on an element with `data-goto` opens that screen's mockup on the same
+  support; "Quitter" and Escape leave; a screen not drawn yet shows its placeholder.
+- Keyboard: up and down move between screens in the sidebar.
+
+**Acceptance criteria**
+- Given S-05 drawn on phone and desktop, when Awa presses "Valider, envoyer à Marie", then S-05 is "chez Marie" and
+  Marie gets a notification.
+- Given S-05 drawn on phone only while desktop is validated by the client, then sending is refused with the reason.
+- Given "Jouer" on S-04 and a click on "Continuer" (`data-goto="S-05"`), then S-05 shows.
+
+**States to cover**: not drawn on one support, playing, refused, dark, phone (the team's window on a narrow screen).
+
+**Operations**: `mockups.sendToClient` (permission `design.write`).
+
+---
+
+### KO-807 · Retouch a screen by hand or by asking the agent
+
+**Module** `mockups` · **Size** L · **Status** To do · **Depends on** KO-806
+
+**Screens**: `FinMaquettesRetouche`.
+
+**Why**: Jo's rule: a simple manual edit for the small things, the agent for the rest; every retouch is a new version
+Marie validates again.
+
+**To build**
+- Clicking an element of the mockup (one with `data-k`) selects it (blue outline) and opens the Retouche tab: its name
+  ("Bouton « Continuer vers le paiement »"), "Sélectionné sur la maquette", then "Texte", "Composant" (the charte's
+  components), "Marge au-dessus" (px); saving writes a new revision "retouchée par Awa" on every support that holds the
+  element.
+- "Ou décrivez la retouche à l'agent" (placeholder "Par exemple : sur téléphone, le bouton reste visible en bas."),
+  "Envoyer à l'agent": a drawing session with the request, for the agent chosen (local token or Koklo), starting from
+  the current revision; "Une retouche crée une nouvelle version de l'écran. Marie la revalide."
+- A retouch on a screen "Chez Marie" or "Validé" sends it back to "À relire"; Marie's validation stays on the old
+  revision in the history.
+
+**Acceptance criteria**
+- Given the button selected, when Awa changes its text and saves, then a revision 3 is saved with the new text on phone
+  and desktop, and the check runs again.
+- Given a retouch request sent to Koklo, then Koklo draws a new revision from the current one.
+- Given S-04 validated by Marie, when Awa retouches it, then it is "À relire" again.
+
+**States to cover**: nothing selected ("Touchez un élément de la maquette"), element on one support only, saving,
+error, dark.
+
+**Operations**: `mockups.retouch` (`design.write`), `mockups.askRetouch` (`design.write`, asks Koklo when Koklo draws).
+
+---
+
+### KO-808 · Let Marie validate a screen on her phone and her computer, or ask for a change
+
+**Module** `mockups`, `design` · **Size** M · **Status** To do · **Depends on** KO-806
+
+**Screens**: `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre`, `FinMarieEcrans` (the screens now open).
+
+**Why**: Jo's rule: Marie validates each screen on her computer and on her phone, in her words, without seeing code.
+
+**To build**
+- In "Votre projet" › "Les écrans", a screen "À valider" opens: back button, title, purpose, "Sur téléphone" and "Sur
+  ordinateur" side by side (the supports she validates on), each in its frame; "Valider l'écran", "Demander un
+  changement", "Ou touchez un endroit de l'écran pour laisser un mot à l'équipe." On a phone, the supports stack.
+- Validated: "Vous avez validé cet écran le 6 févr., sur ordinateur et téléphone." (`FinMarieEcranValide`); the screen
+  is "Validé par Marie" for the team, the revision and its validation kept.
+- "Demander un changement": her text (same pattern as KO-505); the screen goes back to "À relire" with her request in
+  the Avis tab.
+- `design.clientScreens` now reports the screens ready and the count waiting for her; the desktop's attention badge
+  counts them.
+
+**Acceptance criteria**
+- Given S-04 "Chez Marie", when Marie validates it, then the team sees "Validé par Marie" and her validation records the
+  revision and the supports.
+- Given Marie asks for a change, then S-04 is "À relire" and the team reads her request.
+- Given Marie on a phone, then both supports show one under the other and "Valider l'écran" stays reachable.
+
+**States to cover**: loading, error, validated, change sent, phone, dark.
+
+**Operations**: `mockups.validate`, `mockups.requestChange` (client permission on her shared project).
+
+---
+
+### KO-809 · Pin a word on a screen and answer it (Avis)
+
+**Module** `mockups` · **Size** M · **Status** To do · **Depends on** KO-808
+
+**Screens**: `FinMaquettesAvis`, `FinMarieEcran` (pinning).
+
+**Why**: "Pourquoi pas « Choisir ce créneau » sur le bouton ?": Marie points at the spot; the team answers where it is.
+
+**To build**
+- Marie touches an element of the mockup (or a point, when no element is there): a small field "Votre mot" opens next to
+  it; sent, a numbered pin stays on the spot.
+- Team side, Avis tab (`FinMaquettesAvis`): the thread per pin ("Marie · hier · point 1", the reply "Léa · ce matin"),
+  "Répondre", and "Marie laisse un mot en touchant un endroit de l'écran. Elle ne voit jamais le code."; the pins show
+  numbered on the canvas (blue dot), a click on a pin selects its thread.
+- A pin belongs to a revision; on a new revision, pins whose element still exists follow it, the others are listed "Sur
+  une version précédente".
+- Marie is notified of the team's answer; a thread can be marked resolved by the team.
+
+**Acceptance criteria**
+- Given Marie pins a word on "Continuer", then the team sees pin 1 on the button and the thread in Avis.
+- Given Léa answers, then Marie sees the answer under her word.
+- Given a new revision without that element, then the thread is listed under "Sur une version précédente".
+
+**States to cover**: no word yet, several pins, resolved, dark, phone.
+
+**Operations**: `mockups.comments` (read), `mockups.comment`, `mockups.reply`, `mockups.resolveComment`.
+
+---
+
+### KO-810 · Show the mockup in the Design and follow it across versions
+
+**Module** `design`, `mockups`, `versions` · **Size** M · **Status** To do · **Depends on** KO-806
+
+**Screens**: `FinDesign` (banner "L'écran … est dessiné"), `FinDesignFiche` (the mockup), `FinDesignV2`, the Changes
+tab (before and after of a screen).
+
+**Why**: the sheet is what the coding agent receives; it now holds the mockup, and a screen changed for v0.2.0 shows what
+changes.
+
+**To build**
+- The Design sheet shows the mockup on the main support instead of "Pas encore dessiné", with "Ouvrir dans Maquettes";
+  the overview's banner "L'écran S-05 est dessiné, à relire" with its link; `design.brief` gives `mockup.state`
+  `drawn` with the revision.
+- A mockup follows its screen's versions (ADR 0003): on a frozen Design, a retouch is an evolution for the next version;
+  Versions' Changes tab lists the screens whose mockup changed, with the before and after side by side (Kit contract,
+  KO-607).
+- Freezing the Design (KO-711) is now reachable on screen: every screen of the version validated by Marie.
+
+**Acceptance criteria**
+- Given S-05 drawn, then its sheet shows the phone mockup and "Ouvrir dans Maquettes" opens it.
+- Given v0.1.0 frozen and S-14 retouched for v0.2.0, then the Changes tab shows S-14 before and after.
+- Given every screen validated, then the overview offers "Figer pour v0.1.0".
+
+**States to cover**: not drawn, drawn, changed in a later version, dark.
+
+**Operations**: `design.brief` (read, extended), `mockups.mockup` with `versionId`.
+
+---
+
+### KO-811 · Finish the sprint: dark mode, phone, screen comparison and the mockups journey
+
+**Module** `e2e`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-801 to KO-810
+
+**Screens**: every board of this sprint (`FinMaquettes*`, `FinMarieEcran*`).
+
+**Why**: a sprint is done when its screens match their boards and its journey runs end to end.
+
+**To build**
+- Dark mode of every Mockups screen (`FinMaquettesSombre`, `FinMarieEcranSombre`), demo states and seeds for every
+  board, boards moved from `pending` to `compared` (drifts declared with their follow-up, "one window, one block" and
+  full width applied), the e2e journey `mockups.spec.ts` (pull, push with the CLI, check, send to Marie, Marie pins a
+  word and validates, retouch, the Design sheet shows the mockup, freeze the Design).
+- The module's README (operations, boards), the sprint's decisions written back here.
+
+**Acceptance criteria**
+- Given `pnpm e2e:screens FinMaquettes* FinMarieEcran*`, then every board is compared or declared.
+- Given the journey, then it runs in CI in `test:journey`.
