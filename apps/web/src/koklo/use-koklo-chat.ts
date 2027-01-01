@@ -206,7 +206,7 @@ export function useKokloChat(options: KokloChatOptions) {
       if (!response.body) throw new Error("");
       if (current()) setStatus("streaming");
       for await (const chunk of chunksOf(response.body)) {
-        if (chunk.type === "error") throw new Error(chunk.errorText ?? "");
+        if (chunk.type === "error") throw new Error(failureOfStream(chunk.errorText));
         if (!current()) return;
         answer = applyChunk(answer, chunk);
         const shown = answer;
@@ -246,6 +246,16 @@ export function useKokloChat(options: KokloChatOptions) {
   /** The conversation the thread is in now: the one it opened on, or the one its first answer started. */
   const conversationId = useCallback(() => conversation.current, []);
   return { messages, status, error, sendMessage, stop, retry, addNote, conversationId };
+}
+
+/**
+ * The error of a stream that failed after it began, in the shape of the route's own error bodies: the server sends a
+ * Kit key (why the provider failed, such as a rate limit), which the thread translates like any of its answers. An
+ * unexpected failure keeps the thread's own sentence.
+ */
+export function failureOfStream(errorText: string | undefined): string {
+  const known = errorText?.startsWith("kit.") && errorText !== "kit.error.unexpected";
+  return known ? JSON.stringify({ key: errorText }) : (errorText ?? "");
 }
 
 /** The thread up to the person's last message: what a failed attempt left after it is dropped before trying again. */

@@ -45,7 +45,11 @@ export {
   kokloTurnResponse,
   streamKokloTurn,
 } from "./sdk/conversation.ts";
-export { createKokloAgent, KOKLO_AGENT_MAX_STEPS } from "./sdk/koklo-agent-loop.ts";
+export {
+  createKokloAgent,
+  KOKLO_AGENT_MAX_OUTPUT_TOKENS,
+  KOKLO_AGENT_MAX_STEPS,
+} from "./sdk/koklo-agent-loop.ts";
 export {
   type ExecuteOperationTool,
   type LlmToolSet,
@@ -55,3 +59,8 @@ export {
   operationToolsOf,
 } from "./sdk/operation-tools.ts";
 export { createSdkProvider, SdkLlmProvider, type SdkProviderOptions } from "./sdk/sdk-provider.ts";
+export {
+  type KokloTurnFailure,
+  type KokloTurnFailureKind,
+  kokloTurnFailureOf,
+} from "./sdk/turn-failure.ts";

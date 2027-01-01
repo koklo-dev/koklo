@@ -227,6 +227,27 @@ describe("Koklo's conversation (KO-206)", () => {
     expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
+  it("says why when the AI provider fails once the answer began, such as a rate limit on the key", async () => {
+    const events = [{ type: "start" }, { type: "error", errorText: "kit.error.kokloProviderBusy" }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""), {
+            headers: { "content-type": "text/event-stream" },
+          }),
+      ),
+    );
+    draw(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Write to Koklo" }), {
+      target: { value: "And then?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("limiting requests for your key");
+    expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
   it("draws a confirmation card for an irreversible operation, and tells Koklo the decision", async () => {
     listMessages.mockResolvedValue({
       messages: [
