@@ -448,7 +448,7 @@ step by step.
 
 ### KO-806 · Review a drawn screen, on each support, and play the journey
 
-**Module** `mockups` · **Size** M · **Status** To do · **Depends on** KO-803
+**Module** `mockups` · **Size** M · **Status** In review · **Depends on** KO-803
 
 **Screens**: `FinMaquettes`, `FinMaquettesOrdinateur`.
 
@@ -473,6 +473,49 @@ step by step.
 **States to cover**: not drawn on one support, playing, refused, dark, phone (the team's window on a narrow screen).
 
 **Operations**: `mockups.sendToClient` (permission `design.write`).
+
+**Built** (decisions to confirm with Jo):
+- **The Design stays the owner of screen states.** `mockups.sendToClient` (`design.write`, three doors,
+  `irreversible`: it tells the client, so an agent's call waits for the person's confirmation, as `design.sendSystem`)
+  reads the current revision, refuses it while a support kept with `clientValidates` is not drawn
+  (`mockups.error.supportsMissing`, naming the first missing support and how many others), then calls a new
+  `design.markScreenSent` (`design.write`, a plain write: only a screen `to_review` moves to `with_client`; one already
+  with her stays, `to_draw` and `validated` are refused, a signed or frozen version too). Only then it tells her.
+  Koklo's warnings never block. A screen already with her answers `changed: false` and she is not told twice.
+  `design.markScreenSent` is on the doors like `design.markScreenDrawn`, so an agent could call it directly without
+  the check or the confirmation: follow-up KO-1240 (internal operations).
+- **Marie's notification** is a stored message of the module's catalog (`mockups.notice.sent`: "Awa vous envoie
+  l’écran « Vos coordonnées » à valider", "Votre projet · Les écrans"), read in her language when her bell renders it;
+  it goes to `holding: design.validate` (the client side) and opens `idea` at `/design/ecrans/S-05` (her screen in
+  "Votre projet", KO-710; the path is written in the module, which may not import the Design's domain). Her page for the
+  screen is KO-808's. As KO-1236 says, `ctx.call` commits the Design's write on its own: a notification that failed
+  afterwards would leave the screen with her, untold.
+- **The Agent tab of a drawn screen**: "Dessiné par Claude Code" (the token's name before " · "), "Dessiné par
+  Koklo" (Koklo's mark when no person sent it), "Retouché par Awa" (kind `person`); then "Envoyé par Léa il y a 4 min ·
+  version 2" (first name of who sent it; "le 3 févr." past two days; without a sender, "Envoyé il y a…"). The avatar is
+  the sender's (`avatar-tone` drift, as FinMaquettesEnCours). Koklo's check below it, then at the pane's foot "Valider,
+  envoyer à Marie" and "Demander une retouche", which opens the Retouche tab (its content is KO-807's). A refusal
+  shows its reason above the button. A screen with Marie or validated shows a sentence instead of the buttons
+  ("Relancer Marie" of the board's other state is left to KO-808). Only `design.write` sees the buttons.
+- **The check card now follows the board's own structure** (title 14 px, lines at line height 1.4, 8 px apart, icons
+  18 px with no offset): it matches FinMaquettes to the pixel but one line.
+- **Jouer.** The frame the team sees keeps `sandbox=""`: no script, an opaque origin, so a click in it reaches nobody
+  and the window can read nothing from it. While the journey plays, a layer of the window lies over the page and
+  catches every press; each `data-goto` element gets a transparent button of its own (`Continuer vers le paiement :
+  ouvrir S-06`, reachable with Tab), laid where KO-803's hidden measuring copy (same document, same size, same fonts,
+  `allow-same-origin` and still no script) puts the element (`gotoLinksOf` in `layout.ts`, `links()` of the probe). A
+  press opens that screen on the same support and keeps playing; a screen not drawn (or not on this support) shows its
+  placeholder; a press elsewhere shows the links for a moment; a link to a screen that is not in the list gets no hit
+  area. "Jouer" reads "Quitter" while playing; Escape leaves too. The layer keeps the page at its top while playing (a
+  scroll would move the page away from its hit areas): follow-up KO-1239 for pages taller than their screen.
+- **Keyboard.** Up and down on a screen of the sidebar open the screen above or below and the focus follows it; the
+  arrows keep their meaning everywhere else (supports, tabs, fields).
+- **Demo.** `mockups.sendToClient` answers as the module (refused for `&mockups=phoneonly`); demo states `mockupsJouer`
+  (S-05's button followed to S-06, playing) and `mockupsRefus` (the refusal), with their dark twins, checked by hand,
+  as the narrow window (the pane under the canvas).
+- **Boards.** FinMaquettes and FinMaquettesOrdinateur: "Dessiné par…", the check card and the two buttons are now
+  compared; the avatar is an `avatar-tone` drift.
+- **Follow-ups**: KO-1239, KO-1240.
 
 ---
 
