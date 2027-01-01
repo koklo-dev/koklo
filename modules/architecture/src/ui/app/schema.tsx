@@ -213,7 +213,6 @@ function SchemaBands({
                   <button
                     type="button"
                     style={BOX}
-                    aria-label={t("architecture.schema.open", { component: component.title })}
                     onClick={() => openItem("components", band.group, component.id)}
                   >
                     <span style={BOX_TITLE}>{component.title}</span>

@@ -60,7 +60,6 @@
   "architecture.schema.noLayer": "No layer",
   "architecture.schema.emptyLayer": "No component in this layer.",
   "architecture.schema.label": "Schema of the components by layer",
-  "architecture.schema.open": "Open {component}",
   "architecture.schema.links": "Links between the components",
   "architecture.schema.noLinks": "No link between the components.",
   "architecture.propose.reads": "Koklo reads the stack and the API of the Technical deliverable, the Data and the Functional spec, then proposes the components by layer, one decision per settled choice and the main flows. Everything stays to review.",

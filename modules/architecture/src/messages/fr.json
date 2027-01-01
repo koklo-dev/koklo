@@ -60,7 +60,6 @@
   "architecture.schema.noLayer": "Sans couche",
   "architecture.schema.emptyLayer": "Aucun composant dans cette couche.",
   "architecture.schema.label": "Schéma des composants par couche",
-  "architecture.schema.open": "Ouvrir {component}",
   "architecture.schema.links": "Liens entre les composants",
   "architecture.schema.noLinks": "Aucun lien entre les composants.",
   "architecture.propose.reads": "Koklo lit la stack et l’API de la Technique, les Données et le Fonctionnel, puis propose les composants par couche, une décision par choix tranché et les flux principaux. Tout reste à relire.",
