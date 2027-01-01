@@ -1,0 +1,545 @@
+import type { DeliverableItemsPage } from "@koklo/kit";
+import { FormatProvider } from "@koklo/ui";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type ModuleHost, ModuleHostProvider } from "../module-host.tsx";
+import { deliverablePath, readDeliverableAddress } from "./address.ts";
+import { DeliverableWindow } from "./deliverable-window.tsx";
+import { useDeliverableTranslate } from "./use-translate.ts";
+import { type DeliverableKindProps, defineDeliverableView, deliverableTranslate } from "./view.ts";
+
+const openApp = vi.fn();
+const openPanel = vi.fn();
+vi.mock("../shell-context.tsx", () => ({
+  useShell: () => ({ openApp, openPanel, hasApp: (key: string) => key === "review" }),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const PROJECT = "11111111-2222-4333-8444-555555555555";
+
+/** The module's words, as a module's bound catalog gives them. */
+const words: Record<string, string> = {
+  "data.app.title": "Données",
+  "data.section.diagram": "Diagramme",
+  "data.section.diagram.lead": "6 tables en 4 domaines.",
+  "data.section.tables": "Tables",
+  "data.section.tables.lead": "Les tables, rangées par domaine.",
+  "data.section.samples": "Jeux d’exemple",
+  "data.column.table": "Table",
+  "data.column.role": "Rôle",
+  "data.column.fields": "Champs",
+  "data.column.sample": "Jeu",
+  "data.sheet.role": "Rôle",
+  "data.sheet.fields": "Champs",
+  "data.field.name": "Champ",
+  "data.field.type": "Type",
+};
+const t = deliverableTranslate({
+  ...Object.fromEntries(Object.entries(words).map(([key, text]) => [key, () => text])),
+  "data.diagram.count": ({ count }: { count: number }) => `${count} tables`,
+});
+
+const view = defineDeliverableView({
+  module: "data",
+  deliverable: "data",
+  title: "data.app.title",
+  sections: [
+    {
+      id: "diagram",
+      icon: "schema",
+      title: "data.section.diagram",
+      lead: "data.section.diagram.lead",
+    },
+    {
+      id: "tables",
+      icon: "table_chart",
+      title: "data.section.tables",
+      lead: "data.section.tables.lead",
+      tableTitle: "data.sheet.fields",
+      columns: [
+        { label: "data.column.table", value: "id", kind: "mono", width: "180px" },
+        { label: "data.column.role", value: "summary" },
+        { label: "data.column.fields", value: 0, width: "100px" },
+      ],
+    },
+    {
+      id: "samples",
+      icon: "dataset",
+      title: "data.section.samples",
+      columns: [{ label: "data.column.sample", value: "title", kind: "name" }],
+    },
+  ],
+});
+
+interface Item {
+  id: string;
+  section: string;
+  group: string | null;
+  title: string;
+  summary: string;
+  fields: number;
+}
+
+const FILE = "id: rendez_vous\ntitle: Rendez-vous\nrole: Un rendez-vous pris par une cliente\n";
+
+/** Nine tables in Réservations, one in Clientes, two sample sets: a Data deliverable frozen in 0.1.0. */
+function seeded(): Item[] {
+  return [
+    {
+      id: "rendez_vous",
+      section: "tables",
+      group: "reservations",
+      title: "Rendez-vous",
+      summary: "Un rendez-vous pris par une cliente",
+      fields: 8,
+    },
+    ...Array.from({ length: 8 }, (_, index) => ({
+      id: `table_${index + 1}`,
+      section: "tables",
+      group: "reservations",
+      title: `Table ${index + 1}`,
+      summary: "",
+      fields: 2,
+    })),
+    {
+      id: "clientes",
+      section: "tables",
+      group: "clientes",
+      title: "Clientes",
+      summary: "Une cliente du salon",
+      fields: 6,
+    },
+    { id: "demo", section: "samples", group: null, title: "Salon de démo", summary: "", fields: 0 },
+    {
+      id: "charge",
+      section: "samples",
+      group: null,
+      title: "Semaine chargée",
+      summary: "",
+      fields: 0,
+    },
+  ];
+}
+
+const GROUPS = [
+  {
+    id: "reservations",
+    title: "Réservations",
+    description: "Les rendez-vous et les créneaux libres",
+  },
+  { id: "clientes", title: "Clientes", description: "Les personnes qui réservent" },
+];
+
+const rowOf = (item: Item) => ({
+  id: item.id,
+  section: item.section,
+  group: item.group,
+  title: item.title,
+  summary: item.summary,
+  state: "frozen" as const,
+  plannedFor: "0.1.0",
+  version: 1,
+  reason: null,
+  reviewed: null,
+  cells: [`${item.fields} champs`],
+});
+
+/** The generated operations of a `data` deliverable, answered from memory as the Kit's engine would. */
+function host({
+  items = seeded(),
+  permissions = ["data.read"],
+  fail = new Set<string>(),
+}: {
+  items?: Item[];
+  permissions?: string[];
+  fail?: Set<string>;
+} = {}) {
+  const calls: { id: string; input: Record<string, unknown> }[] = [];
+  const answer = (id: string, input: Record<string, unknown>): unknown => {
+    const section = input.section as string;
+    const held = items.filter((item) => item.section === section);
+    switch (id) {
+      case "data.overview":
+        return {
+          version: "0.1.0",
+          state: "frozen",
+          frozenAt: "2027-02-06T10:00:00.000Z",
+          signed: false,
+          sections: [
+            {
+              id: "diagram",
+              kind: "diagram",
+              flat: false,
+              unit: null,
+              items: 0,
+              groups: 0,
+              toReview: 0,
+            },
+            ...["tables", "samples"].map((id) => ({
+              id,
+              kind: "list",
+              flat: id === "samples",
+              unit: "item",
+              items: items.filter((item) => item.section === id).length,
+              groups: id === "tables" && items.length > 0 ? GROUPS.length : 0,
+              toReview: 0,
+            })),
+          ],
+          measures: [],
+          items: items.length,
+          toReview: items.length > 0 ? 2 : 0,
+          canWrite: permissions.includes("data.write"),
+        };
+      case "data.groups":
+        return {
+          section,
+          groups:
+            items.length > 0
+              ? GROUPS.map((group) => ({
+                  ...group,
+                  count: held.filter((item) => item.group === group.id).length,
+                }))
+              : [],
+          ungrouped: 0,
+          total: held.length,
+        };
+      case "data.items": {
+        const query = ((input.query as string | undefined) ?? "").toLowerCase();
+        const mine = held
+          .filter((item) => (input.group === undefined ? true : item.group === input.group))
+          .filter((item) => !query || `${item.id} ${item.title}`.toLowerCase().includes(query));
+        const page = Math.min(
+          (input.page as number | undefined) ?? 1,
+          Math.max(1, Math.ceil(mine.length / 8)),
+        );
+        return {
+          section,
+          group: GROUPS.find((group) => group.id === input.group) ?? null,
+          items: mine.slice((page - 1) * 8, page * 8).map(rowOf),
+          total: mine.length,
+          page,
+          pageSize: 8,
+        } satisfies DeliverableItemsPage;
+      }
+      case "data.item": {
+        const item = items.find((one) => one.id === input.id);
+        if (!item) throw Object.assign(new Error("gone"), { key: "kit.error.notFound" });
+        return {
+          item: rowOf(item),
+          group: GROUPS.find((group) => group.id === item.group) ?? null,
+          data: {},
+          sheet: {
+            rows: [{ label: "data.sheet.role", value: item.summary }],
+            table: {
+              columns: ["data.field.name", "data.field.type"],
+              rows: [
+                ["id", "uuid"],
+                ["cliente_id", "→ clientes"],
+              ],
+            },
+          },
+          file:
+            item.id === "rendez_vous"
+              ? { path: "data/tables/rendez_vous.yaml", content: FILE }
+              : null,
+          canWrite: false,
+        };
+      }
+      default:
+        throw new Error(`unknown operation ${id}`);
+    }
+  };
+  const module: ModuleHost = {
+    projectId: PROJECT,
+    version: "0.1.0",
+    call: async <Output,>(id: string, input: unknown) => {
+      const given = input as Record<string, unknown>;
+      calls.push({ id, input: given });
+      if (fail.has(id))
+        throw Object.assign(new Error("down"), {
+          key: fail.has("forbidden") ? "kit.error.forbidden" : undefined,
+        });
+      return answer(id, given) as Output;
+    },
+    can: (permission) => permissions.includes(permission),
+    errorOf: (error) => {
+      const key = (error as { key?: string }).key;
+      return key ? { key, params: {} } : undefined;
+    },
+    proposalLabels: {} as ModuleHost["proposalLabels"],
+    proposalErrorText: () => undefined,
+  };
+  return { module, calls };
+}
+
+let at = "/";
+let made: ReturnType<typeof host>;
+
+function Diagram({ overview, openItem, t }: DeliverableKindProps) {
+  return (
+    <button type="button" onClick={() => openItem("tables", "reservations", "rendez_vous")}>
+      {t("data.diagram.count", { count: overview.items })}
+    </button>
+  );
+}
+
+function Window({ start, onPropose }: { start: string; onPropose?: () => void }) {
+  const [path, setPath] = useState(start);
+  at = path;
+  return (
+    <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
+      <DeliverableWindow
+        appKey="data"
+        path={path}
+        params={{}}
+        navigate={setPath}
+        view={view}
+        t={t}
+        kinds={{ diagram: Diagram }}
+        {...(onPropose ? { onPropose } : {})}
+      />
+    </FormatProvider>
+  );
+}
+
+function open(start: string, options: Parameters<typeof host>[0] = {}, onPropose?: () => void) {
+  const made = host(options);
+  const view_ = render(
+    <ModuleHostProvider host={made.module}>
+      <Window start={start} {...(onPropose ? { onPropose } : {})} />
+    </ModuleHostProvider>,
+  );
+  return { ...made, user: userEvent.setup(), view: view_ };
+}
+
+describe("a deliverable's window (KO-1303)", () => {
+  it("lists the sections with their counts and a section's groups under it only while it is open", async () => {
+    const { user } = open("/tables");
+    const sidebar = await screen.findByRole("list", { name: "Sections de Données" });
+    await within(sidebar).findByRole("list", { name: "Tables" });
+    expect(
+      within(sidebar)
+        .getAllByRole("button")
+        .map((entry) => entry.textContent),
+    ).toEqual([
+      "schemaDiagramme",
+      "table_chartTables10",
+      "Réservations9",
+      "Clientes1",
+      "datasetJeux d’exemple",
+    ]);
+    // The groups, with their counts, "1–2 sur 2", the frozen line and the Review's place.
+    const table = await screen.findByRole("table", { name: "Groupes de Tables" });
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(screen.getByText("1–2 sur 2")).toBeTruthy();
+    expect(screen.getByText("Figé le 6 févr. · dans v0.1.0")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Relire 2 propositions" }));
+    expect(openApp).toHaveBeenCalledWith("review", "/deliverable/data");
+    // Another section: its groups leave the sidebar.
+    await user.click(within(sidebar).getByRole("button", { name: "Jeux d’exemple" }));
+    await waitFor(() => expect(within(sidebar).queryByRole("list", { name: "Tables" })).toBeNull());
+  });
+
+  it("shows page 2 of a group of nine with its one item, and the trail down to the group", async () => {
+    const { user } = open("/tables/reservations");
+    expect(
+      await screen.findByText("Les rendez-vous et les créneaux libres · 9 éléments"),
+    ).toBeTruthy();
+    expect(screen.getByText("1–8 sur 9")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+    await waitFor(() => expect(screen.getByText("9–9 sur 9")).toBeTruthy());
+    const table = screen.getByRole("table", { name: "Éléments de Réservations" });
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(at).toBe("/tables/reservations?page=2");
+    const trail = screen.getByRole("navigation", { name: "Où vous êtes dans Données" });
+    expect(trail.textContent).toBe("Donnéeschevron_rightTableschevron_rightRéservations");
+    // Back to the groups.
+    await user.click(screen.getByRole("button", { name: "Tous les groupes" }));
+    expect(at).toBe("/tables");
+  });
+
+  it("opens an item's sheet, then its exact file, and goes back to the group at its page", async () => {
+    const { user } = open("/tables/reservations?page=1");
+    await user.click(await screen.findByRole("button", { name: "rendez_vous" }));
+    expect(at).toBe("/tables/reservations/rendez_vous");
+    expect(await screen.findByRole("heading", { level: 1, name: "Rendez-vous" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Champs" })).toBeTruthy();
+    expect(screen.getByText("→ clientes").className).toBe("ko-deliverable-sheet__reference");
+    const trail = screen.getByRole("navigation", { name: "Où vous êtes dans Données" });
+    expect(trail.textContent).toContain("Réservationschevron_rightrendez_vous");
+    await user.click(screen.getByRole("radio", { name: "YAML" }));
+    expect(at).toBe("/tables/reservations/rendez_vous?view=yaml");
+    expect(screen.getByRole("heading", { name: "YAML · ce qui est dans le dépôt" })).toBeTruthy();
+    expect(document.querySelector("pre code")?.textContent).toBe(FILE);
+    await user.click(screen.getByRole("button", { name: "Retour au groupe" }));
+    expect(at).toBe("/tables/reservations");
+  });
+
+  it("says when an item's file is not in the repository yet, and when the item is gone", async () => {
+    open("/tables/clientes/clientes?view=yaml");
+    expect(await screen.findByText(/pas encore dans le dépôt/)).toBeTruthy();
+    cleanup();
+    open("/tables/clientes/removed");
+    expect(await screen.findByText("Cet élément n’existe plus.")).toBeTruthy();
+  });
+
+  it("goes straight to a flat section's items", async () => {
+    const { user } = open("/samples");
+    const table = await screen.findByRole("table", { name: "Éléments de Jeux d’exemple" });
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    await user.click(within(table).getByRole("button", { name: "Salon de démo" }));
+    expect(at).toBe("/samples/-/demo");
+    expect(await screen.findByRole("button", { name: "Retour à Jeux d’exemple" })).toBeTruthy();
+  });
+
+  it("searches the section, with a Group column, and offers Koklo when nothing matches", async () => {
+    const { user } = open("/tables");
+    const field = await screen.findByRole("searchbox", { name: "Rechercher dans Données" });
+    await user.type(field, "rendez");
+    const table = await screen.findByRole("table", { name: "Recherche dans Tables" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual(["Table", "Rôle", "Champs", "Groupe", "Ouvrir"]);
+    expect(within(table).getByText("Réservations")).toBeTruthy();
+    // The page under the field changed while typing: the field that came with it kept the focus.
+    await user.keyboard("zzz");
+    expect(await screen.findByText("Rien ne correspond.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Demander à Koklo" }));
+    expect(openPanel).toHaveBeenCalledWith("koklo");
+    const clear = screen.getAllByRole("button", { name: "Effacer la recherche" });
+    await user.click(clear[clear.length - 1] as HTMLElement);
+    expect(at).toBe("/tables");
+  });
+
+  it("asks the module's kind for a section that is not a list, and it opens an item", async () => {
+    const { user } = open("/");
+    await user.click(await screen.findByRole("button", { name: "12 tables" }));
+    expect(at).toBe("/tables/reservations/rendez_vous");
+  });
+
+  it("says a kind nobody draws cannot be shown yet", async () => {
+    made = host();
+    const bare = render(
+      <ModuleHostProvider host={made.module}>
+        <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
+          <DeliverableWindow
+            appKey="data"
+            path="/diagram"
+            params={{}}
+            navigate={() => {}}
+            view={view}
+            t={t}
+          />
+        </FormatProvider>
+      </ModuleHostProvider>,
+    );
+    expect(await bare.findByText("Cette section ne s’affiche pas encore ici.")).toBeTruthy();
+  });
+
+  it("gives the sections as a picker for a narrow window", async () => {
+    const { user } = open("/tables");
+    const picker = await screen.findByRole("combobox", { name: "Section" });
+    expect([...(picker as HTMLSelectElement).options].map((option) => option.text)).toEqual([
+      "Diagramme",
+      "Tables",
+      "Jeux d’exemple",
+    ]);
+    await user.selectOptions(picker, "samples");
+    expect(at).toBe("/samples");
+  });
+
+  it("shows the loading, then a failure with a retry that reads again", async () => {
+    const fail = new Set(["data.overview"]);
+    const { user, calls } = open("/", { fail });
+    expect(screen.getByRole("status").textContent).toBe("Chargement de Données");
+    expect(await screen.findByText("Données ne s’est pas chargé.")).toBeTruthy();
+    fail.clear();
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("button", { name: "12 tables" })).toBeTruthy();
+    expect(calls.filter((call) => call.id === "data.overview")).toHaveLength(2);
+  });
+
+  it("says an empty deliverable is empty, and offers Koklo's proposal to whoever may write it", async () => {
+    const onPropose = vi.fn();
+    const { user } = open(
+      "/tables",
+      { items: [], permissions: ["data.read", "data.write"] },
+      onPropose,
+    );
+    expect(await screen.findByRole("heading", { name: "Données est encore vide" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Proposer avec Koklo" }));
+    expect(onPropose).toHaveBeenCalled();
+    cleanup();
+    open("/tables", { items: [] }, onPropose);
+    expect(
+      await screen.findByText("L’équipe n’a encore rien écrit ici pour cette version."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Proposer avec Koklo" })).toBeNull();
+  });
+
+  it("says when the person may not read the deliverable, asking nothing of the server", async () => {
+    const { calls } = open("/tables", { permissions: [] });
+    expect(screen.getByRole("heading", { name: "Vous n’avez pas accès à Données" })).toBeTruthy();
+    expect(calls).toEqual([]);
+    cleanup();
+    open("/tables", { fail: new Set(["data.overview", "forbidden"]) });
+    expect(
+      await screen.findByRole("heading", { name: "Vous n’avez pas accès à Données" }),
+    ).toBeTruthy();
+  });
+});
+
+describe("a deliverable's address", () => {
+  it("reads and writes the section, the group, the item and the page's own", () => {
+    expect(readDeliverableAddress("/tables/reservations/rendez_vous?page=2&view=yaml")).toEqual({
+      section: "tables",
+      group: "reservations",
+      item: "rendez_vous",
+      page: 2,
+      query: "",
+      found: 1,
+      yaml: true,
+    });
+    expect(readDeliverableAddress("/?page=0&q=rdv&found=x")).toMatchObject({
+      section: undefined,
+      page: 1,
+      query: "rdv",
+      found: 1,
+    });
+    expect(readDeliverableAddress("/%E0%A4%A")).toMatchObject({ section: undefined });
+    expect(
+      deliverablePath({ section: "tables", group: "-", item: "a b", query: "x", found: 2 }),
+    ).toBe("/tables/-/a%20b?q=x&found=2");
+    expect(deliverablePath({ group: "ignored" })).toBe("/");
+    expect(deliverablePath({ section: "tables", item: "lonely" })).toBe("/tables");
+  });
+});
+
+const catalog = {
+  "data.app.title": (_: unknown, { locale }: { locale: string }) =>
+    locale === "en" ? "Data" : "Données",
+};
+
+function Words() {
+  const words = useDeliverableTranslate(catalog);
+  return <p>{`${words("data.app.title")} / ${words("data.unknown")}`}</p>;
+}
+
+describe("a module's words in the window", () => {
+  it("binds the module's catalog to the reader's language, an unknown key coming back as is", () => {
+    render(
+      <FormatProvider locale="en-GB" timeZone="Europe/London">
+        <Words />
+      </FormatProvider>,
+    );
+    expect(screen.getByText("Data / data.unknown")).toBeTruthy();
+  });
+});
