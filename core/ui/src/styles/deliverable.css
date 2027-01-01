@@ -177,6 +177,27 @@
   color: var(--ko-muted);
 }
 
+/* What a sheet warns of (KO-1309): amber lines, the text at full contrast, never faded. */
+.ko-deliverable-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ko-deliverable-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ko-space-2);
+  padding: 10px 14px;
+  border-radius: var(--ko-radius-md);
+  background: var(--ko-amber-bg);
+  color: var(--ko-amber-text);
+  font-size: var(--ko-text-small);
+  line-height: var(--ko-leading);
+}
+
 /* The exact file: the boards' dark block in both modes, its text at 13:1. */
 .ko-deliverable-code {
   margin: 0;

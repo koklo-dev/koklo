@@ -1,3 +1,4 @@
+import { Icon } from "../components/icon.tsx";
 import { Segmented } from "../components/segmented.tsx";
 
 export interface DeliverableSheetProps {
@@ -100,6 +101,31 @@ export function DeliverableCode({ title, code, missing }: DeliverableCodeProps) 
         </pre>
       )}
     </section>
+  );
+}
+
+export interface DeliverableNoticesProps {
+  /** The list's accessible name (`Vérifications de la fiche`). */
+  label: string;
+  /** What the sheet should warn of, one sentence each, already in the reader's language. */
+  notices: readonly string[];
+}
+
+/**
+ * What an item's sheet warns of (KO-1309: a field Data does not hold, an operation nobody calls): one amber line each,
+ * with the `warning` icon. Nothing when there is nothing to say.
+ */
+export function DeliverableNotices({ label, notices }: DeliverableNoticesProps) {
+  if (notices.length === 0) return null;
+  return (
+    <ul className="ko-deliverable-notices" aria-label={label}>
+      {notices.map((notice) => (
+        <li key={notice} className="ko-deliverable-notice">
+          <Icon name="warning" size={18} />
+          <span>{notice}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

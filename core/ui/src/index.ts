@@ -90,6 +90,8 @@ export {
 export {
   DeliverableCode,
   type DeliverableCodeProps,
+  DeliverableNotices,
+  type DeliverableNoticesProps,
   DeliverableSectionPicker,
   type DeliverableSectionPickerProps,
   DeliverableSheet,
