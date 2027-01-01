@@ -1,13 +1,20 @@
-import { dataMessages } from "@koklo/data";
+import { dataMessages, SALON_TABLES } from "@koklo/data";
 import { coreRoleGrants, coreShares, type Database, projects, specEntities } from "@koklo/db";
 import { framingMessages } from "@koklo/framing";
 import { functionalMessages } from "@koklo/functional";
 import { productSpace } from "@koklo/kit";
 import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
-import { TechnicalChoiceSchema, TechnicalEnvironmentSchema } from "@koklo/schema";
+import {
+  TechnicalChoiceSchema,
+  TechnicalEnvironmentSchema,
+  TechnicalOperationSchema,
+} from "@koklo/schema";
 import {
   CHOICE_STATUSES,
+  OPERATION_ACCESS,
+  SALON_API_GROUPS,
   SALON_ENVIRONMENTS,
+  SALON_OPERATIONS,
   SECRET_NAME,
   technicalMessages,
 } from "@koklo/technical";
@@ -158,7 +165,7 @@ const technicalRows = () =>
 const EMPTY = { summary: null, document: { sections: [], items: [] } };
 
 describe("the Technical app (KO-1308)", () => {
-  it("lets Koklo propose the salon's stack, requirements and environments, all to review", async () => {
+  it("lets Koklo propose the salon's stack, API, requirements and environments, all to review", async () => {
     const api = instance();
     await functional(api);
     const out = await api.ok("technical.propose");
@@ -168,6 +175,7 @@ describe("the Technical app (KO-1308)", () => {
       overview.sections.map((section: Json) => [section.id, section.items, section.toReview]),
     ).toEqual([
       ["stack", 8, 8],
+      ["api", 8, 8],
       ["requirements", 6, 6],
       ["environments", 3, 3],
       ["summary", 0, 0],
@@ -176,7 +184,7 @@ describe("the Technical app (KO-1308)", () => {
     expect(sms.data).toMatchObject({ status: "open", options: ["Brevo", "Twilio"] });
     expect(sms.item.reason).toContain("F-020");
     const runs = await db.execute(sql`select state, written from technical_runs`);
-    expect(runs.rows).toEqual([{ state: "done", written: 17 }]);
+    expect(runs.rows).toEqual([{ state: "done", written: 25 }]);
     // The Framing folder says the Technical deliverable is in progress, with Koklo's proposals to review.
     const folder = await api.ok("framing.overview");
     expect(folder.deliverables.find((line: Json) => line.id === "technical")).toMatchObject({
@@ -271,9 +279,115 @@ describe("the Technical app (KO-1308)", () => {
 
   it("keeps the module's closed lists equal to the spec format's", () => {
     expect([...CHOICE_STATUSES]).toEqual([...TechnicalChoiceSchema.shape.status.options]);
+    expect([...OPERATION_ACCESS]).toEqual([...TechnicalOperationSchema.shape.access.options]);
     for (const name of ["DATABASE_URL", "database_url", "STRIPE_KEY", "sk_live"]) {
       const format = TechnicalEnvironmentSchema.safeParse({ id: "x", title: "X", secrets: [name] });
       expect(SECRET_NAME.test(name), name).toBe(format.success);
     }
+  });
+});
+
+/** The salon's six tables in Data, written so that every table a field names already exists. */
+async function salonData({ ok }: Api) {
+  for (const title of ["Réservations", "Clientes", "Salon", "Paiements"]) {
+    await ok("data.createGroup", { section: "tables", title });
+  }
+  for (const id of [
+    "clientes",
+    "employees",
+    "prestations",
+    "creneaux",
+    "rendez_vous",
+    "acomptes",
+  ]) {
+    const { group, title, role, fields, relations } = SALON_TABLES.find(
+      (table) => table.id === id,
+    )!;
+    await ok("data.createItem", {
+      section: "tables",
+      group,
+      id,
+      data: { title, role, fields, relations },
+    });
+  }
+}
+
+/** The salon's API, its 4 zones and 8 operations, written by hand. */
+async function salonApi({ ok }: Api) {
+  for (const { title, description } of SALON_API_GROUPS) {
+    await ok("technical.createGroup", { section: "api", title, description });
+  }
+  for (const { id, group, ...operation } of SALON_OPERATIONS) {
+    await ok("technical.createItem", {
+      section: "api",
+      group,
+      id,
+      data: JSON.parse(JSON.stringify(operation)),
+    });
+  }
+}
+
+describe("the API by zone and its contracts (KO-1309)", () => {
+  it("types rdv.create's creneau_id as a uuid from Data, and every salon operation finds its fields in Data", async () => {
+    const api = instance();
+    await salonData(api);
+    await salonApi(api);
+    const groups = await api.ok("technical.groups", { section: "api" });
+    expect(groups.groups.map((group: Json) => [group.id, group.count])).toEqual([
+      ["creneaux", 2],
+      ["rendez-vous", 2],
+      ["paiement", 2],
+      ["salon", 2],
+    ]);
+    const contract = await api.ok("technical.contract", { id: "rdv.create" });
+    expect(contract).toMatchObject({ data: "read", missing: [], uncalled: false });
+    expect(contract.input[0]).toEqual({
+      name: "creneau_id",
+      field: "rendez_vous.creneau_id",
+      zod: "z.uuid()",
+      required: true,
+      source: "data",
+    });
+    expect(contract.code).toContain("// généré depuis la fiche\nexport const rdv_create = oc");
+    expect(contract.code).toContain("    creneau_id: z.uuid(),");
+    for (const { id } of SALON_OPERATIONS) {
+      const each = await api.ok("technical.contract", { id });
+      expect([id, each.missing, each.uncalled]).toEqual([id, [], false]);
+    }
+    const files = await technicalRows();
+    expect(files.filter((row) => row.kind === "technical.operation")).toHaveLength(8);
+  });
+
+  it("warns of a field unknown to Data, naming it, and refuses the contract to Marie", async () => {
+    const api = instance();
+    await salonData(api);
+    await api.ok("technical.createGroup", { section: "api", title: "Rendez-vous" });
+    await api.ok("technical.createItem", {
+      section: "api",
+      group: "rendez-vous",
+      data: {
+        title: "Noter un rendez-vous",
+        call: "POST /rendez-vous/:id/note",
+        who: "Cliente",
+        input: [
+          { name: "id", field: "rendez_vous.id" },
+          { name: "note", field: "rendez_vous.note_cliente" },
+        ],
+      },
+    });
+    const contract = await api.ok("technical.contract", { id: "rendez-vous.create" });
+    expect(contract).toMatchObject({
+      data: "read",
+      missing: ["rendez_vous.note_cliente"],
+      uncalled: true,
+      path: "/rendez-vous/{id}/note",
+    });
+    expect(contract.code).toContain(
+      "note: z.unknown(), // rendez_vous.note_cliente absent des Données",
+    );
+    expect(
+      (await api.call("technical.contract", { id: "rendez-vous.create" }, "marie")).status,
+    ).toBe(403);
+    expect((await api.call("technical.contract", { id: "rdv.absent" })).status).toBe(404);
   });
 });
