@@ -16483,7 +16483,7 @@
           "height": 410,
           "status": "drift",
           "ticket": "KO-1226",
-          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it (the phone's title is set at 32 px so it keeps one line in Fraunces). The frame's edge, size and place are the board's, 20 px further left as the sidebar is inside the window"
+          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it (the phone's title is set at 32 px so it keeps one line in Fraunces). The frame's edge, size and place are the board's, 20 px further left as the sidebar is inside the window. In the dark theme the phone's edge is lighter than the board's #1D1B1F, which hardly shows on the dark window (KO-811)."
         },
         {
           "name": "computer frame, its bar and S-04 drawn in it",
