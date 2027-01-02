@@ -1,6 +1,11 @@
 import { type OperationContext, runOperation } from "@koklo/kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ticketsPullRequests, ticketsSprints, ticketsTickets } from "../src/db/tables.ts";
+import {
+  ticketsPullRequests,
+  ticketsScreenChecks,
+  ticketsSprints,
+  ticketsTickets,
+} from "../src/db/tables.ts";
 import {
   normalized,
   reasonOf,
@@ -72,6 +77,8 @@ function contextOf(
     if (table === ticketsTickets) return options.tickets ?? TICKETS;
     if (table === ticketsSprints) return SPRINTS;
     if (table === ticketsPullRequests) return options.pulls ?? [];
+    // No built screen was pushed (KO-908).
+    if (table === ticketsScreenChecks) return [];
     throw new Error("Unexpected table");
   });
   const names = vi.fn(

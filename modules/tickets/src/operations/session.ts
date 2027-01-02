@@ -43,6 +43,7 @@ import {
 import { message } from "../messages.ts";
 import { changed, SIGNED_STATES, TicketKey, ticketOf, Written, writtenOf } from "./board.ts";
 import { VersionNumber } from "./overview.ts";
+import { FixOut, fixesOf } from "./screen-rows.ts";
 
 /** The `agentId` of the Koklo agent, Koklo's own server agent: it acts without a token, so it opens no session. */
 const KOKLO_AGENT = "koklo";
@@ -141,12 +142,14 @@ const Mine = z.object({
   branch: z.string(),
   /** The caller (an agent) holds its open session. */
   taken: z.boolean(),
+  /** The fix a person asked after its built screen drifted (KO-908): the elements to put back; null when none waits. */
+  fix: FixOut,
 });
 
 export const readMine = defineOperation({
   id: "tickets.mine",
   summary:
-    "The tickets of the caller's person in the current sprint of the signed version the app follows (KO-906; `versionId` names a signed version, such as 0.1.0): the sprint being built (else the next one), and its tickets held by the person, to_do first then in_progress, in_review and done, each with its key (TK-110), title, state, blocked reason, the validated screen it builds, its branch and whether the calling agent already holds its session. An agent reads it to choose what to take (tickets.take), then tickets.brief. The agency's.",
+    "The tickets of the caller's person in the current sprint of the signed version the app follows (KO-906; `versionId` names a signed version, such as 0.1.0): the sprint being built (else the next one), and its tickets held by the person, to_do first then in_progress, in_review and done, each with its key (TK-110), title, state, blocked reason, the validated screen it builds, its branch, whether the calling agent already holds its session, and `fix`, the fix a person asked after its pushed screen drifted (each element, its support, how and how far it drifts), null when none waits (KO-908). An agent reads it to choose what to take (tickets.take), then tickets.brief. The agency's.",
   permission: "tickets.read",
   effect: "read",
   input: z.object({ projectId: z.uuid(), versionId: VersionNumber.optional() }),
@@ -191,6 +194,10 @@ export const readMine = defineOperation({
             where: { ticketId: own.map((ticket) => ticket.id), state: "working" },
           })
         : [];
+    const fixes = await fixesOf(
+      ctx,
+      own.map((ticket) => ticket.id),
+    );
     return {
       version,
       sprint: current.number,
@@ -202,6 +209,7 @@ export const readMine = defineOperation({
         screen: ticket.screenId ?? null,
         branch: branchOf(ticket.number, ticket.title),
         taken: held.some((row) => row.ticketId === ticket.id && row.agentTokenId === token),
+        fix: fixes.get(ticket.id) ?? null,
       })),
     };
   },

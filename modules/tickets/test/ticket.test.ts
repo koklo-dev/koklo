@@ -2,6 +2,7 @@ import { type OperationContext, runOperation } from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
 import {
   ticketsBreakdowns,
+  ticketsScreenChecks,
   ticketsSessionSteps,
   ticketsSessions,
   ticketsTickets,
@@ -157,6 +158,8 @@ function contextOf(options: Options = {}) {
         { appliedAt: new Date(), proposal: [{ screen: "S-06", screenTitle: "Paiement (gardé)" }] },
       ];
     }
+    // No built screen was pushed (KO-908).
+    if (table === ticketsScreenChecks) return [];
     throw new Error("Unexpected table");
   });
   const names = vi.fn(

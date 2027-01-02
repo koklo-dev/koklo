@@ -557,6 +557,29 @@ describe("a ticket's Pull request tab (KO-907, board FinTicketsPR)", () => {
     ).toBeTruthy();
   });
 
+  it("leads to the comparison while the built screen drifts (KO-908, board FinTicketsEcart)", async () => {
+    const pull = pullRequestOf({ blocking: true });
+    const checks = pull.pullRequest.checks.map((item) =>
+      item.id === "screen"
+        ? {
+            ...item,
+            state: "failed",
+            detail: "S-06 · le bouton « Payer » est 6 px trop bas, seuil 4 px",
+          }
+        : item,
+    );
+    const { user, navigate } = open({
+      pullRequest: async () => ({ ...pull, pullRequest: { ...pull.pullRequest, checks } }),
+    });
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Comparer avec l’écran construit" }));
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-110/compare");
+    await user.click(screen.getByRole("tab", { name: "Pull request" }));
+    await user.click(await screen.findByRole("button", { name: "Comparer avec l’écran validé" }));
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("link", { name: "Ouvrir sur GitHub" })).toBeNull();
+  });
+
   it("keeps the last known checks when a read fails later, and says one that cannot be read", async () => {
     let fails = false;
     const { user, changed } = open({

@@ -46,6 +46,7 @@ import { type TicketState, ticketKey } from "../domain/tickets.ts";
 import { message } from "../messages.ts";
 import { changed, TicketKey, ticketOf } from "./board.ts";
 import { latestPullRequests } from "./pull-request-rows.ts";
+import { sayScreen } from "./screen-rows.ts";
 import { addStep, agentTokenOf } from "./session.ts";
 
 type TicketRow = RowOf<typeof ticketsTickets>;
@@ -127,7 +128,7 @@ const sameParams = (
  * Adds a step to the ticket's open session (the calling agent's, or the latest open), unless it already says the same
  * (the agent reported the pull request before GitHub did). Nothing without an open session.
  */
-async function noteStep(
+export async function noteStep(
   ctx: OperationContext,
   ticket: TicketRow,
   source: StepSource,
@@ -194,7 +195,7 @@ async function recordPull(
   const before = existing?.state ?? null;
   let facts: PullRequestFacts = existing?.facts ?? NO_FACTS;
   if (existing && pull.headSha && existing.headSha && existing.headSha !== pull.headSha) {
-    facts = { ...facts, report: null, runs: {} };
+    facts = { ...facts, report: null, runs: {}, screen: null };
   }
   const checks = checksOf(
     facts,
@@ -245,7 +246,7 @@ async function recordPull(
 }
 
 /** Stores new facts on a pull request and its checks recomputed from them. */
-async function refreshFacts(
+export async function refreshFacts(
   ctx: OperationContext,
   row: PullRow,
   ticket: TicketRow,
@@ -489,14 +490,22 @@ async function reviewersOf(ctx: OperationContext, author: string | null) {
 
 /** The checks in the reader's language; a review waiting names who may give it. */
 async function renderChecks(ctx: OperationContext, row: PullRow, checks: Checks) {
+  // The screen drifts: the review waits for the fix (board FinTicketsEcart).
+  const afterFix = checks.screen.state === "failed" && checks.review.state === "pending";
   const reviewers =
-    checks.review.state === "pending" && checks.review.key === "tickets.check.reviewWaiting"
+    !afterFix &&
+    checks.review.state === "pending" &&
+    checks.review.key === "tickets.check.reviewWaiting"
       ? await reviewersOf(ctx, row.personId ?? null)
       : [];
   return CHECK_IDS.map((id) => {
     const result = checks[id];
     let said: MessageRef = { key: result.key, params: result.params };
-    if (result.key === "tickets.check.reviewWaiting") {
+    if (id === "screen") {
+      return { id, state: result.state, detail: sayScreen(ctx.t, result.key, result.params) };
+    }
+    if (id === "review" && afterFix) said = { key: "tickets.check.reviewAfterFix" };
+    else if (result.key === "tickets.check.reviewWaiting") {
       said =
         reviewers.length > 0
           ? {

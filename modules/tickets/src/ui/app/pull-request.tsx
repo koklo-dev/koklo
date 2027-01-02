@@ -1,6 +1,6 @@
 import type { bindMessages } from "@koklo/kit";
 import { readOf, useModuleHost } from "@koklo/shell";
-import { Icon, SkeletonList, useFormat } from "@koklo/ui";
+import { Button, Icon, SkeletonList, useFormat } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import type { CheckId, CheckState } from "../../domain/checks.ts";
 import type { ticketsMessages } from "../../messages.ts";
@@ -124,10 +124,13 @@ function sublineOf(
 export function PullRequestTab({
   ticket,
   open,
+  onCompare,
   m,
 }: {
   ticket: string;
   open: boolean;
+  /** Opens the comparison with the validated screen (KO-908). */
+  onCompare(): void;
   m: Messages;
 }) {
   const state = usePullRequest(ticket, open);
@@ -163,6 +166,10 @@ export function PullRequestTab({
     );
   }
   const time = (at: string) => format.time(at, { hour: "2-digit", minute: "2-digit" });
+  // The built screen drifts: the card leads to the comparison (board FinTicketsEcart).
+  const screenFails =
+    pull.state === "open" &&
+    pull.checks.some((check) => check.id === "screen" && check.state === "failed");
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBlockStart: 2 }}>
       <div style={CARD} data-state={pull.state}>
@@ -175,15 +182,21 @@ export function PullRequestTab({
           <p style={TITLE}>{`#${pull.number} · ${pull.title}`}</p>
           <p style={DETAIL}>{sublineOf(m, pull, time)}</p>
         </div>
-        <a
-          className="ko-button ko-button--primary ko-button--md"
-          href={pull.url}
-          target="_blank"
-          rel="noreferrer noopener"
-          style={{ flex: "none", textDecoration: "none" }}
-        >
-          {m["tickets.pullRequest.open"]()}
-        </a>
+        {screenFails ? (
+          <Button variant="primary" onClick={onCompare} style={{ flex: "none" }}>
+            {m["tickets.pullRequest.compare"]()}
+          </Button>
+        ) : (
+          <a
+            className="ko-button ko-button--primary ko-button--md"
+            href={pull.url}
+            target="_blank"
+            rel="noreferrer noopener"
+            style={{ flex: "none", textDecoration: "none" }}
+          >
+            {m["tickets.pullRequest.open"]()}
+          </a>
+        )}
       </div>
       <ul aria-label={m["tickets.pullRequest.checks"]()} style={BOX}>
         {pull.checks.map((check, index) => {

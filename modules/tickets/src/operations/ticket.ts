@@ -17,6 +17,7 @@ import {
 } from "../domain/ticket.ts";
 import { TICKET_STATES, ticketKey, type VersionFact } from "../domain/tickets.ts";
 import { SIGNED_STATES, screenTitles, TicketKey, ticketOf } from "./board.ts";
+import { FixOut, fixesOf, latestScreens } from "./screen-rows.ts";
 import { addStep, agentOf, heldSession } from "./session.ts";
 
 /** The drift above which a ticket's pull request is blocked, when the Design's sheet cannot say (its `driftLimit`). */
@@ -229,16 +230,18 @@ export const readTicket = defineOperation({
   async run({ input, ctx }) {
     const ticket = await ticketOf(ctx, input.projectId, input.ticket);
     const screenId = ticket.screenId ?? null;
-    const [version, canManage, listed, brief, validated, titles, names, agent] = await Promise.all([
-      versionOf(ctx, input.projectId, ticket.version),
-      ctx.can("tickets.manage"),
-      listedFeatures(ctx, input.projectId, ticket.version, ticket.featureIds),
-      screenId ? screenBrief(ctx, input.projectId, screenId, ticket.version) : null,
-      screenId ? validationOf(ctx, input.projectId, screenId, ticket.version) : null,
-      screenId ? screenTitles(ctx, input.projectId, ticket.version) : new Map<string, string>(),
-      ticket.assigneeId ? ctx.people.names([ticket.assigneeId]) : new Map<string, string>(),
-      agentOf(ctx, ticket.id),
-    ]);
+    const [version, canManage, listed, brief, validated, titles, names, agent, screens] =
+      await Promise.all([
+        versionOf(ctx, input.projectId, ticket.version),
+        ctx.can("tickets.manage"),
+        listedFeatures(ctx, input.projectId, ticket.version, ticket.featureIds),
+        screenId ? screenBrief(ctx, input.projectId, screenId, ticket.version) : null,
+        screenId ? validationOf(ctx, input.projectId, screenId, ticket.version) : null,
+        screenId ? screenTitles(ctx, input.projectId, ticket.version) : new Map<string, string>(),
+        ticket.assigneeId ? ctx.people.names([ticket.assigneeId]) : new Map<string, string>(),
+        agentOf(ctx, ticket.id),
+        screenId ? latestScreens(ctx, [ticket.id]) : new Map<string, Map<string, unknown>>(),
+      ]);
     const features = ticket.featureIds.map((id) => {
       const feature = listed.get(id);
       return {
@@ -277,8 +280,7 @@ export const readTicket = defineOperation({
             title: brief?.screen.title ?? titles.get(screenId) ?? null,
             mockup: brief ? mainMockup(brief) : null,
             validated,
-            // The built screens are pushed from KO-908.
-            pushed: false,
+            pushed: (screens.get(ticket.id)?.size ?? 0) > 0,
           }
         : null,
       canManage,
@@ -347,6 +349,8 @@ export const TicketBriefOut = z.object({
   commands: z.array(z.string()),
   /** The rules it keeps, in the reader's language: it never merges. */
   rules: z.array(z.string()),
+  /** The fix a person asked of the agent after its built screen drifted (KO-908); null when none waits. */
+  fix: FixOut,
 });
 export type TicketBriefRead = z.infer<typeof TicketBriefOut>;
 
@@ -367,6 +371,7 @@ async function gatherBrief(
   ]);
   const key = ticketKey(ticket.number);
   const driftLimit = screen?.driftLimit ?? DEFAULT_DRIFT_LIMIT;
+  const fixes = ticket.screenId ? await fixesOf(ctx, [ticket.id]) : new Map();
   const brief: TicketBriefRead = {
     key,
     number: ticket.number,
@@ -398,6 +403,7 @@ async function gatherBrief(
     pullRequestTitle: `${ticket.title} ${pullRequestSuffix(ticket.number)}`,
     commands: ticket.screenId ? [screenPushCommand(ticket.number)] : [],
     rules: [ctx.t("tickets.brief.neverMerge"), ctx.t("tickets.brief.keepKeys")],
+    fix: fixes.get(ticket.id) ?? null,
   };
   return { brief, ticket: { id: ticket.id, number: ticket.number, version: ticket.version } };
 }
@@ -405,7 +411,7 @@ async function gatherBrief(
 export const readBrief = defineOperation({
   id: "tickets.brief",
   summary:
-    "What a coding agent reads to build a ticket (KO-905; `ticket` is its key, such as TK-110): its number, title, sprint, version and the spec's tag of the signed version (spec-v0.1.0); the features it carries with each acceptance criterion's full text and the scenario tag its test carries (@TS-016, one scenario per criterion); when it is done; the screen's sheet (design.brief: the mockup's HTML per support with its data-k keys to keep, the exact texts, the states, the data fields, the API operations, the drift limit in px; null for a ticket without screen); the branch (tk-110-<slug>) and the pull request's title (ending with (TK-110)); the command that pushes the built screen (koklo tickets screen push TK-110); and the rule that the agent never merges its pull request: a person reviews and merges it on GitHub. It changes nothing, except that an agent holding the ticket's session (tickets.take) gets the step `A lu TK-110…` in it (KO-1285). The agency's.",
+    "What a coding agent reads to build a ticket (KO-905; `ticket` is its key, such as TK-110): its number, title, sprint, version and the spec's tag of the signed version (spec-v0.1.0); the features it carries with each acceptance criterion's full text and the scenario tag its test carries (@TS-016, one scenario per criterion); when it is done; the screen's sheet (design.brief: the mockup's HTML per support with its data-k keys to keep, the exact texts, the states, the data fields, the API operations, the drift limit in px; null for a ticket without screen); the branch (tk-110-<slug>) and the pull request's title (ending with (TK-110)); the command that pushes the built screen (koklo tickets screen push TK-110); and the rule that the agent never merges its pull request: a person reviews and merges it on GitHub; and `fix`, the fix a person asked after the pushed screen drifted (each element to put back, KO-908), null when none waits. It changes nothing, except that an agent holding the ticket's session (tickets.take) gets the step `A lu TK-110…` in it (KO-1285). The agency's.",
   permission: "tickets.read",
   // A read for the person; for the agent holding the ticket's session it notes the reading in the session (KO-1285),
   // so it is a write with a read's permission: the reads happen in `prepare`, outside the transaction.

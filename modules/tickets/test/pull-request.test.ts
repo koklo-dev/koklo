@@ -412,7 +412,7 @@ describe("tickets.linkPullRequest and tickets.reportTests", () => {
     expect(read.pullRequest?.checks.map((check) => check.detail)).toEqual([
       'tickets.check.testsPassed {"passed":48,"total":48}',
       'tickets.check.scenariosPassed {"passed":9,"total":9,"tags":"@TS-016, @TS-017, @TS-011"}',
-      "tickets.check.screenWaiting {}",
+      "tickets.check.screenWaiting",
       'tickets.check.versionPassed {"tag":"spec-v0.1.0"}',
       // The team holding tickets.manage, the author's person left out.
       'tickets.check.reviewWaiting {"names":"Awa ou Karim"}',
