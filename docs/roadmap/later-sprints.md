@@ -1963,6 +1963,76 @@ oldest entries (the tab says so) and every opening reads ten pages.
 - Given TK-101 moved once and 600 entries written since on other tickets, then its history shows its move and its
   creation, and says nothing is missing.
 
+### KO-1287 · Publish the check run `Koklo · écran conforme` on the pull request's head commit
+
+**Module** `tickets`, `apps/worker`, `connectors/github` · **Size** S · **Status** To do · **Depends on** KO-907,
+KO-908
+
+**Screens**: none (GitHub's checks of the pull request).
+
+**Why**: found while building KO-907. The API that receives GitHub's webhooks holds no git port for writes: the worker
+does (`gitFor`, as the `version-tag` job). The check run's verdict is the screen check's, computed by KO-908, so
+KO-907 stores the pull request's head commit and shows the `Écran conforme` row waiting, but publishes nothing yet.
+
+**To build**
+
+- A `tickets-check-run` job (queued after a write commits: a pull request opened or moved to a new head commit, a screen
+  pushed) that publishes `Koklo · écran conforme` (`koklo/screen`) on the head commit through `publishCheck`:
+  `in_progress` until a screen is pushed, `success` or `failure` with the largest drift and the threshold.
+- The guide says how to require it, and a human review, in the repository's branch protection.
+
+**Acceptance criteria**
+
+- Given #42 opened on tk-110-acompte, then its head commit carries `Koklo · écran conforme` in progress.
+- Given a screen pushed with a 6 px drift, then the check run is red on the head commit; a new push that fixes it turns
+  it green.
+
+### KO-1288 · `koklo tickets report TK-110 --junit <file>`
+
+**Module** `apps/cli`, `tickets` · **Size** S · **Status** To do · **Depends on** KO-907
+
+**Screens**: none (the `Tests` and `Scénarios du ticket` checks of the Pull request tab).
+
+**Why**: found while building KO-907. `tickets.reportTests` takes the tests as a list (name, outcome, tags); the CI
+has a JUnit file, and the command the ticket names is not written yet.
+
+**To build**
+
+- `koklo tickets report <TK-nnn> --junit <file> [--project <id or name>] [--sha <commit>]`: parses the JUnit XML
+  (test cases, failures, errors, skipped; the `@TS-nnn` tags of their names and properties) and calls
+  `tickets.reportTests` with the agent token (same `KOKLO_TOKEN` and `KOKLO_URL` as `koklo mcp`).
+- The guide shows the CI step.
+
+**Acceptance criteria**
+
+- Given a JUnit file of 48 passing tests, 9 of them named with the ticket's scenario tags, then the Pull request tab
+  shows `48 sur 48 passent` and `9 sur 9 : @TS-016, @TS-017, @TS-011`.
+
+### KO-1289 · Know a project's code repositories, and say when GitHub is silent
+
+**Module** `platform`, `tickets` · **Size** M · **Status** To do · **Depends on** KO-907
+
+**Screens**: `FinTicketsPR` (states "repository not connected" and "GitHub unreachable").
+
+**Why**: found while building KO-907. A project knows one repository, its spec's (`projects.repo_owner`,
+`repo_name`): a pull request there is linked by its branch or title, but one in another code repository of the
+project is linked only when the agent reports it (`tickets.linkPullRequest`; GitHub's later events then reach it
+through the installation). The tab cannot tell a project without a connected repository, nor checks GitHub stopped
+sending (the last known ones are kept, `checkedAt`, but not said).
+
+**To build**
+
+- A project's code repositories (several, named in the project's settings or found in the installation), so the
+  webhooks link pull requests of each by branch or title.
+- The Pull request tab says "Le dépôt du projet n’est pas relié à GitHub" with the way to connect it, and dates the
+  checks when none came for a while ("Derniers contrôles connus à 10:58").
+
+**Acceptance criteria**
+
+- Given a project with a second code repository, when a pull request opens there on tk-110-acompte, then TK-110 is "À
+  relire" without the agent reporting it.
+- Given a project without a connected repository, then the tab says so instead of the conventions alone.
+
 ---
 
 ## Spaces on screen
