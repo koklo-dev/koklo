@@ -274,6 +274,16 @@ screen door, as her, then writes Koklo's note into the conversation, so the chip
 it ran. The panel then calls the host's `changed()`, so a window listening with `onChanged` reads its data again. So a
 module has nothing to write for its operations to be suggested: a clear `summary` is the card's title.
 
+**Reading again after a change (KO-1280).** A window reads what it shows again when the host says something changed
+(`onChanged`): after a deliverable is frozen (`framing.changed`), after a module's own event (only that module's reads
+are fetched again: `tickets.changed` reads `tickets.*`), or after another window's `changed()`. Those reads go through
+`readOf(host)` (`host.read`), not `host.call`: the same operation and input read by several windows is fetched once, and
+its answer is kept until an event, a call to the same module or a `changed()` says it moved, so a window told to read
+again costs nothing when what it shows did not change. A window that makes a change reads its own data at once and calls
+`changed()` for the others; the desktop then reads at most once a second while changes keep coming. A poll, which wants
+a fresh answer each time, keeps `host.call`. A read refused by the rate limit is tried again after the delay the API
+asks, twice at most, and the window keeps what it showed.
+
 **What waits for the client.** An app's shared view (`apps[].client`) may declare `attention: { operation, permission, load }`:
 the client's desktop calls the module's own read `operation` with `{ projectId }` (only for a person who holds `permission`, and
 only in a space where the module is enabled) and hands its output to the function `load` gives, which returns the lines of

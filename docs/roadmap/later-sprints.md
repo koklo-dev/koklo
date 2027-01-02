@@ -1830,6 +1830,54 @@ people working at once are refused (`RATE_LIMITED`), and a window whose read was
 
 ---
 
+### KO-1281 · Keep a reopened window fresh when no event said what changed
+
+**Module** `apps/web`, `review` · **Size** S · **Status** To do · **Depends on** KO-1280
+
+**Screens**: none.
+
+**Why**: found while building KO-1280. The windows' reads are shared and kept until an event (`entity.changed`,
+`framing.changed`, a module's event), a write of the same module or the window's `host.changed()` says they changed. A
+read whose answer changes with no such event stays as it was when a window opens again: in a variant of the deliverables
+journey that closed the Review instead of reloading the page, the Review opened on the Technical after Koklo proposed it
+once showed no group to review. The journey reloads the page there since. Reads that gather other modules' data
+(`review.overview`, `versions.get`, `framing.overview`) are not read again on another module's event either (the
+sprint's rule: a module's event reads that module's queries only).
+
+**To build**
+
+- Find which change reached the Review without an event, and have it send one (or the reopened window read once).
+- Say in `docs/guides` which event each gathering read follows.
+
+**Acceptance criteria**
+
+- Given the Review closed, Koklo proposing the Technical, then the Review opened again without reloading the page, then
+  its groups are the ones to review.
+
+---
+
+### KO-1282 · Leave the journeys room under a person's rate limit
+
+**Module** `apps/web`, `apps/api`, `e2e` · **Size** S · **Status** To do · **Depends on** KO-1280
+
+**Screens**: none.
+
+**Why**: found while building KO-1280. With the default limits the deliverables journey now makes 267 calls for Awa
+(300 allowed a minute), writes included, where it made 681; one page load alone reads the desktop with ten calls, and the
+journey still loads the page for each Review. A slower machine or one more step and it is refused again.
+
+**To build**
+
+- Measure the desktop's first reads (`me.get`, `projects.list`, `projects.get`, `projects.people`, `team.summary`,
+  `sync.status`, `notifications.list`, the tiles) and gather what can be; or decide a person's default limit with Jo.
+- Have the journey fail with the count when it gets near the limit, not on a refused read.
+
+**Acceptance criteria**
+
+- Given the deliverables journey with the default limits, then Awa's busiest minute stays under 80 % of her limit.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before

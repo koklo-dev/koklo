@@ -128,7 +128,7 @@ connection, actions and rights), KO-912 (Marie), KO-913 last.
 
 ### KO-1280 · Read less often while a person works
 
-**Module** `apps/web`, `core/shell`, `core/events` · **Size** M · **Status** To do · **Depends on** KO-1312
+**Module** `apps/web`, `core/shell`, `core/events` · **Size** M · **Status** In review · **Depends on** KO-1312
 
 **Screens**: none.
 
