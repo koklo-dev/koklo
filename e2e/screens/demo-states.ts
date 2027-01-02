@@ -591,6 +591,33 @@ function clientDeliverable(entry: string, options: { theme?: "dark" } = {}): Dem
   };
 }
 
+/**
+ * Her `Avancement` (FinMarieAvancement*, KO-912): v0.1.0 being built, 17 features ready out of 28, open on the overview,
+ * then a group's row pressed, then one of its features.
+ */
+function clientProgress(at: { group?: string; feature?: string; theme?: "dark" } = {}): DemoState {
+  return {
+    path: `/dev/shell?who=marie&stage=construction&open=tickets${at.theme ? `&theme=${at.theme}` : ""}`,
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: "Avancement", exact: true });
+      await window.getByRole("heading", { level: 1, name: "Avancement", exact: true }).waitFor();
+      if (at.group) {
+        await window
+          .getByRole("table")
+          .getByRole("button", { name: new RegExp(`^${at.group}`) })
+          .click();
+        await window.getByRole("heading", { level: 1, name: at.group }).waitFor();
+      }
+      if (at.feature) {
+        await window.getByRole("button", { name: new RegExp(`^${at.feature}`) }).click();
+        await window.getByRole("heading", { level: 1, name: at.feature }).waitFor();
+      }
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  };
+}
+
 const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   /** FinCadrageVide: the Functional window before anything is written (KO-403). */
   functionalEmpty: {
@@ -1660,6 +1687,16 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   /** S-04 with her word pinned on `Continuer` and Léa's answer under it (KO-809, no board of its own). */
   "client-screen-words": clientScreen({ words: true }),
   "client-screen-words-dark": clientScreen({ words: true, theme: "dark" }),
+  /** FinMarieAvancement and FinMarieAvancementSombre: her Avancement's overview (KO-912). */
+  "client-progress": clientProgress(),
+  "client-progress-dark": clientProgress({ theme: "dark" }),
+  /** FinMarieAvancementGroupe: the Réservation's twelve features, ten a page (KO-912). */
+  "client-progress-group": clientProgress({ group: "Réservation d’un créneau" }),
+  /** FinMarieAvancementFonctionnalite: `Choisir un créneau`, being built, and what must work (KO-912). */
+  "client-progress-feature": clientProgress({
+    group: "Réservation d’un créneau",
+    feature: "Choisir un créneau",
+  }),
   "client-spec": clientSpec(),
   "client-spec-dark": clientSpec({ theme: "dark" }),
   /** FinMarieValiderGroupe: the group left to validate, with its features and the buttons to answer (KO-507). */
