@@ -123,11 +123,18 @@ export const readProgress = defineOperation({
     );
     const canRequest = await ctx.can("functional.comment");
     if (!followed) return { version: null, ...NOTHING, canRequest };
-    const where = { projectId: input.projectId, version: followed.number };
-    const tickets = await ctx.db.select(ticketsTickets, { where });
+    // The tickets live in the project's space, which the client's own spaces do not include (KO-913): the query
+    // names the organization and the project of the call, both checked by the platform before `run`.
+    const db = ctx.db.unscoped();
+    const where = {
+      organizationId: ctx.organizationId,
+      projectId: input.projectId,
+      version: followed.number,
+    };
+    const tickets = await db.select(ticketsTickets, { where });
     if (tickets.length === 0) return { version: followed.number, ...NOTHING, canRequest };
     const [sprints, spec, idea] = await Promise.all([
-      ctx.db.select(ticketsSprints, { where }),
+      db.select(ticketsSprints, { where }),
       ctx.call<SignedSpec>("functional.signedSpec", {
         projectId: input.projectId,
         version: followed.number,

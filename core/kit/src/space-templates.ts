@@ -189,6 +189,8 @@ export const clientSpace = defineSpaceTemplate({
     "technical",
     "architecture",
     "versions",
+    // Her `Avancement` (`tickets.clientRead`, KO-912), held by her space since KO-913.
+    "tickets",
     "project-info",
   ],
 });
