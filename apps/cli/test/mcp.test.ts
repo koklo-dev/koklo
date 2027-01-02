@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
 import { createServer, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -106,10 +109,15 @@ describe("koklo mcp (KO-004)", () => {
     }
   });
 
-  it("stops with a readable message without a token, or with a refused one", async () => {
-    const missing = await koklo(["mcp"], { KOKLO_URL: url });
+  it("stops with a readable message where it cannot connect itself, or with a refused token", async () => {
+    // Without a token it asks Koklo for a device code (KO-910): this stand-in API gives none.
+    const missing = await koklo(["mcp", "--url", url], {
+      HOME: mkdtempSync(join(tmpdir(), "koklo-")),
+    });
     expect(missing.status).toBe(1);
-    expect(missing.stderr).toContain("KOKLO_TOKEN is missing");
+    expect(missing.stderr).toMatch(
+      /koklo mcp: (Cannot reach Koklo|Koklo did not give a device code)/,
+    );
 
     const refused = await koklo(["mcp"], { KOKLO_URL: url, KOKLO_TOKEN: "koklo_pat_revoked" });
     expect(refused.status).toBe(1);
