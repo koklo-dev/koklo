@@ -246,8 +246,10 @@ export type {
 export {
   activityMessageOf,
   defineOperation,
+  isHumanOnly,
   OPERATION_EFFECTS,
   parseOperationInput,
+  refuseHumanOnly,
   runOperation,
   runParsedOperation,
 } from "./operation.ts";

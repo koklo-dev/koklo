@@ -13,6 +13,7 @@
   "kit.error.unexpected": "Something went wrong. Try again.",
   "kit.error.permissionHeldBy": "This needs the permission {permission}, which belongs to: {roles}.",
   "kit.error.personOnly": "Only the person can do this, in Koklo, not their agent.",
+  "kit.error.humanOnly": "Only a person can do this, in Koklo or on GitHub. No agent does it.",
   "kit.error.suggestionGone": "Koklo no longer offers this change: it was already made, or the conversation moved on.",
   "kit.error.outsideTokenSpace": "This agent token is limited to another space.",
   "kit.error.outsideTokenOrganization": "This agent token belongs to another organization.",
