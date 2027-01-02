@@ -19,6 +19,7 @@ import {
   signedVersion,
   waitingProposal,
 } from "./shared.ts";
+import { queueVersionCheck } from "./version-check.ts";
 
 /** The test environment Marie tries the version on: its name, its address and the note she reads on it. */
 export const EnvironmentIn = z.object({
@@ -168,6 +169,8 @@ export const openCampaign = defineOperation({
       projectId: input.projectId,
       version: followed.number,
     });
+    // The commit tried shows `koklo/version` running on its pull request (KO-1011).
+    await queueVersionCheck(ctx, input.projectId, input.repository, input.commit);
     const notified = await tellClient(ctx, input.projectId, {
       version: followed.number,
       trials: trials.length,

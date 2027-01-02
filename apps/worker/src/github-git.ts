@@ -41,6 +41,12 @@ function classify(error: unknown): never {
   });
 }
 
+/** `owner/name` of the same installation, else the followed repository. */
+function repoOf(repository: string | undefined, followed: RepoRef): RepoRef {
+  const [login, name] = repository?.split("/") ?? [];
+  return login && name ? { owner: { ...followed.owner, login }, name } : followed;
+}
+
 /** The synchronization port wired to the GitHub App (installation token, kept until it expires). */
 export function githubSpecGit(options: {
   provider: GitProvider;
@@ -151,6 +157,11 @@ export function githubSpecGit(options: {
     },
     createRelease: async (request) => {
       await call((a) => provider.createRelease({ auth: a, repo, ...request }));
+    },
+    publishCheck: async ({ repository, sha, ...check }) => {
+      await call((a) =>
+        provider.publishCheck({ auth: a, repo: repoOf(repository, repo), sha, check }),
+      );
     },
   };
 }

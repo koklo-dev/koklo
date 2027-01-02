@@ -1,5 +1,5 @@
 import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
-import { createAccess, createDatabase, createPool, runMigrations } from "@koklo/db";
+import { createAccess, createDatabase, createPool, projects, runMigrations } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import {
   clearGithubTokenExpired,
@@ -9,10 +9,13 @@ import {
 } from "@koklo/events";
 import { PROPOSAL_QUEUE, PROPOSAL_QUEUE_OPTIONS, type ProposalJob } from "@koklo/functional";
 import { keyRingFromEnv, keyRingOf, parseEncryptionKey } from "@koklo/github";
-import { createAccessPolicy } from "@koklo/kit";
+import { createAccessPolicy, createTranslator, kitMessages } from "@koklo/kit";
 import { llmModeOf } from "@koklo/llm";
 import { MAIL_QUEUE, mailTransportFromEnv, startMailWorker } from "@koklo/mail";
 import {
+  CHECK_RUN_QUEUE,
+  CHECK_RUN_QUEUE_OPTIONS,
+  type CheckRunJob,
   CREATION_QUEUE,
   type CreationJob,
   defaultCodecs,
@@ -23,7 +26,9 @@ import {
   VERSION_TAG_QUEUE_OPTIONS,
   type VersionTagJob,
 } from "@koklo/sync";
+import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
+import { runCheckRun } from "./check-run.ts";
 import { budgetFromEnv, runFunctionalJob } from "./functional-run.ts";
 import { gitFactoryFromEnv, repositoryHostFromEnv } from "./git-factory.ts";
 import { inJobSpan } from "./job-tracing.ts";
@@ -178,6 +183,31 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
     },
   );
   logger.info("version tag worker ready");
+
+  // The check runs modules publish on a project's commits (KO-1011: Acceptance's `koklo/version`), in the project's
+  // content language. A GitHub that does not answer fails the try, and pg-boss tries again with backoff.
+  await boss.createQueue(CHECK_RUN_QUEUE, CHECK_RUN_QUEUE_OPTIONS).catch(() => undefined);
+  const translator = createTranslator([kitMessages, ...installedMessages]);
+  await boss.work<CheckRunJob>(CHECK_RUN_QUEUE, { pollingIntervalSeconds: 1 }, async ([job]) => {
+    if (!job) return;
+    const { projectId, name } = job.data;
+    const traced = { queue: CHECK_RUN_QUEUE, id: job.id, retryCount: job.retryCount };
+    const outcome = await inJobSpan(
+      { ...traced, attributes: { "koklo.project_id": projectId } },
+      () =>
+        runCheckRun(
+          {
+            gitFor,
+            translator,
+            projectOf: async (id) =>
+              (await db.select().from(projects).where(eq(projects.id, id)))[0],
+          },
+          job.data,
+        ),
+    );
+    logger.info({ projectId, name, state: job.data.state, outcome: outcome.kind }, "check run");
+  });
+  logger.info("check run worker ready");
 
   // Koklo's proposals of the Functional spec (KO-405): group by group, within the organization's key and budget. With
   // `KOKLO_LLM=fake` and no simulated AI given (only the development stack gives one), no real key is ever used.

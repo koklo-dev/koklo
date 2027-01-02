@@ -46,7 +46,7 @@ export async function withCampaign(options: Options = {}) {
       projectId: PROJECT,
       environment: { name: "Recette", url: "https://recette.salon-lumiere.fr", note: "" },
       repository: "atelier-lumiere/portail",
-      commit: "a3f9c21",
+      commit: options.commit ?? "a3f9c21",
       endsOn: "2027-03-03",
     },
     context.ctx,

@@ -23,6 +23,7 @@ import { type ReportContent, reservesOf, SIGN_WORDS_MAX, titleOf } from "../doma
 import { message } from "../messages.ts";
 import { herCampaign } from "./client-trials.ts";
 import { ContentOut } from "./report.ts";
+import { queueVersionCheck } from "./version-check.ts";
 
 type Campaign = RowOf<typeof acceptanceCampaigns>;
 type Report = RowOf<typeof acceptanceReports>;
@@ -272,6 +273,8 @@ export const sign = defineOperation({
         version: campaign.version,
         commit: report.commit,
       });
+      // The release pull request's `koklo/version` turns green on the commit she accepted (KO-1011).
+      await queueVersionCheck(ctx, campaign.projectId, campaign.repository, report.commit);
       if (returns.length > 0) {
         // Her reserves become minor defects: the Tickets module makes their tickets (she may not manage tickets).
         await ctx.emit("acceptance.reservesSigned", {

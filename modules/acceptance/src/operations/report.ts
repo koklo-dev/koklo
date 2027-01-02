@@ -105,6 +105,11 @@ const ReportOut = z.object({
     .nullable(),
   /** A newer commit the CI reported on the test environment since the report was sent; null otherwise. */
   newerCommit: z.string().nullable(),
+  /**
+   * Whether Koklo can publish the release pull request's `koklo/version` check (KO-1011): false when the project's
+   * repository is not linked to the GitHub App, or where no check run is ever published.
+   */
+  checkPublished: z.boolean(),
   /** Whether the person sends and withdraws it (`acceptance.manage`). */
   canManage: z.boolean(),
 });
@@ -122,18 +127,19 @@ async function newerCommitOf(ctx: OperationContext, campaign: Campaign) {
 
 export const readReport = defineOperation({
   id: "acceptance.report",
-  summary: `The acceptance report of the campaign of the version the app follows (KO-1009): what the client signs (the project and version, the days and the test environment, the checks passed out of all, her trials played, the defects to fix and fixed, the change requests, the minor defects still open, the release notes, who signs and the commit), the four conditions that make it ready in this order (${CONDITIONS.join(", ")}: her trials all played, no blocking defect open nor any return to classify, every scenario passed, the release notes written) each with its value, whether it is ready, when it was sent and by whom, a newer commit the CI reported since, and whether the person sends it (acceptance.manage). Once sent, the content is the one she received. Refused before a campaign is open. The agency's.`,
+  summary: `The acceptance report of the campaign of the version the app follows (KO-1009): what the client signs (the project and version, the days and the test environment, the checks passed out of all, her trials played, the defects to fix and fixed, the change requests, the minor defects still open, the release notes, who signs and the commit), the four conditions that make it ready in this order (${CONDITIONS.join(", ")}: her trials all played, no blocking defect open nor any return to classify, every scenario passed, the release notes written) each with its value, whether it is ready, when it was sent and by whom, a newer commit the CI reported since, whether the koklo/version check of the release pull request can be published (the repository linked to the GitHub App), and whether the person sends it (acceptance.manage). Once sent, the content is the one she received. Refused before a campaign is open. The agency's.`,
   permission: "acceptance.read",
   effect: "read",
   input: z.object({ projectId: z.uuid(), versionId: VersionNumber.optional() }),
   output: ReportOut,
   async run({ input, ctx }) {
     const campaign = await campaignOf(ctx, input.projectId, input.versionId);
-    const [facts, sent, newer, canManage] = await Promise.all([
+    const [facts, sent, newer, canManage, checkPublished] = await Promise.all([
       reportFacts(ctx, campaign),
       sentReport(ctx, campaign),
       newerCommitOf(ctx, campaign),
       ctx.can("acceptance.manage"),
+      ctx.checks ? ctx.checks.available() : Promise.resolve(false),
     ]);
     const people = [sent?.sentBy, sent?.signedBy].filter((id): id is string => Boolean(id));
     const names = people.length > 0 ? await ctx.people.names(people) : new Map<string, string>();
@@ -158,6 +164,7 @@ export const readReport = defineOperation({
             }
           : null,
       newerCommit: campaign.state === "sent" ? (newer?.commit ?? null) : null,
+      checkPublished,
       canManage,
     };
   },

@@ -134,6 +134,10 @@ export interface Options {
   agency?: string;
   /** Other operations the module calls, answered by the test (`tickets.createDefect`, `functional.planRequest`). */
   calls?: Record<string, (input: unknown) => unknown>;
+  /** `ctx.checks` (KO-1011): whether the repository is linked to the GitHub App; absent, no port. */
+  checks?: { available: boolean };
+  /** The commit the fixtures' campaign opens on (`a3f9c21` by default). */
+  commit?: string;
 }
 
 /** An operation's context over the memory tables, the other modules answered as the salon's. */
@@ -194,7 +198,12 @@ export function contextOf(options: Options = {}) {
   const send = vi.fn(async () => undefined);
   const emit = vi.fn(async () => undefined);
   const warn = vi.fn();
+  const publish = vi.fn(async () => undefined);
+  const checks = options.checks
+    ? { checks: { publish, available: async () => options.checks?.available ?? false } }
+    : {};
   const ctx = {
+    ...checks,
     organizationId: "org",
     projectId: PROJECT,
     actor: { kind: "person", userId: "awa" },
@@ -223,7 +232,7 @@ export function contextOf(options: Options = {}) {
       ? { [Symbol.for("koklo.kit.agent")]: { draft: options.agent, propose: options.agent } }
       : {}),
   } as unknown as OperationContext;
-  return { ctx, call, db, rows, notify, send, emit, warn };
+  return { ctx, call, db, rows, notify, send, emit, warn, publish };
 }
 
 /** Runs an operation the way the doors do: its `prepare` first, when it has one, then `run`. */

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { acceptanceMessages } from "@koklo/acceptance";
 import {
   coreNotifications,
@@ -98,6 +99,7 @@ function instance() {
       ticketsMessages,
       acceptanceMessages,
     ],
+    webhookSecret: WEBHOOK_SECRET,
   });
   const call = async (operation: string, input: Json = {}, user = "awa") => {
     const response = await h.app.request(`${PUBLIC_URL}/rpc/${operation.replace(".", "/")}`, {
@@ -113,8 +115,26 @@ function instance() {
     expect(out, `${operation}: ${JSON.stringify(out.json)}`).toMatchObject({ status: 200 });
     return out.json;
   };
-  return { h, call, ok };
+  /** GitHub calling `/webhooks/github`, signed with the App's secret (KO-1011). */
+  const github = async (event: string, payload: Json) => {
+    const body = JSON.stringify(payload);
+    const signature = `sha256=${createHmac("sha256", WEBHOOK_SECRET).update(body).digest("hex")}`;
+    const response = await h.app.request(`${PUBLIC_URL}/webhooks/github`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-github-event": event,
+        "x-github-delivery": "0f8fad5b-d9cb-469f-a165-70867728950e",
+        "x-hub-signature-256": signature,
+      },
+      body,
+    });
+    return response.status;
+  };
+  return { h, call, ok, github };
 }
+
+const WEBHOOK_SECRET = "webhook-secret-for-tests";
 
 /** v0.1.0 signed through the real path (KO-605) with two features, then built: its one ticket done. */
 async function built(ok: ReturnType<typeof instance>["ok"]) {
@@ -370,5 +390,82 @@ describe("Marie signs the acceptance report over Postgres (KO-1010)", () => {
       .where(eq(coreNotifications.userId, "awa"));
     expect(told.map((row) => row.messageKey)).toContain("acceptance.notice.signed");
     expect((await call("acceptance.sign", asked, "marie")).status).toBe(409);
+  });
+});
+
+describe("the release pull request's koklo/version over Postgres (KO-1011)", () => {
+  const ACCEPTED = `a3f9c21${"0".repeat(33)}`;
+  const LATER = `b7e0d14${"1".repeat(33)}`;
+  const pullRequest = (action: string, head: string, base = "main") => ({
+    action,
+    number: 12,
+    pull_request: {
+      number: 12,
+      state: "open",
+      merged: false,
+      title: "chore(main): release 0.1.0",
+      body: "",
+      user: { login: "release-please[bot]", type: "Bot" },
+      head: { ref: "release-please--branches--main", sha: head },
+      base: { ref: base },
+    },
+    repository: {
+      id: 9001,
+      full_name: "atelier/portail",
+      name: "portail",
+      owner: { login: "atelier" },
+      default_branch: "main",
+    },
+    installation: { id: 4242 },
+  });
+
+  it("is running on R-1's commit, green once Marie signed it, red on a commit pushed after", async () => {
+    const { ok, h, github } = instance();
+    await built(ok);
+    await ok("acceptance.proposeCampaign", { versionId: "0.1.0" });
+    await ok("acceptance.open", { ...FORM, commit: ACCEPTED });
+    expect(h.checks.map((check) => [check.sha, check.name, check.state])).toEqual([
+      [ACCEPTED, "koklo/version", "in_progress"],
+    ]);
+    expect(h.checks[0]).toMatchObject({ projectId, repository: "atelier/portail" });
+    // Not linked to the GitHub App: the report page says the check cannot be published.
+    expect((await ok("acceptance.report", {})).checkPublished).toBe(false);
+    await db.update(projects).set({ installationId: 4242 }).where(eq(projects.id, projectId));
+    expect((await ok("acceptance.report", {})).checkPublished).toBe(true);
+    await ok("acceptance.reportRun", {
+      repository: "atelier/portail",
+      commit: ACCEPTED,
+      tests: [{ name: "all of it @TS-001 @TS-002", outcome: "passed" }],
+    });
+    await ok("acceptance.markWorks", { trial: "E-01" }, "marie");
+    await ok("acceptance.writeNotes", {});
+    await ok("acceptance.sendReport", {});
+    const read = await ok("acceptance.clientReport", {}, "marie");
+    h.checks.length = 0;
+    await ok(
+      "acceptance.sign",
+      { fingerprint: read.report.fingerprint, decision: "accepted" },
+      "marie",
+    );
+    expect(h.checks).toEqual([
+      expect.objectContaining({
+        sha: ACCEPTED,
+        state: "success",
+        summary: {
+          key: "acceptance.check.signed",
+          params: expect.objectContaining({ signer: "Marie Lefèvre", version: "0.1.0" }),
+        },
+      }),
+    ]);
+    h.checks.length = 0;
+    // release-please's pull request: a new head is red, naming the accepted commit; back on it, green again.
+    expect(await github("pull_request", pullRequest("synchronize", LATER))).toBe(204);
+    expect(await github("pull_request", pullRequest("opened", LATER, "develop"))).toBe(204);
+    expect(await github("pull_request", pullRequest("edited", LATER))).toBe(204);
+    expect(await github("pull_request", pullRequest("reopened", ACCEPTED))).toBe(204);
+    expect(h.checks.map((check) => [check.sha, check.state, check.summary.params])).toEqual([
+      [LATER, "failure", { accepted: "yes", commit: "a3f9c21" }],
+      [ACCEPTED, "success", expect.objectContaining({ signer: "Marie Lefèvre" })],
+    ]);
   });
 });

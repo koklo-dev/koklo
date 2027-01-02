@@ -59,11 +59,14 @@ export type {
 export { defineConnector, defineWebhook } from "./connector.ts";
 export type {
   Actor,
+  CheckRunRequest,
+  CheckRunState,
   Door,
   EmittedEvent,
   EnqueueOptions,
   KitAgent,
   KitCall,
+  KitChecks,
   KitDatabase,
   KitDraftOutcome,
   KitDraftRequest,
@@ -92,7 +95,7 @@ export type {
   PeopleNotice,
   StoredObject,
 } from "./context.ts";
-export { authorMessage, DOORS } from "./context.ts";
+export { authorMessage, CHECK_RUN_STATES, DOORS } from "./context.ts";
 export {
   compareVersionNumbers,
   DELIVERABLE_NO_GROUP,

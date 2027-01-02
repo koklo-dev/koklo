@@ -2,7 +2,7 @@ import { blobSha } from "../blob.ts";
 import { HeadMovedError, type SpecGit, TagExistsError } from "../git-port.ts";
 
 type Commit = { sha: string; message: string; files: Map<string, string>; parent: string | null };
-type Op = "head" | "commit" | "listFiles" | "tags" | "createTag" | "createRelease";
+type Op = "head" | "commit" | "listFiles" | "tags" | "createTag" | "createRelease" | "publishCheck";
 
 /**
  * In-memory git repository, faithful to what the port promises: commits without forcing, real blob SHAs. Lets a test
@@ -21,9 +21,12 @@ export class MemoryGit implements SpecGit {
     tags: 0,
     createTag: 0,
     createRelease: 0,
+    publishCheck: 0,
   };
   /** Tags by name: the commit and, for an annotated one, its message (null for a tag set by hand, lightweight). */
   readonly tagged = new Map<string, { sha: string; message: string | null }>();
+  /** The check runs published, in order (KO-1011). */
+  readonly checks: Parameters<SpecGit["publishCheck"]>[0][] = [];
   /** Releases by tag. */
   readonly releases = new Map<string, { name: string; body: string }>();
   #counter = 0;
@@ -136,5 +139,12 @@ export class MemoryGit implements SpecGit {
     if (!this.releases.has(request.tag)) {
       this.releases.set(request.tag, { name: request.name, body: request.body });
     }
+  }
+
+  async publishCheck(request: Parameters<SpecGit["publishCheck"]>[0]) {
+    this.calls.publishCheck += 1;
+    const failure = this.#fail("publishCheck");
+    if (failure) throw failure.error;
+    this.checks.push(request);
   }
 }

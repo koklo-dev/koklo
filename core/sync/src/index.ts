@@ -78,6 +78,9 @@ export { LockedVersionError } from "./locks.ts";
 export { type MergeResult, merge3, sameJson, stableJson } from "./merge.ts";
 export { changesOfCommit, commitMessage } from "./message.ts";
 export {
+  CHECK_RUN_QUEUE,
+  CHECK_RUN_QUEUE_OPTIONS,
+  type CheckRunJob,
   SYNC_DEBOUNCE_SECONDS,
   SYNC_QUEUE,
   type SyncJob,

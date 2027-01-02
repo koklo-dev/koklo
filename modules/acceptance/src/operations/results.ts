@@ -34,6 +34,7 @@ import {
 import { message } from "../messages.ts";
 import { VersionNumber } from "./overview.ts";
 import { actorId, campaignOf } from "./shared.ts";
+import { queueVersionCheck } from "./version-check.ts";
 
 type Campaign = RowOf<typeof acceptanceCampaigns>;
 type Scenario = RowOf<typeof acceptanceScenarios>;
@@ -123,6 +124,8 @@ export async function takeRun(
   const moved = campaign.commit !== run.commit;
   if (moved) {
     await ctx.db.update(acceptanceCampaigns, { id: campaign.id }, { commit: run.commit });
+    // The new commit shows `koklo/version` running on its pull request (KO-1011).
+    await queueVersionCheck(ctx, campaign.projectId, campaign.repository, run.commit);
   }
   const replayed = moved ? await replayAfterMove(ctx, campaign, scenarios) : 0;
   // One update per outcome, not per scenario: a run of ninety scenarios writes a handful of times.

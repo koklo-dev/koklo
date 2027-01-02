@@ -77,6 +77,7 @@ function notReadyOf() {
     sent: null,
     signature: null,
     newerCommit: null,
+    checkPublished: true,
     canManage: true,
   };
 }

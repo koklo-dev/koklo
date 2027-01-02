@@ -114,7 +114,9 @@ export function ReportPage({
       ) : null}
       <div style={FOOT}>
         <p style={FOOT_TEXT}>
-          {m["acceptance.report.foot"]({ commit: shortCommit(data.content.commit) })}
+          {data.checkPublished
+            ? m["acceptance.report.foot"]({ commit: shortCommit(data.content.commit) })
+            : m["acceptance.report.footNoCheck"]({ commit: shortCommit(data.content.commit) })}
         </p>
         {signed ? (
           hasApp(DELIVERY_APP) ? (
