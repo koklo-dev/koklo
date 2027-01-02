@@ -864,6 +864,20 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   ticketsSprintList: ticketsSprint({ list: true }),
   /** FinTicketsSombre: sprint 2 in columns, in the dark theme (KO-904). */
   ticketsSprintDark: ticketsSprint({ theme: "dark" }),
+  /**
+   * FinTicketsTicket: TK-110's page on `À construire`, its three features and 9 criteria, its scenarios, when it is
+   * done, screen S-06's mockup validated by Marie and Moussa with Claude Code (KO-905).
+   */
+  ticketsTicket: {
+    path: "/dev/shell?open=tickets&tickets=ticket",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Payer l’acompte", exact: true }).waitFor();
+      await page.getByText("TK-110 · Sprint 2 · Moussa et son agent").waitFor();
+      await page.getByText("avec Claude Code, branché par MCP").waitFor();
+      await page.locator("iframe[title='Maquette de S-06']").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinParToutes: v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later (KO-601). */
   versionsAll: {
     path: "/dev/shell?open=versions&versions=all",
