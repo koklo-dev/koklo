@@ -10,7 +10,9 @@ import VersionsScreen from "../src/ui/app/versions-screen.tsx";
 
 // The host is the app's: the window reads it with `useModuleHost`, which the test answers with its own.
 let current: ModuleHost;
-const shell = { openApp: vi.fn(), openPanel: vi.fn() };
+// The apps on the desktop: the Tickets app only where a test turns it on (KO-901).
+const apps = new Set<string>();
+const shell = { openApp: vi.fn(), openPanel: vi.fn(), hasApp: (key: string) => apps.has(key) };
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
@@ -20,6 +22,7 @@ vi.mock("@koklo/shell", async (importOriginal) => ({
 afterEach(() => {
   cleanup();
   shell.openApp.mockClear();
+  apps.clear();
 });
 
 const DELIVERABLES = [
@@ -527,7 +530,7 @@ describe("signed by Marie (board FinVersionsSignee, KO-605)", () => {
     const steps = screen.getByRole("list", { name: "Étapes de v0.1.0" });
     expect(within(steps).getByText("signée le 9 févr.")).toBeDefined();
     expect(within(steps).getByText("à découper en tickets")).toBeDefined();
-    // Tickets come with their app (sprint 9): no `Générer les tickets` yet.
+    // Without the Tickets app (KO-901): no `Générer les tickets`.
     expect(screen.queryByRole("button", { name: "Générer les tickets" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Contenu de v0.1.0" })).toBeDefined();
     await a11y(view.container);
@@ -541,6 +544,54 @@ describe("signed by Marie (board FinVersionsSignee, KO-605)", () => {
         "Le contenu de v0.1.0 ne bouge plus. Tout changement passera dans une version suivante.",
       ),
     ).toBeDefined();
+  });
+});
+
+describe("the Tickets app on the signed version (board FinVersionsSignee, KO-901)", () => {
+  const overview =
+    (brokenDown: boolean, canManage = true) =>
+    async () => ({
+      version: { number: "0.1.0", state: "validated" },
+      brokenDown,
+      canManage,
+    });
+
+  it("offers Générer les tickets while v0.1.0 has none, which opens the Tickets app on the breakdown", async () => {
+    apps.add("tickets");
+    const { call, user, view } = open(async () => signedPage(), {
+      "tickets.overview": overview(false),
+    });
+    const button = await screen.findByRole("button", { name: "Générer les tickets" });
+    expect(call).toHaveBeenCalledWith("tickets.overview", { projectId: "p1", versionId: "0.1.0" });
+    await user.click(button);
+    expect(shell.openApp).toHaveBeenCalledWith("tickets", "/breakdown");
+    await a11y(view.container);
+  });
+
+  it("reads Ouvrir les tickets once they exist, and offers nothing to a Designer before", async () => {
+    apps.add("tickets");
+    const { user } = open(async () => signedPage(), { "tickets.overview": overview(true, false) });
+    await user.click(await screen.findByRole("button", { name: "Ouvrir les tickets" }));
+    expect(shell.openApp).toHaveBeenCalledWith("tickets", "/sprints");
+    cleanup();
+    open(async () => signedPage(), { "tickets.overview": overview(false, false) });
+    await heading("Signée par Marie le 9 févr.");
+    await waitFor(() =>
+      expect(current.call).toHaveBeenCalledWith("tickets.overview", expect.anything()),
+    );
+    expect(screen.queryByRole("button", { name: "Générer les tickets" })).toBeNull();
+  });
+
+  it("offers nothing when the overview cannot be read", async () => {
+    apps.add("tickets");
+    open(async () => signedPage(), {
+      "tickets.overview": () => Promise.reject(new Error("down")),
+    });
+    await heading("Signée par Marie le 9 févr.");
+    await waitFor(() =>
+      expect(current.call).toHaveBeenCalledWith("tickets.overview", expect.anything()),
+    );
+    expect(screen.queryByRole("button", { name: /tickets/ })).toBeNull();
   });
 });
 

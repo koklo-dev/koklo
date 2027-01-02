@@ -345,5 +345,7 @@
   "versions.unit.flow": "{count, plural, one {# flow} other {# flows}}",
   "versions.diff.lines": "{count, plural, one {# line} other {# lines}}",
   "versions.diff.linesOf": "{changed, plural, one {# line} other {# lines}} of {of}",
-  "versions.diff.fieldContent": "The content"
+  "versions.diff.fieldContent": "The content",
+  "versions.signed.generateTickets": "Generate the tickets",
+  "versions.signed.openTickets": "Open the tickets"
 }
