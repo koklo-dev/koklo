@@ -207,9 +207,9 @@ describe("framing.freeze (KO-407)", () => {
     const out = await call("framing.freeze", freeze);
     expect(out.status).toBe(400);
     expect(out.json.data).toMatchObject({ key: "framing.error.toReview", params: { count: 2 } });
+    // Freezing is a human gesture (KO-911): the Owner's own agent is refused it before anything is read.
     expect(await tool("awa", "framing_freeze", { projectId, ...freeze })).toBe(true);
-    expect(answer()).toContain("framing.error.toReview");
-    expect(answer()).toContain('"count":2');
+    expect(answer()).toContain("kit.error.humanOnly");
     expect(await db.select().from(versionDeliverables)).toEqual([]);
     // The folder reads how many wait, to suggest the Review under the Functional spec (KO-504).
     expect((await ok("framing.overview")).toReview).toBe(2);

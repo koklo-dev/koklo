@@ -76,6 +76,11 @@ export interface DoorInventory {
    * in the agent's own run, KO-208). The screen and MCP still serve them.
    */
   readonly agentExcluded?: readonly string[];
+  /**
+   * The human-only operations (KO-911): the MCP door does not list them, since no agent runs them. Only these may miss
+   * from MCP, and none of them may be there.
+   */
+  readonly humanOnly?: readonly string[];
   /** The HTTP routes of the app, `METHOD /path`, e.g. `GET /health`. */
   readonly httpRoutes: readonly string[];
 }
@@ -133,11 +138,17 @@ export function parityProblems(
   const mcp = new Set(inventory.mcpTools);
   const agent = new Set(inventory.agentTools);
   const excluded = new Set(inventory.agentExcluded ?? []);
+  const humanOnly = new Set(inventory.humanOnly ?? []);
   for (const id of inventory.operations) {
     const route = routeOfOperation(id);
     const tool = toolOfOperation(id);
     if (!rpc.has(route)) problems.push(`Operation ${id} has no oRPC route ${route}.`);
-    if (!mcp.has(tool)) problems.push(`Operation ${id} has no MCP tool ${tool}.`);
+    if (humanOnly.has(id)) {
+      if (mcp.has(tool))
+        problems.push(`Operation ${id} is human-only but has the MCP tool ${tool}.`);
+    } else if (!mcp.has(tool)) {
+      problems.push(`Operation ${id} has no MCP tool ${tool}.`);
+    }
     if (excluded.has(id)) {
       if (agent.has(tool))
         problems.push(`Operation ${id} is excluded from the agent but has the tool ${tool}.`);

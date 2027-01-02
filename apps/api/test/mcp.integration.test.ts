@@ -207,19 +207,17 @@ describe("the MCP door (KO-004)", () => {
       "example_hello",
       "example_wave",
       "example_seal",
-      "agents_createToken",
+      // Minting a token and answering for the person are human-only (KO-911): no MCP tool.
       "agents_listTokens",
       "agents_revokeToken",
       "agents_list",
       "agents_authorizations",
-      "agents_authorize",
-      "agents_refuse",
       "agents_get",
+      "agents_actions",
+      "agents_rights",
       "agents_pause",
       "agents_resume",
       "agents_listConfirmations",
-      "agents_approveConfirmation",
-      "agents_denyConfirmation",
       "koklo_listConversations",
       "koklo_listMessages",
       "koklo_openTurn",
@@ -385,7 +383,7 @@ describe("the MCP door (KO-004)", () => {
     expect(stored?.lastUsedAt).toBeInstanceOf(Date);
 
     const minted = await call(lea, "agents_createToken", { name: "Another" });
-    expect(minted.structuredContent).toMatchObject({ error: { key: "kit.error.personOnly" } });
+    expect(minted.structuredContent).toMatchObject({ error: { key: "kit.error.humanOnly" } });
     expect(await db.select().from(coreAgentTokens)).toHaveLength(1);
 
     // Unplugging cannot be undone (KO-909): the agent asks its person first, then revokes its own token.
@@ -1145,7 +1143,7 @@ describe("the MCP door (KO-004)", () => {
       confirmationId: confirmation.id,
     });
     expect(selfApproved.structuredContent).toMatchObject({
-      error: { key: "kit.error.personOnly" },
+      error: { key: "kit.error.humanOnly" },
     });
     // Nor can someone else approve it.
     await expect(
@@ -1383,6 +1381,131 @@ describe("the team's agents, paused and unplugged (KO-909)", () => {
     expect(
       await db.select().from(coreActivity).where(eq(coreActivity.actorId, awa.id)),
     ).toHaveLength(1);
+  });
+});
+
+describe("what the agents did and their rights, and the human-only gestures (KO-911)", () => {
+  /** Awa (Owner) and Karim (Developer) plug in their agents; Léa (Designer) has none. */
+  async function team() {
+    const built = await world();
+    await seedMember(db, { id: "karim", name: "Karim Haddad" }, { id: "lune", role: "dev" });
+    await grantLegacyRole(db, { organizationId: "lune", userId: "karim", role: "dev" });
+    people.karim = { ...(people.awa as Actor & object), id: "karim", name: "karim" } as Actor;
+    const awa = await screen<{ id: string; token: string }>("awa", "agents/createToken", {
+      name: "Claude Code",
+      client: "claude-code",
+    });
+    const karim = await screen<{ id: string; token: string }>("karim", "agents/createToken", {
+      name: "Codex",
+      client: "codex",
+    });
+    return { ...built, awa, karim };
+  }
+
+  interface Actions {
+    actions: {
+      text: string;
+      where: string | null;
+      appId: string | null;
+      occurredAt: string;
+      agent: { id: string; client: string; person: { id: string; name: string } };
+    }[];
+    total: number;
+    page: number;
+    perPage: number;
+  }
+
+  it("shows 24 agent actions 10 a page, newest first, finds TK-110's two, and keeps an unplugged agent's", async () => {
+    const { site, awa, karim } = await team();
+    const start = Date.UTC(2027, 0, 1, 8, 0);
+    await db.insert(coreActivity).values(
+      Array.from({ length: 24 }, (_, index) => {
+        const mine = index % 3 === 0;
+        return {
+          organizationId: "lune",
+          projectId: site.id,
+          actorKind: "agent" as const,
+          actorId: mine ? awa.id : karim.id,
+          userId: mine ? "awa" : "karim",
+          door: "mcp" as const,
+          operationId: "example.wave",
+          messageKey: "example.log.waved",
+          messageParams: { name: index === 4 || index === 20 ? "TK-110" : `Agent ${index}` },
+          occurredAt: new Date(start + index * 60_000),
+        };
+      }),
+    );
+    // A person's own action is not an agent's.
+    await screen("awa", "example/wave", { projectId: site.id, name: "Awa" });
+
+    const first = await screen<Actions>("lea", "agents/actions", {});
+    expect(first).toMatchObject({ total: 24, page: 1, perPage: 10 });
+    expect(first.actions).toHaveLength(10);
+    expect(first.actions[0]).toMatchObject({
+      text: "Agent 23 waved",
+      // The example module has no app: its actions say no place.
+      where: null,
+      appId: null,
+      agent: { id: karim.id, client: "codex", person: { id: "karim", name: "Karim Haddad" } },
+    });
+    const times = first.actions.map((action) => action.occurredAt);
+    expect([...times].sort().reverse()).toEqual(times);
+    expect((await screen<Actions>("lea", "agents/actions", { page: 3 })).actions).toHaveLength(4);
+
+    const found = await screen<Actions>("lea", "agents/actions", { query: "tk-110" });
+    expect(found.total).toBe(2);
+    expect(found.actions.map((action) => action.text)).toEqual(["TK-110 waved", "TK-110 waved"]);
+    expect((await screen<Actions>("lea", "agents/actions", { query: "nothing" })).total).toBe(0);
+    const awasOnly = await screen<Actions>("lea", "agents/actions", { personId: "awa" });
+    expect(awasOnly.total).toBe(8);
+
+    // Unplugged, the agent leaves the list; what it did stays.
+    await screen("awa", "agents/revokeToken", { tokenId: awa.id });
+    expect((await screen<Actions>("lea", "agents/actions", {})).total).toBe(24);
+    await expect(screen("marie", "agents/actions", {})).rejects.toThrow(/FORBIDDEN/);
+  });
+
+  it("derives the rights from the roles: the Designer takes no ticket, and no role merges, freezes or signs", async () => {
+    await team();
+    const rights = await screen<{
+      rows: { id: string; humanOnly: boolean }[];
+      columns: { roles: string[]; answers: Record<string, string> }[];
+    }>("lea", "agents/rights", {});
+    expect(rights.rows.map((row) => row.id)).toEqual([
+      "readSpec",
+      "propose",
+      "takeTicket",
+      "pullRequest",
+      "editMockup",
+      "freeze",
+      "merge",
+      "sign",
+    ]);
+    const designer = rights.columns.find((column) => column.roles.includes("designer"));
+    expect(designer?.answers).toMatchObject({ takeTicket: "no", editMockup: "yes" });
+    for (const column of rights.columns) {
+      expect(column.answers).toMatchObject({ freeze: "never", merge: "never", sign: "never" });
+    }
+    // Roles with the same answers share a column.
+    expect(rights.columns.map((column) => column.roles)).toEqual([
+      ["owner", "admin", "dev"],
+      ["designer"],
+    ]);
+  });
+
+  it("refuses an Owner's agent what only a person does, and does not list it", async () => {
+    const { awa } = await team();
+    const claude = await agent(awa.token);
+    const names = (await claude.listTools()).tools.map((tool) => tool.name);
+    expect(names).not.toContain("agents_createToken");
+    expect(names).not.toContain("agents_approveConfirmation");
+    const refused = await call(claude, "agents_createToken", { name: "Another" });
+    expect(refused.structuredContent).toMatchObject({
+      error: { code: "FORBIDDEN", key: "kit.error.humanOnly" },
+    });
+    expect(textOf(refused)).toContain(
+      "Only a person can do this, in Koklo or on GitHub. No agent does it.",
+    );
   });
 });
 

@@ -12,6 +12,7 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { kitMessage } from "../messages.ts";
 import { executorOf } from "../operations/context.ts";
 import { OWN_PERMISSION } from "../operations/registry.ts";
+import { agentActionsOperation, agentRights } from "./agent-log.ts";
 import { authorizeAgent, listAuthorizations, refuseAgent } from "./authorizations.ts";
 import { CONFIRMATION_TTL_MS } from "./confirmations.ts";
 import {
@@ -82,6 +83,7 @@ export const createToken = defineOperation({
     token: z.string(),
   }),
   effect: "write",
+  humanOnly: true,
   async run({ input, ctx }) {
     const userId = personOf(ctx);
     const { token, hash, prefix } = newToken();
@@ -240,6 +242,8 @@ function decisionOperation(approve: boolean, replay: ConfirmationReplay | undefi
     input: z.object({ confirmationId: z.uuid() }),
     output: decision,
     effect: "write",
+    // The person's answer to her agent (KO-911): no agent token answers for her.
+    humanOnly: true,
     // The replay of a client's request runs the operation itself: it does not wait inside this call's transaction.
     async prepare({ input, ctx }) {
       personOf(ctx);
@@ -273,6 +277,8 @@ export function agentOperationsOf(
     authorizeAgent,
     refuseAgent,
     getAgentOperation(modules),
+    agentActionsOperation(modules),
+    agentRights,
     pauseAgent,
     resumeAgent,
     listConfirmations,

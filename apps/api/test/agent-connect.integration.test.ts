@@ -316,7 +316,7 @@ describe("connecting an agent with the MCP authorization (KO-910)", () => {
       name: "agents_authorize",
       arguments: { requestId: first.id },
     });
-    expect(JSON.stringify(denied.structuredContent)).toContain("kit.error.personOnly");
+    expect(JSON.stringify(denied.structuredContent)).toContain("kit.error.humanOnly");
     await screen("awa", "agents/refuse", { requestId: first.id });
     const back = await browse("awa", `${base}/api/oauth/continue?request=${first.id}`);
     expect(back.searchParams.get("error")).toBe("access_denied");

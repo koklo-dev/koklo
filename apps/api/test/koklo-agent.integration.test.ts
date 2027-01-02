@@ -157,6 +157,8 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "agents_authorize",
       "agents_refuse",
       "agents_get",
+      "agents_actions",
+      "agents_rights",
       "agents_pause",
       "agents_resume",
       "agents_listConfirmations",
