@@ -2124,4 +2124,59 @@ export async function openBoardState(
   await state.steps?.(page);
   // Nothing should still be moving: transitions are short and reduced motion is on.
   await page.waitForTimeout(400);
+  await dockSettled(page);
+}
+
+/** Frames in a row the dock must keep the same entries at the same places before the capture. */
+const SETTLED_FRAMES = 5;
+
+/**
+ * The dock settled and drawn afresh (KO-913). A demo module's stand-in shows in the dock for a moment while the real
+ * module loads (`/dev/shell?open=mockups`, `?open=agents`…): the dock, centred and as wide as its entries, first stands
+ * on a half pixel (x 339.5 with the stand-in), then moves to its place once the entry leaves. Chromium moves the
+ * dock's layer (its backdrop blur gives it one) without drawing it again, so on a slow machine the icons kept the
+ * raster of the half pixel: 1.1 to 1.22 % on the dock of random boards in CI, reproduced with 8x CPU throttling. The
+ * capture waits until the dock's buttons keep their labels and boxes for a few frames, then takes the dock out of the
+ * layout for a frame so it is laid out and rastered again where it stands: what a freshly opened page draws.
+ */
+async function dockSettled(page: Page): Promise<void> {
+  const nav = dock(page);
+  if ((await nav.count()) === 0) return;
+  const settled = await nav.evaluate(
+    (element: HTMLElement, frames: number) =>
+      new Promise<boolean>((resolve) => {
+        const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+        const layout = () =>
+          [...element.querySelectorAll("button")]
+            .map((button) => {
+              const box = button.getBoundingClientRect();
+              return `${button.getAttribute("aria-label")}@${box.x},${box.y},${box.width},${box.height}`;
+            })
+            .join("|");
+        const deadline = performance.now() + 10_000;
+        void (async () => {
+          let last = layout();
+          let same = 0;
+          while (same < frames) {
+            if (performance.now() > deadline) return resolve(false);
+            await nextFrame();
+            const now = layout();
+            same = now === last ? same + 1 : 0;
+            last = now;
+          }
+          const display = element.style.display;
+          element.style.display = "none";
+          element.getBoundingClientRect();
+          await nextFrame();
+          element.style.display = display;
+          element.getBoundingClientRect();
+          await nextFrame();
+          await nextFrame();
+          resolve(true);
+        })();
+      }),
+    SETTLED_FRAMES,
+  );
+  if (!settled)
+    throw new Error("The dock kept changing for 10 s: an entry keeps appearing or leaving");
 }

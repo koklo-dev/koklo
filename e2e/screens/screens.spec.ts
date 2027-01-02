@@ -28,7 +28,8 @@ import {
  * tolerance fails; known drifts and parts not built yet are reported, never hidden. The report, with reference,
  * actual and overlay side by side, is written to `e2e/screens-report/`.
  *
- * `KOKLO_BOARD=FinBarres` (or `pnpm e2e:screens FinBarres`) runs one board.
+ * `KOKLO_BOARD=FinBarres` (or `pnpm e2e:screens FinBarres`) runs one board. `KOKLO_CPU_THROTTLE=8` slows the browser's
+ * CPU down that many times, as a busy CI machine does, to reproduce a screen that is only flaky there (KO-913).
  */
 
 const only = process.env.KOKLO_BOARD?.split(",").filter(Boolean) ?? [];
@@ -43,6 +44,11 @@ interface Outcome {
 }
 
 async function capture(page: Page, entry: BoardEntry, variant: Variant): Promise<PNG> {
+  const rate = Number(process.env.KOKLO_CPU_THROTTLE ?? 1);
+  if (rate > 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+  }
   await openBoardState(page, entry, variant);
   return PNG.sync.read(await page.screenshot({ animations: "disabled", caret: "hide" }));
 }
