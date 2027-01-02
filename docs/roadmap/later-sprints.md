@@ -2094,6 +2094,83 @@ state "agent paused" waited for KO-909).
 - Given Moussa's agent paused while its session on TK-110 is open, then the Session tab says it is paused and the
   sidebar reads `1 au travail`.
 
+### KO-1293 · Push an agent's request to connect to its person's window
+
+**Module** `agents`, `apps/api`, `core/events` · **Size** S · **Status** To do · **Depends on** KO-910
+
+**Screens**: `FinAgentsAutoriser`.
+
+**Why**: found while building KO-910. The connect page asks `agents.authorizations` every 2 seconds while it is open,
+so the dialog shows within 2 seconds of the agent's call, but only on that page: an agent calling while its person is
+elsewhere in Koklo waits for her to open `Brancher un agent`.
+
+**To build**
+
+- An event `agents.authorizationRequested` to the request's person when an agent calls, and `…Answered` when it is
+  answered or lapses; the connect page listens instead of polling.
+- Anywhere in Koklo, a notification `Claude Code veut se brancher à Koklo` opens the Agents app on the request.
+
+**Acceptance criteria**
+
+- Given Awa in the Tickets app, when her agent calls, then a notification opens the dialog in the Agents app.
+- Given the connect page open, then it makes no request while nothing happens.
+
+### KO-1294 · Publish Koklo's command line and check each agent's command
+
+**Module** `apps/cli`, `agents`, `tickets` · **Size** S · **Status** To do · **Depends on** KO-910
+
+**Screens**: `FinAgentsBrancher` (`Codex`, `Cursor`, `Autre agent`), `FinTicketsAgents` (the card's command).
+
+**Why**: found while building KO-910. `koklo mcp` connects itself with the device grant, but the command line is not
+published, so `Autre agent`'s command only works from a clone; the Codex (`codex mcp add koklo --url …`) and Cursor
+(`cursor --add-mcp '{…}'`) commands follow their documentation but were not run against a real instance. The Tickets
+board's `npx @koklo/mcp` names a package that does not exist (a drift of `FinTicketsAgents`).
+
+**To build**
+
+- Publish the command line (`@koklo/cli` with the `koklo` binary) and give `Autre agent` its `npx` command.
+- Run each agent's command against an instance in the e2e journey's notes, and fix the ones that differ.
+
+**Acceptance criteria**
+
+- Given a machine without Koklo's sources, when the person pastes `Autre agent`'s command, then the agent asks its code
+  and connects.
+
+### KO-1295 · Line the Agents app's buttons up with the boards' widths
+
+**Module** `agents`, `core/ui` · **Size** XS · **Status** To do · **Depends on** KO-910
+
+**Screens**: `FinAgents` (`Brancher un agent`), `FinAgentsBrancher`, `FinAgentsBranche`.
+
+**Why**: found while building KO-910. Koklo's buttons keep their own inline padding: `Brancher un agent` on the list is
+10 px wider than the board's, `C’est collé` and `Voir l’agent` 4 px narrower (their steps' regions pass at a 2 %
+tolerance).
+
+**To build**
+
+- Decide with the boards whether the Button's padding or the boards change, and align the Agents app's buttons.
+
+**Acceptance criteria**
+
+- Given boards FinAgents, FinAgentsBrancher and FinAgentsBranche, then their buttons are compared at 1 %.
+
+### KO-1296 · Forget the answered and lapsed requests to connect an agent
+
+**Module** `apps/api`, `core/db` · **Size** XS · **Status** To do · **Depends on** KO-910
+
+**Screens**: none.
+
+**Why**: found while building KO-910. A request to connect (`core_agent_authorizations`) is kept once answered, lapsed
+or redeemed, with its hashed codes; nothing deletes it.
+
+**To build**
+
+- A daily job deletes the requests answered or lapsed more than 30 days ago (the token and the log keep the facts).
+
+**Acceptance criteria**
+
+- Given a request lapsed 31 days ago, when the job runs, then it is gone and the agent's token, if any, still works.
+
 ---
 
 ## Spaces on screen
