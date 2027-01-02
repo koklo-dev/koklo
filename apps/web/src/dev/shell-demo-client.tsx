@@ -24,6 +24,7 @@ import {
   useWorkspaceModules,
 } from "../os/workspace-modules.ts";
 import { clientDesignDemoOf, withDemoClientDesign } from "./shell-demo-client-design.ts";
+import { withDemoProgress } from "./shell-demo-client-progress.ts";
 import { withDemoClientSpec } from "./shell-demo-client-spec.ts";
 import {
   DELIVERABLE_MODULES,
@@ -120,14 +121,20 @@ export function ClientShellDemo() {
   const designModule = design
     ? preview.modules.find((module) => module.id === "design")
     : undefined;
+  // From the construction on, her `Avancement` is the Tickets module's shared view (KO-912, boards FinMarieAvancement*).
+  const building = stage === "construction";
+  const ticketsModule = building
+    ? preview.modules.find((module) => module.id === "tickets")
+    : undefined;
   const shared = useMemo(
     () => [
       ...workspace.modules,
       ...(functional ? [functional] : []),
       ...(designModule ? [designModule] : []),
       ...deliverableModules,
+      ...(ticketsModule ? [ticketsModule] : []),
     ],
-    [workspace.modules, functional, designModule, deliverableModules],
+    [workspace.modules, functional, designModule, deliverableModules, ticketsModule],
   );
   const enabled = useMemo(
     () => [
@@ -135,28 +142,31 @@ export function ClientShellDemo() {
       "functional",
       ...(design ? ["design"] : []),
       ...deliverableModules.map((module) => module.id),
+      ...(building ? ["tickets"] : []),
     ],
-    [design, deliverableModules],
+    [design, deliverableModules, building],
   );
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
   const host = useMemo(
     () =>
-      withDemoDeliverables(
-        withDemoClientDesign(
-          withDemoClientSpec(
-            demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
-            query().get("spec") === "signable"
-              ? "signable"
-              : query().get("spec") === "signed"
-                ? "signed"
-                : next
-                  ? "next"
-                  : null,
+      withDemoProgress(
+        withDemoDeliverables(
+          withDemoClientDesign(
+            withDemoClientSpec(
+              demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
+              query().get("spec") === "signable"
+                ? "signable"
+                : query().get("spec") === "signed"
+                  ? "signed"
+                  : next
+                    ? "next"
+                    : null,
+            ),
+            design,
           ),
-          design,
+          deliverables,
         ),
-        deliverables,
       ),
     [proposalLabels, proposalErrorText, next, design, deliverables],
   );
@@ -202,12 +212,12 @@ export function ClientShellDemo() {
   );
   const kokloApps = useMemo(() => kokloAppsOf(workspace.modules, ["idea"]), [workspace.modules]);
   // `?open=idea` starts with "Votre projet" open (FinMarieIdee); with `&design=`, "La charte" is one click away (KO-703).
-  const [windows, setWindows] = useState<WindowsParams>(() =>
-    query().get("open") === "idea"
-      ? // `&at=/data` opens "Votre projet" on that page (KO-1312).
-        { w: "idea", f: "idea", ...(query().get("at") ? { at: query().get("at") ?? "/" } : {}) }
-      : {},
-  );
+  // `?open=idea` opens "Votre projet", `?open=tickets` her `Avancement` (KO-912); `&at=` opens it on that page.
+  const [windows, setWindows] = useState<WindowsParams>(() => {
+    const open = query().get("open");
+    const at = query().get("at");
+    return open === "idea" || open === "tickets" ? { w: open, f: open, ...(at ? { at } : {}) } : {};
+  });
   const layers = useDemoLayers(m, translate, query().get("theme") === "dark" ? "dark" : "light");
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
   const kokloMessages = useMemo(

@@ -10,8 +10,8 @@ import type { WebMessageKey } from "../lib/i18n.tsx";
 
 /**
  * What the client's desktop shows of the apps still to come (KO-306, boards FinMarieConstruction, FinMarieEssais and
- * FinMarieEnLigne): Avancement, Vos essais and Votre site. The modules that will give them (tickets and versions,
- * acceptance, delivery: sprints 4 to 8) declare their own shared view (`apps[].client`); until then each of these opens on
+ * FinMarieEnLigne): Avancement, Vos essais and Votre site. The modules that give them (tickets, KO-912; acceptance and
+ * delivery: sprints 10 and 11) declare their own shared view (`apps[].client`); until then each of these opens on
  * the "coming up" screen of its stage. A module that declares a shared view under the same app id takes the place of
  * the one here, so nothing else changes when it lands.
  */
@@ -57,7 +57,8 @@ const comingApp = (options: {
 
 export const clientComingModules: readonly AnyModule[] = [
   comingApp({
-    id: "client-progress",
+    // The Tickets module's own shared view takes its place once enabled in her space (KO-912).
+    id: "tickets",
     stage: "construction",
     icon: "timeline",
     color: "#e8590c",

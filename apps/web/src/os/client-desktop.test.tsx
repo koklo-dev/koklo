@@ -101,7 +101,7 @@ describe("the apps of a client's desktop", () => {
   it("are the shared views of the modules enabled in her space, then the apps still to come", () => {
     expect(names(clientDesktopModules([idea, team], ["idea", "team"]))).toEqual([
       "idea",
-      "client-progress",
+      "tickets",
       "client-trials",
       "client-site",
     ]);
@@ -109,7 +109,7 @@ describe("the apps of a client's desktop", () => {
 
   it("leave out a module her space does not enable, and keep the apps to come", () => {
     expect(names(clientDesktopModules([idea, team], ["project-info"]))).toEqual([
-      "client-progress",
+      "tickets",
       "client-trials",
       "client-site",
     ]);
@@ -136,7 +136,7 @@ describe("the apps of a client's desktop", () => {
       ],
     });
     const found = clientDesktopModules([delivery], ["delivery"]);
-    expect(names(found)).toEqual(["client-site", "client-progress", "client-trials"]);
+    expect(names(found)).toEqual(["client-site", "tickets", "client-trials"]);
     expect(found[0]?.id).toBe("delivery");
   });
 
