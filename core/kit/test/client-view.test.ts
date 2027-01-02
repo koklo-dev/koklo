@@ -189,6 +189,7 @@ describe("clientModulesOf", () => {
         } as never),
       ],
     });
+    expect(manifestIssues([given])).toEqual([]);
     expect(clientModulesOf([given])[0]?.apps?.[0]?.dynamicSidebar).toBe(true);
     expect(clientModulesOf([tickets])[0]?.apps?.[0]?.dynamicSidebar).toBeUndefined();
   });
