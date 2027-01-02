@@ -6,7 +6,8 @@ import type { ModuleHost } from "@koklo/shell";
  * KO-902); `&tickets=sprints` once its 14 tickets exist, in 2 sprints with 9 done, three tickets waiting for a person
  * and 2 agents at work (board FinTickets, `tickets.sprints` and `tickets.search`, KO-903); `&tickets=sprint` on sprint
  * 2's board (boards FinTicketsSprint, FinTicketsListe and FinTicketsSombre, `tickets.sprint`, KO-904); `&tickets=ticket` on
- * TK-110's page (board FinTicketsTicket, `tickets.ticket` and `tickets.history`, KO-905); `&tickets=none` before any
+ * TK-110's page (board FinTicketsTicket, `tickets.ticket` and `tickets.history`, KO-905; its `Session` tab, board
+ * FinTicketsSession, `tickets.session`, KO-906); `&tickets=none` before any
  * version is signed; `loading` never answers; `failed` cannot read. The signed version's card in Versions
  * (`?versions=signed`, board FinVersionsSignee) reads the same, so it offers `Générer les tickets`.
  */
@@ -331,6 +332,29 @@ const HISTORY = {
   complete: true,
 };
 
+/** `tickets.session` of TK-110 (board FinTicketsSession): Moussa's Claude Code, its five steps of the morning. */
+const SESSION = {
+  session: {
+    state: "working",
+    client: "claude-code",
+    person: { id: "moussa", name: "Moussa Keita", role: "dev" },
+    startedAt: "2027-02-19T09:11:00.000Z",
+    endedAt: null,
+    steps: [
+      ["09:12", "koklo", "A lu TK-110 : 3 fonctionnalités, 9 critères et l’écran S-06"],
+      ["09:13", "agent", "A créé la branche tk-110-acompte"],
+      ["09:40", "agent", "A écrit 9 tests, un par critère"],
+      ["10:31", "agent", "Tous les tests passent sur sa machine"],
+      ["10:42", "agent", "A ouvert la pull request #42 et demandé une relecture"],
+    ].map(([time, source, text], index) => ({
+      id: `00000000-0000-4000-8000-00000000906${index}`,
+      at: `2027-02-19T${time}:00.000Z`,
+      source,
+      text,
+    })),
+  },
+};
+
 export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost {
   const answer = <Output>(operation: string, input: unknown, next: ModuleHost["call"]) => {
     if (!operation.startsWith("tickets.")) return next<Output>(operation, input);
@@ -343,6 +367,7 @@ export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost
     if (operation === "tickets.sprint") return Promise.resolve(sprintOf(input) as Output);
     if (operation === "tickets.ticket") return Promise.resolve(ticketOf() as Output);
     if (operation === "tickets.history") return Promise.resolve(HISTORY as Output);
+    if (operation === "tickets.session") return Promise.resolve(SESSION as Output);
     // Creating or moving the tickets is not played in the demo: the board's state stays as it is.
     return Promise.reject(new Error("The demo changes no tickets."));
   };
