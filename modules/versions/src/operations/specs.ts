@@ -420,6 +420,28 @@ export const markBuildingSpec = {
     output.changed ? message("versions.log.building", { version: output.version }) : null,
 } as const;
 
+const acceptance = z.object({
+  /** `0.1.0`. */
+  version: z.string(),
+  state: z.enum(["acceptance", "delivered"]),
+  /** False when it was already in acceptance (or delivered): nothing changed. */
+  changed: z.boolean(),
+});
+
+export type VersionAcceptance = z.infer<typeof acceptance>;
+
+export const markAcceptanceSpec = {
+  id: "versions.markAcceptance",
+  summary:
+    "Marks a version being built as in acceptance (KO-1002): it moves from construction to acceptance, so Versions and the project's badge say \"en recette\" (`versions.yaml` follows). The Acceptance app calls it when the team opens the version's acceptance campaign (acceptance.open). `version` names it, such as 0.1.0. Refused for a version that is not being built yet; a version already in acceptance or delivered is left as it is (`changed` false).",
+  permission: "versions.build",
+  effect: "write",
+  input: z.object({ projectId: z.uuid(), version: VersionNumber }),
+  output: acceptance,
+  log: ({ output }: { output: VersionAcceptance }) =>
+    output.changed ? message("versions.log.acceptance", { version: output.version }) : null,
+} as const;
+
 /** A version as the diff names it: its number and its state. */
 const DiffSide = z.object({ number: z.string(), state: z.enum(VERSION_STATES) });
 

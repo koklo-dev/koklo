@@ -108,6 +108,7 @@ export {
 } from "./src/domain/sprints.ts";
 export {
   branchOf,
+  criterionTag,
   pullRequestSuffix,
   scenarioTag,
   screenPushCommand,

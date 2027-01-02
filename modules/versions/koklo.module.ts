@@ -27,6 +27,7 @@ export {
   elementsSpec,
   followSpec,
   getSpec,
+  markAcceptanceSpec,
   markBuildingSpec,
   remindSpec,
   submitSpec,

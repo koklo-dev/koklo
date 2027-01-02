@@ -349,5 +349,7 @@
   "versions.signed.generateTickets": "Generate the tickets",
   "versions.signed.openTickets": "Open the tickets",
   "versions.log.building": "moved v{version} to construction: its tickets are created",
-  "versions.error.notSignedYet": "v{version} is not signed by the client yet: it is not built."
+  "versions.log.acceptance": "moved v{version} to acceptance: its campaign is open",
+  "versions.error.notSignedYet": "v{version} is not signed by the client yet: it is not built.",
+  "versions.error.notBuilding": "v{version} is not being built: its acceptance does not open."
 }

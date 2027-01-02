@@ -9,6 +9,7 @@ import {
 } from "../src/db/tables.ts";
 import {
   branchOf,
+  criterionTag,
   pullRequestSuffix,
   scenarioTag,
   screenPushCommand,
@@ -192,6 +193,7 @@ function contextOf(options: Options = {}) {
 describe("a ticket's rules (KO-905)", () => {
   it("tags a feature's scenarios after its number", () => {
     expect(scenarioTag("F-016")).toBe("@TS-016");
+    expect(criterionTag("F-016", 2)).toBe("@TS-016-2");
     expect(scenarioTag("F-1204")).toBe("@TS-1204");
   });
 
@@ -354,8 +356,16 @@ describe("tickets.brief (KO-905)", () => {
     expect(out.features[0]?.criteria[0]).toEqual({
       id: "C1",
       text: "Payer un acompte, critère 1",
-      scenario: "@TS-016",
+      scenario: "@TS-016-1",
     });
+    // Each criterion carries its own tag (KO-1002): the acceptance campaign knows which one a test proves.
+    expect(out.features[0]?.criteria.map((criterion) => criterion.scenario)).toEqual([
+      "@TS-016-1",
+      "@TS-016-2",
+      "@TS-016-3",
+      "@TS-016-4",
+      "@TS-016-5",
+    ]);
     // F-011 is read as it is in its own version when the ticket's refuses it.
     expect(out.features[2]).toMatchObject({
       title: "Garder le créneau pendant le paiement",

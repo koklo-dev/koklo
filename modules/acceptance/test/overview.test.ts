@@ -1,9 +1,13 @@
-import { type OperationContext, runOperation } from "@koklo/kit";
-import { describe, expect, it, vi } from "vitest";
-import { acceptanceCampaigns } from "../src/db/tables.ts";
+import { runOperation } from "@koklo/kit";
+import { describe, expect, it } from "vitest";
+import {
+  acceptanceCampaigns,
+  acceptanceProposals,
+  acceptanceScenarios,
+  acceptanceTrials,
+} from "../src/db/tables.ts";
 import { readOverview } from "../src/operations/overview.ts";
-
-const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+import { contextOf as fakeContext, type Options, PROJECT } from "./fake.ts";
 
 /** Board FinRecette's campaign: R-1 on the test environment, commit a3f9c21, 25 Feb to 3 Mar. */
 const R1 = {
@@ -25,47 +29,23 @@ const R1 = {
   ],
 };
 
-function contextOf(
-  options: {
-    versions?: { number: string; state: string }[];
-    tickets?: { total: number; done: number };
-    campaigns?: unknown[];
-    permissions?: string[];
-  } = {},
-) {
-  const permissions = new Set(options.permissions ?? ["acceptance.read", "acceptance.manage"]);
-  const call = vi.fn(async (operation: string) => {
-    if (operation === "versions.list") {
-      return {
-        versions: options.versions ?? [
-          { number: "0.1.0", state: "construction" },
-          { number: "0.2.0", state: "framing" },
-        ],
-      };
-    }
-    if (operation === "tickets.overview") {
-      return { tickets: options.tickets ?? { total: 14, done: 14 } };
-    }
-    throw new Error(`Unexpected ${operation}`);
+/** The memory context, with the campaigns (and their checks) seeded. */
+function contextOf(options: Options & { campaigns?: Record<string, unknown>[] } = {}) {
+  const seed = options.seed ?? new Map();
+  if (options.campaigns) seed.set(acceptanceCampaigns, options.campaigns);
+  return fakeContext({
+    versions: [
+      { number: "0.1.0", state: "construction" },
+      { number: "0.2.0", state: "framing" },
+    ],
+    ...options,
+    seed,
   });
-  const select = vi.fn(async (table: unknown) => {
-    if (table === acceptanceCampaigns) return options.campaigns ?? [];
-    throw new Error("Unexpected table");
-  });
-  const ctx = {
-    organizationId: "org",
-    projectId: PROJECT,
-    actor: { kind: "person", userId: "awa" },
-    can: async (permission: string) => permissions.has(permission),
-    call,
-    db: { select },
-  } as unknown as OperationContext;
-  return { ctx, call, select };
 }
 
 describe("acceptance.overview (KO-1001)", () => {
   it("follows v0.1.0, built, with no campaign yet: the window opens on the proposal", async () => {
-    const { ctx, call, select } = contextOf();
+    const { ctx, call, db } = contextOf();
     const out = await runOperation(readOverview, { projectId: PROJECT, versionId: "v0.2.0" }, ctx);
     expect(out).toEqual({
       version: { number: "0.1.0", state: "construction" },
@@ -82,7 +62,7 @@ describe("acceptance.overview (KO-1001)", () => {
       projectId: PROJECT,
       versionId: "0.1.0",
     });
-    expect(select).toHaveBeenCalledWith(acceptanceCampaigns, {
+    expect(db.select).toHaveBeenCalledWith(acceptanceCampaigns, {
       where: { projectId: PROJECT, version: "0.1.0" },
       orderBy: [{ column: "number", direction: "desc" }],
       limit: 1,
@@ -127,6 +107,62 @@ describe("acceptance.overview (KO-1001)", () => {
     expect(out.groups.map((group) => [group.title, group.passed, group.total])).toEqual([
       ["Prestations", 0, 0],
       ["Rappels", 0, 0],
+    ]);
+  });
+
+  it("counts the proposal waiting: its scenarios and trials", async () => {
+    const seed = new Map<unknown, Record<string, unknown>[]>([
+      [
+        acceptanceProposals,
+        [
+          {
+            id: "p1",
+            projectId: PROJECT,
+            version: "0.1.0",
+            scenarios: 7,
+            openedAt: null,
+            createdAt: new Date(),
+          },
+        ],
+      ],
+      [acceptanceTrials, [{ proposalId: "p1" }, { proposalId: "p1" }, { proposalId: "other" }]],
+    ]);
+    const { ctx } = contextOf({ seed });
+    const out = await runOperation(readOverview, { projectId: PROJECT }, ctx);
+    expect(out.proposal).toEqual({ scenarios: 7, trials: 2 });
+    expect(out.campaign).toBeNull();
+  });
+
+  it("counts each group's checks: the scenarios by the CI or the team, the client's trials", async () => {
+    const seed = new Map<unknown, Record<string, unknown>[]>([
+      [
+        acceptanceScenarios,
+        [
+          { campaignId: "c1", groupId: "prestations", playedBy: "ci", result: "passed" },
+          { campaignId: "c1", groupId: "prestations", playedBy: "team", result: "to_play" },
+          { campaignId: "c2", groupId: "prestations", playedBy: "ci", result: "passed" },
+        ],
+      ],
+      [
+        acceptanceTrials,
+        [
+          { campaignId: "c1", groupId: "rappels", state: "works" },
+          { campaignId: "c1", groupId: "rappels", state: "to_do" },
+        ],
+      ],
+    ]);
+    const { ctx } = contextOf({
+      versions: [{ number: "0.1.0", state: "acceptance" }],
+      campaigns: [R1],
+      seed,
+    });
+    const out = await runOperation(readOverview, { projectId: PROJECT }, ctx);
+    expect(out.proposal).toBeNull();
+    expect(
+      out.groups.map((group) => [group.id, group.passed, group.total, group.playedBy]),
+    ).toEqual([
+      ["prestations", 1, 2, ["ci", "team"]],
+      ["rappels", 1, 2, ["client"]],
     ]);
   });
 });

@@ -18,6 +18,21 @@ link (`/p/$projectId/acceptance/campaign`).
 `acceptance.overview` (`acceptance.read`) gives it all in one read, shared by the sidebar, the pages and the desktop's
 card (one query key); the module emits one `acceptance.changed` per write.
 
+The campaign (KO-1002). `acceptance.proposeCampaign` (`acceptance.manage`, asks Koklo) reads the signed version
+(`functional.signedSpec`) and proposes one scenario per criterion (`TS-016-1`, tagged `@TS-016-1` in the tickets'
+briefs), group by group in the spec's order, and the client's trials: at most two per group, worded by Koklo when the
+organization has an AI key and checked one by one (title of 80 characters, at most four steps, one to four expected
+lines, features of the trial's group), else one per group from its first feature. The proposal waits in
+`acceptance_proposals`, its trials in `acceptance_trials`; proposing again replaces it. `acceptance.proposal` gives the
+page `Campagne proposée` all it shows: Koklo's card, the trials (each editable or removable, `Ajouter un essai`:
+`acceptance.addTrial`, `editTrial`, `removeTrial`, also while the campaign runs; a trial the client played stays), and
+what the opening form starts from (the Technical deliverable's test environment, else typed; the project's repository;
+a week). `acceptance.open` (irreversible: over MCP it waits for its person's confirmation) creates `R-1` on the commit
+given with its scenarios (`acceptance_scenarios`), takes the proposal's trials, moves the version to acceptance
+(`versions.markAcceptance`) and tells the client (her bell, and an email to the client's joined people). Refused while a
+ticket of the version is open, when the version is not in construction, with no proposal, and when a campaign is
+already open (409).
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A

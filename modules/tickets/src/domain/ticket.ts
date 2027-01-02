@@ -9,6 +9,14 @@ export function scenarioTag(featureId: string): string {
   return `@TS-${featureId.replace(/^F-/i, "")}`;
 }
 
+/**
+ * `F-016`, 1 → `@TS-016-1`: the tag the test of one criterion carries (sprint 10, KO-1002), so the acceptance campaign
+ * knows which criterion it proves. A test carrying only the feature's `@TS-016` still counts for every criterion of it.
+ */
+export function criterionTag(featureId: string, criterion: number): string {
+  return `${scenarioTag(featureId)}-${criterion}`;
+}
+
 /** How long the branch's slug may be, after `tk-110-`. */
 const SLUG_MAX = 40;
 

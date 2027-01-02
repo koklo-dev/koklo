@@ -2327,6 +2327,45 @@ Salon Lumière" until then, a KO-1050 drift on both boards.
 
 ---
 
+### KO-1051 · The client told of her acceptance in her own language, with a button to her trials
+
+**Module** `platform`, `projects`, `acceptance` · **Size** S · **Status** To do · **Depends on** KO-1005
+
+**Why**: found in KO-1002. Opening a campaign emails the client's joined people by address, because
+`projects.people` gives a module no user id and a module has no public address of the client's app: the email is
+written in the organization's language and carries no button, while her bell already opens the app.
+
+**To build**
+
+- A way for a module to email the people holding a permission on the project (`to: { holding }`, like the bell), each
+  in her own language and time zone; the notice's action pointing to the client's `Vos essais` (KO-1005).
+
+**Acceptance criteria**
+
+- Given Marie's language English and R-1 opened, then she gets "Your site is ready to try" in English with a button
+  that opens `Vos essais`.
+
+---
+
+### KO-1052 · Koklo's recorded trials for the simulated AI
+
+**Module** `llm`, `acceptance` · **Size** XS · **Status** To do · **Depends on** KO-1002
+
+**Why**: found in KO-1002. With `KOKLO_LLM=fake` no answer is recorded for the acceptance trials, so the development
+stack and the journeys show the rules' trials (one per group) and the notice "Sans l’IA de Koklo…".
+
+**To build**
+
+- A recorded answer for the trials' instructions in `@koklo/llm/testing` (two trials per group of the salon's signed
+  version, in French), chosen by the instructions' text like the Idea's pages.
+
+**Acceptance criteria**
+
+- Given `KOKLO_LLM=fake` and the salon's v0.1.0 built, when the campaign is proposed, then its trials are Koklo's
+  ("Payer l’acompte de 10 €") and the page shows no rules' notice.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before

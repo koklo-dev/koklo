@@ -419,7 +419,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.operations.filter((id) => id.startsWith("tickets."))).toEqual([]);
   });
 
-  it("serves the Acceptance module's overview on every door only when it is on (KO-1001)", () => {
+  it("serves the Acceptance module's operations on every door only when it is on (KO-1001, KO-1002)", () => {
     const inventory = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets", "acceptance"],
@@ -428,6 +428,22 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.mcpTools).toContain("acceptance_overview");
     expect(inventory.agentTools).toContain("acceptance_overview");
     expect(inventory.rpcRoutes).toContain("/rpc/acceptance/overview");
+    // KO-1002: the campaign's proposal, its trials and its opening; versions.markAcceptance moves the version. The
+    // opening is irreversible (it tells the client): over MCP it waits for its person's confirmation (ADR 0005).
+    for (const tool of [
+      "acceptance_proposeCampaign",
+      "acceptance_proposal",
+      "acceptance_open",
+      "acceptance_addTrial",
+      "acceptance_editTrial",
+      "acceptance_removeTrial",
+      "versions_markAcceptance",
+    ]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
+    expect(inventory.rpcRoutes).toContain("/rpc/acceptance/open");
+    expect(inventory.humanOnly ?? []).not.toContain("acceptance.open");
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets"],

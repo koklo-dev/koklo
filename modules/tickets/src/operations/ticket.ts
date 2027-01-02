@@ -9,6 +9,7 @@ import { stateOf } from "../domain/board.ts";
 import { AGENT_CLIENTS, readBriefMessage } from "../domain/session.ts";
 import {
   branchOf,
+  criterionTag,
   type LogFact,
   pullRequestSuffix,
   scenarioTag,
@@ -386,10 +387,10 @@ async function gatherBrief(
         title: sheet?.title ?? listed.get(id)?.title ?? null,
         group: listed.get(id)?.groupTitle ?? null,
         summary: sheet?.summary ?? null,
-        criteria: (sheet?.criteria ?? []).map((criterion) => ({
+        criteria: (sheet?.criteria ?? []).map((criterion, place) => ({
           id: criterion.id,
           text: criterion.text,
-          scenario: scenarioTag(id),
+          scenario: criterionTag(id, place + 1),
         })),
       };
     }),
@@ -411,7 +412,7 @@ async function gatherBrief(
 export const readBrief = defineOperation({
   id: "tickets.brief",
   summary:
-    "What a coding agent reads to build a ticket (KO-905; `ticket` is its key, such as TK-110): its number, title, sprint, version and the spec's tag of the signed version (spec-v0.1.0); the features it carries with each acceptance criterion's full text and the scenario tag its test carries (@TS-016, one scenario per criterion); when it is done; the screen's sheet (design.brief: the mockup's HTML per support with its data-k keys to keep, the exact texts, the states, the data fields, the API operations, the drift limit in px; null for a ticket without screen); the branch (tk-110-<slug>) and the pull request's title (ending with (TK-110)); the command that pushes the built screen (koklo tickets screen push TK-110); and the rule that the agent never merges its pull request: a person reviews and merges it on GitHub; and `fix`, the fix a person asked after the pushed screen drifted (each element to put back, KO-908), null when none waits. It changes nothing, except that an agent holding the ticket's session (tickets.take) gets the step `A lu TK-110…` in it (KO-1285). The agency's.",
+    "What a coding agent reads to build a ticket (KO-905; `ticket` is its key, such as TK-110): its number, title, sprint, version and the spec's tag of the signed version (spec-v0.1.0); the features it carries with each acceptance criterion's full text and the scenario tag its test carries (@TS-016-1 for the first criterion of F-016, one scenario per criterion, which the acceptance campaign reads; a test tagged only @TS-016, as before, counts for every criterion of the feature); when it is done; the screen's sheet (design.brief: the mockup's HTML per support with its data-k keys to keep, the exact texts, the states, the data fields, the API operations, the drift limit in px; null for a ticket without screen); the branch (tk-110-<slug>) and the pull request's title (ending with (TK-110)); the command that pushes the built screen (koklo tickets screen push TK-110); and the rule that the agent never merges its pull request: a person reviews and merges it on GitHub; and `fix`, the fix a person asked after the pushed screen drifted (each element to put back, KO-908), null when none waits. It changes nothing, except that an agent holding the ticket's session (tickets.take) gets the step `A lu TK-110…` in it (KO-1285). The agency's.",
   permission: "tickets.read",
   // A read for the person; for the agent holding the ticket's session it notes the reading in the session (KO-1285),
   // so it is a write with a read's permission: the reads happen in `prepare`, outside the transaction.

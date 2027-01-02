@@ -1,5 +1,10 @@
 import { defineOperation, type OperationContext, z } from "@koklo/kit";
-import { acceptanceCampaigns } from "../db/tables.ts";
+import {
+  acceptanceCampaigns,
+  acceptanceProposals,
+  acceptanceScenarios,
+  acceptanceTrials,
+} from "../db/tables.ts";
 import {
   CAMPAIGN_STATES,
   type CheckFact,
@@ -67,18 +72,55 @@ export const OverviewOut = z.object({
 });
 export type OverviewRead = z.infer<typeof OverviewOut>;
 
-/** The checks of a campaign, the returns open and the proposal waiting: none until the tables hold them (KO-1002). */
+/**
+ * The checks of a campaign (its scenarios, played by the CI or the team, and the client's trials), the returns open
+ * (KO-1006) and, before a campaign, the proposal waiting with its scenarios and trials.
+ */
 async function campaignFacts(
-  _ctx: OperationContext,
-  _projectId: string,
-  _version: string,
-  _campaignId: string | null,
+  ctx: OperationContext,
+  projectId: string,
+  version: string,
+  campaignId: string | null,
 ): Promise<{
   checks: CheckFact[];
   openReturns: number;
   proposal: { scenarios: number; trials: number } | null;
 }> {
-  return { checks: [], openReturns: 0, proposal: null };
+  if (campaignId === null) {
+    const [waiting] = await ctx.db.select(acceptanceProposals, {
+      where: { projectId, version, openedAt: null },
+      orderBy: [{ column: "createdAt", direction: "desc" }],
+      limit: 1,
+    });
+    const trials = waiting
+      ? await ctx.db.select(acceptanceTrials, { where: { proposalId: waiting.id } })
+      : [];
+    return {
+      checks: [],
+      openReturns: 0,
+      proposal: waiting ? { scenarios: waiting.scenarios, trials: trials.length } : null,
+    };
+  }
+  const [scenarios, trials] = await Promise.all([
+    ctx.db.select(acceptanceScenarios, { where: { campaignId } }),
+    ctx.db.select(acceptanceTrials, { where: { campaignId } }),
+  ]);
+  return {
+    checks: [
+      ...scenarios.map((scenario) => ({
+        group: scenario.groupId,
+        playedBy: scenario.playedBy === "team" ? ("team" as const) : ("ci" as const),
+        passed: scenario.result === "passed",
+      })),
+      ...trials.map((trial) => ({
+        group: trial.groupId,
+        playedBy: "client" as const,
+        passed: trial.state === "works",
+      })),
+    ],
+    openReturns: 0,
+    proposal: null,
+  };
 }
 
 /** The version the app follows and its tickets, read through Versions and Tickets (no import of them). */
