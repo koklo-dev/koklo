@@ -34,6 +34,7 @@ import {
 } from "./src/operations/review.ts";
 import { stopProposal } from "./src/operations/run.ts";
 import { searchFeatures } from "./src/operations/search.ts";
+import { signedSpec } from "./src/operations/signed.ts";
 import { privacy } from "./src/privacy.ts";
 
 export { PURPOSES } from "./src/agent/calls.ts";
@@ -97,6 +98,7 @@ export const functional = defineModule({
     acceptGroup,
     reviewProposal,
     clientSpec,
+    signedSpec,
     validateGroup,
     validationProgress,
     clientChanges,
