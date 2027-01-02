@@ -281,6 +281,13 @@
       "when": 1798867675468,
       "tag": "0039_agent-product-machine-and-pause",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798870496718,
+      "tag": "0040_agent-authorizations",
+      "breakpoints": true
     }
   ]
 }
