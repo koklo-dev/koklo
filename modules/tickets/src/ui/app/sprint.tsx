@@ -167,11 +167,13 @@ export function SprintPage({
   version,
   number,
   onBack,
+  onTicket,
   m,
 }: {
   version: string;
   number: number;
   onBack(): void;
+  onTicket(key: string): void;
   m: Messages;
 }) {
   const format = useFormat();
@@ -241,6 +243,7 @@ export function SprintPage({
 
   const actions: TicketActions = useMemo(
     () => ({
+      open: (ticket) => onTicket(ticket.key),
       move: (ticket, to) => place(ticket, to),
       pickSprint: (ticket) => setAsking({ kind: "sprint", ticket }),
       pickPerson: (ticket) => setAsking({ kind: "person", ticket }),
@@ -253,7 +256,7 @@ export function SprintPage({
           ),
         })),
     }),
-    [place, write],
+    [place, write, onTicket],
   );
 
   const title = <h1 style={H1}>{m["tickets.sidebar.sprint"]({ number })}</h1>;
@@ -361,7 +364,13 @@ export function SprintPage({
           m={m}
         />
       ) : (
-        <SprintList tickets={shown} version={version} number={number} m={m} />
+        <SprintList
+          tickets={shown}
+          version={version}
+          number={number}
+          onTicket={(ticket) => onTicket(ticket.key)}
+          m={m}
+        />
       )}
       {asking?.kind === "block" && ticket ? (
         <ReasonDialog

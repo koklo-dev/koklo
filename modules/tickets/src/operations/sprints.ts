@@ -177,8 +177,7 @@ export const searchTicketsOperation = defineSearch({
           params: { key: ticketKey(ticket.number), sprint: ticket.sprint },
         },
         app: "tickets",
-        // A ticket's own page comes with KO-905: until then the result opens the sprints.
-        path: "/sprints",
+        path: `/ticket/${ticketKey(ticket.number)}`,
       })),
       tickets: found.slice(0, FOUND_MAX).map((ticket) => ({
         key: ticketKey(ticket.number),

@@ -1,0 +1,336 @@
+// @vitest-environment jsdom
+import type { ModuleHost } from "@koklo/shell";
+import { FormatProvider } from "@koklo/ui";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import axe from "axe-core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OverviewRead } from "../src/operations/overview.ts";
+import type { TicketRead } from "../src/operations/ticket.ts";
+import TicketsScreen, { pageOf } from "../src/ui/app/tickets-screen.tsx";
+
+let current: ModuleHost;
+const shell = { openApp: vi.fn(), hasApp: vi.fn(() => true), layer: null };
+vi.mock("@koklo/shell", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@koklo/shell")>()),
+  useModuleHost: () => current,
+  useShell: () => shell,
+}));
+
+afterEach(() => {
+  cleanup();
+  shell.openApp.mockClear();
+  shell.hasApp.mockImplementation(() => true);
+});
+
+const OVERVIEW: OverviewRead = {
+  version: { number: "0.1.0", state: "construction" },
+  brokenDown: true,
+  proposed: null,
+  tickets: { total: 14, done: 9 },
+  sprints: [
+    { number: 1, startsOn: "2027-02-10", endsOn: "2027-02-17", total: 7, done: 7 },
+    { number: 2, startsOn: "2027-02-18", endsOn: "2027-02-24", total: 7, done: 2 },
+  ],
+  agents: { working: 2 },
+  canManage: true,
+};
+
+/** TK-110 of board FinTicketsTicket. */
+function ticketOf(extra: Partial<TicketRead> = {}): TicketRead {
+  const group = { id: "acompte", title: "Paiement de l’acompte" };
+  return {
+    version: { number: "0.1.0", state: "construction" },
+    ticket: {
+      key: "TK-110",
+      number: 110,
+      title: "Payer l’acompte",
+      state: "in_review",
+      sprint: 2,
+      blockedReason: null,
+      assignee: { id: "moussa", name: "Moussa Keita" },
+      agent: { client: "claude-code" },
+    },
+    features: [
+      { id: "F-016", title: "Payer un acompte", group, criteria: 5, scenario: "@TS-016" },
+      { id: "F-017", title: "Recevoir un reçu", group, criteria: 2, scenario: "@TS-017" },
+      {
+        id: "F-011",
+        title: "Garder le créneau pendant le paiement",
+        group: { id: "reservation", title: "Réservation d’un créneau" },
+        criteria: 2,
+        scenario: "@TS-011",
+      },
+    ],
+    criteria: 9,
+    driftLimit: 4,
+    screen: {
+      id: "S-06",
+      title: "Paiement de l’acompte",
+      mockup: { support: "desktop", width: 1280, html: "<main data-k='pay'>Payer</main>" },
+      validated: {
+        by: "Marie Lefèvre",
+        at: "2027-02-08T10:00:00.000Z",
+        supports: ["phone", "desktop"],
+      },
+      pushed: true,
+    },
+    canManage: true,
+    ...extra,
+  };
+}
+
+function open(
+  options: {
+    path?: string;
+    ticket?: () => Promise<TicketRead>;
+    history?: () => Promise<unknown>;
+    errorKey?: string;
+  } = {},
+) {
+  const read = vi.fn((operation: string) => {
+    if (operation === "tickets.overview") return Promise.resolve(OVERVIEW);
+    if (operation === "tickets.ticket") return (options.ticket ?? (async () => ticketOf()))();
+    if (operation === "tickets.history") {
+      return (
+        options.history ??
+        (async () => ({
+          entries: [
+            {
+              id: "a",
+              author: "Karim",
+              text: "a passé TK-110 à « À relire »",
+              when: "10 févr. 10:42",
+            },
+            {
+              id: "b",
+              author: "Awa",
+              text: "a créé 14 tickets pour v0.1.0",
+              when: "9 févr. 11:00",
+            },
+          ],
+          complete: true,
+        }))
+      )();
+    }
+    return Promise.reject(new Error(operation));
+  });
+  const navigate = vi.fn();
+  current = {
+    projectId: "p1",
+    version: "0.1.0",
+    call: read,
+    read,
+    can: () => true,
+    errorOf: () => (options.errorKey ? { key: options.errorKey } : undefined),
+    proposalErrorText: () => undefined,
+  } as unknown as ModuleHost;
+  const view = render(
+    <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
+      <TicketsScreen
+        appKey="tickets"
+        path={options.path ?? "/ticket/TK-110"}
+        params={{}}
+        navigate={navigate}
+      />
+    </FormatProvider>,
+  );
+  return { view, read, navigate, user: userEvent.setup() };
+}
+
+async function a11y(container: HTMLElement) {
+  const { violations } = await axe.run(container, {
+    iframes: false,
+    rules: { region: { enabled: false } },
+  });
+  expect(violations.map((violation) => violation.id)).toEqual([]);
+}
+
+const ready = () => screen.findByRole("heading", { level: 1, name: "Payer l’acompte" });
+
+describe("a ticket's page (KO-905, board FinTicketsTicket)", () => {
+  it("reads the ticket's page from its address, whatever the key's case", () => {
+    expect(pageOf("/ticket/TK-110", OVERVIEW)).toEqual({ ticket: "TK-110" });
+    expect(pageOf("/ticket/tk-0110", OVERVIEW)).toEqual({ ticket: "TK-110" });
+    expect(pageOf("/ticket/110", OVERVIEW)).toEqual({ ticket: "TK-110" });
+    expect(pageOf("/ticket/abc", OVERVIEW)).toBe("sprints");
+  });
+
+  it("shows what TK-110 asks: its three features and 9 criteria, its scenarios, when it is done", async () => {
+    const { view, navigate, user } = open();
+    await ready();
+    expect(screen.getByText("À relire")).toBeTruthy();
+    expect(screen.getByText("TK-110 · Sprint 2 · Moussa et son agent")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fonctionnalités 9 critères" })).toBeTruthy();
+    const rows = within(screen.getByRole("region", { name: /Fonctionnalités/ })).getAllByRole(
+      "button",
+    );
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "F-016Payer un acomptePaiement de l’acompte5 critèreschevron_right",
+      "F-017Recevoir un reçuPaiement de l’acompte2 critèreschevron_right",
+      "F-011Garder le créneau pendant le paiementRéservation d’un créneau2 critèreschevron_right",
+    ]);
+    await user.click(rows[0] as HTMLElement);
+    expect(shell.openApp).toHaveBeenCalledWith("functional", "/feature/F-016");
+    expect(
+      screen.getByText(
+        "9 scénarios, un par critère, étiquetés @TS-016, @TS-017, @TS-011 dans les tests. La CI les rejoue à chaque pull request.",
+      ),
+    ).toBeTruthy();
+    const done = within(screen.getByRole("region", { name: "Fait quand" })).getAllByRole(
+      "listitem",
+    );
+    expect(done.map((line) => line.textContent)).toEqual([
+      "checkChaque critère a son test, et tous passent.",
+      "checkL’écran construit ne s’écarte pas de plus de 4 px de l’écran validé.",
+      "checkUne personne a relu et fusionné la pull request sur GitHub.",
+    ]);
+    const side = screen.getByRole("complementary", { name: "Écran validé" });
+    expect(within(side).getByRole("figure", { name: "Maquette de S-06" })).toBeTruthy();
+    expect(side.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+    expect(
+      within(side).getByText("Validé par Marie le 8 févr., ordinateur et téléphone"),
+    ).toBeTruthy();
+    expect(
+      within(side).getByRole("button", { name: "Comparer avec l’écran construit" }),
+    ).toBeTruthy();
+    expect(within(side).getByText("Moussa Keita")).toBeTruthy();
+    expect(within(side).getByText("avec Claude Code, branché par MCP")).toBeTruthy();
+    const trail = screen.getByRole("navigation", { name: "Chemin dans la fenêtre" });
+    expect(trail.textContent).toBe("Sprint 2chevron_rightTK-110");
+    const line = within(screen.getByRole("list", { name: "Sprints" })).getAllByRole("button")[1];
+    expect(line?.getAttribute("aria-current")).toBe("page");
+    await user.click(within(trail).getByRole("button", { name: "Sprint 2" }));
+    expect(navigate).toHaveBeenCalledWith("/sprint/2");
+    await user.click(screen.getByRole("button", { name: "Retour au sprint" }));
+    expect(navigate).toHaveBeenLastCalledWith("/sprint/2");
+    await a11y(view.container);
+  });
+
+  it("says when there is no screen, no person and no agent, and opens no feature without Functional", async () => {
+    shell.hasApp.mockImplementation(() => false);
+    open({
+      ticket: async () =>
+        ticketOf({
+          ticket: { ...ticketOf().ticket, assignee: null, agent: null, blockedReason: "attend" },
+          screen: null,
+          criteria: null,
+          features: [
+            { id: "F-020", title: null, group: null, criteria: null, scenario: "@TS-020" },
+          ],
+        }),
+    });
+    await ready();
+    expect(screen.getByText("TK-110 · Sprint 2 · Pas encore attribué")).toBeTruthy();
+    expect(screen.getByText("Bloqué : attend")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fonctionnalités" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /F-020/ })).toBeNull();
+    expect(
+      screen.getByText(
+        "Un scénario par critère, étiqueté @TS-020 dans les tests. La CI les rejoue à chaque pull request.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/ne s’écarte pas/)).toBeNull();
+    const side = screen.getByRole("complementary", { name: "Écran validé" });
+    expect(within(side).getByText("Pas d’écran pour ce ticket.")).toBeTruthy();
+    expect(within(side).getByText("Pas encore attribué")).toBeTruthy();
+  });
+
+  it("says a screen not drawn nor validated yet, a person without agent, and hides the comparison", async () => {
+    const base = ticketOf();
+    open({
+      ticket: async () =>
+        ticketOf({
+          ticket: { ...base.ticket, agent: null, assignee: { id: "x", name: null } },
+          screen: { id: "S-06", title: null, mockup: null, validated: null, pushed: false },
+        }),
+    });
+    await ready();
+    expect(screen.getByText("TK-110 · Sprint 2 · Pas encore attribué")).toBeTruthy();
+    const side = screen.getByRole("complementary", { name: "Écran validé" });
+    expect(within(side).getByText("Pas encore dessiné")).toBeTruthy();
+    expect(within(side).getByText("Pas encore validé par le client.")).toBeTruthy();
+    expect(within(side).queryByRole("button")).toBeNull();
+    expect(within(side).queryByText(/branché par MCP/)).toBeNull();
+  });
+
+  it("says who validated without a name for a former member, and another agent in words", async () => {
+    const base = ticketOf();
+    open({
+      ticket: async () =>
+        ticketOf({
+          ticket: { ...base.ticket, agent: { client: "other" } },
+          screen: {
+            ...(base.screen as NonNullable<TicketRead["screen"]>),
+            validated: { by: null, at: "2027-02-08T10:00:00.000Z", supports: ["phone"] },
+          },
+        }),
+    });
+    await ready();
+    expect(screen.getByText("Validé le 8 févr., téléphone")).toBeTruthy();
+    expect(screen.getByText("avec son agent, branché par MCP")).toBeTruthy();
+  });
+
+  it("lists the ticket's history, newest first, and says an empty session and pull request", async () => {
+    const { user } = open();
+    await ready();
+    await user.click(screen.getByRole("tab", { name: "Session" }));
+    expect(screen.getByText("Aucun agent n’a encore pris ce ticket.")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Pull request" }));
+    expect(screen.getByText("Pas encore de pull request pour ce ticket.")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Historique" }));
+    const history = await screen.findByRole("region", { name: "Historique de TK-110" });
+    expect(
+      within(history)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Karim a passé TK-110 à « À relire »10 févr. 10:42",
+      "Awa a créé 14 tickets pour v0.1.09 févr. 11:00",
+    ]);
+  });
+
+  it("says an empty or partial history, and a history that cannot be read", async () => {
+    const empty = open({ history: async () => ({ entries: [], complete: false }) });
+    await ready();
+    await empty.user.click(screen.getByRole("tab", { name: "Historique" }));
+    expect(await screen.findByText("Rien n’est encore arrivé à ce ticket.")).toBeTruthy();
+    expect(
+      screen.getByText("Les entrées plus anciennes du journal du projet ne sont pas lues ici."),
+    ).toBeTruthy();
+    cleanup();
+    const failed = open({ history: () => Promise.reject(new Error("down")) });
+    await ready();
+    await failed.user.click(screen.getByRole("tab", { name: "Historique" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("L’historique n’a pas pu être lu.");
+  });
+
+  it("says a ticket the project does not have, and goes back to the sprints", async () => {
+    const { navigate, user } = open({
+      path: "/ticket/TK-999",
+      ticket: () => Promise.reject(new Error("none")),
+      errorKey: "tickets.error.noTicket",
+    });
+    expect(await screen.findByRole("heading", { name: "Ce ticket n’existe pas." })).toBeTruthy();
+    expect(screen.getByText("Aucun ticket TK-999 dans ce projet.")).toBeTruthy();
+    const trail = screen.getByRole("navigation", { name: "Chemin dans la fenêtre" });
+    expect(trail.textContent).toBe("Sprintschevron_rightTK-999");
+    await user.click(screen.getByRole("button", { name: "Retour aux sprints" }));
+    expect(navigate).toHaveBeenCalledWith("/sprints");
+  });
+
+  it("says when the ticket cannot be read, and reads it again", async () => {
+    let fail = true;
+    const { read, user } = open({
+      ticket: () => (fail ? Promise.reject(new Error("down")) : Promise.resolve(ticketOf())),
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Les tickets n’ont pas pu être lus.",
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "TK-110" })).toBeTruthy();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await ready();
+    expect(read.mock.calls.filter(([operation]) => operation === "tickets.ticket")).toHaveLength(2);
+  });
+});

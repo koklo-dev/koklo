@@ -15,6 +15,7 @@ import { BreakdownPage } from "./breakdown.tsx";
 import { SprintPage } from "./sprint.tsx";
 import { SprintsPage } from "./sprints.tsx";
 import { ALERT, CENTER, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
+import { TicketPage } from "./ticket.tsx";
 
 type Messages = ReturnType<typeof bindMessages<typeof ticketsMessages>>;
 
@@ -29,7 +30,12 @@ const AGENTS_APP = "agents";
 export const SPRINTS_ROUTE = "/sprints";
 export const BREAKDOWN_ROUTE = "/breakdown";
 export const sprintRoute = (number: number) => `/sprint/${number}`;
-type Page = "sprints" | "breakdown" | { readonly sprint: number };
+export const ticketRoute = (key: string) => `/ticket/${key}`;
+type Page =
+  | "sprints"
+  | "breakdown"
+  | { readonly sprint: number }
+  | { readonly ticket: string; readonly sprint?: undefined };
 
 type Read =
   | { readonly kind: "loading" }
@@ -75,6 +81,8 @@ export function pageOf(path: string, data: OverviewRead): Page {
   if (asked === SPRINTS_ROUTE) return "sprints";
   const sprint = /^\/sprint\/(\d{1,4})$/.exec(asked)?.[1];
   if (sprint && Number(sprint) > 0) return { sprint: Number(sprint) };
+  const ticket = /^\/ticket\/(?:tk-)?(\d{1,9})$/i.exec(asked)?.[1];
+  if (ticket) return { ticket: `TK-${Number(ticket)}` };
   if (asked === BREAKDOWN_ROUTE) return "breakdown";
   return data.brokenDown ? "sprints" : "breakdown";
 }
@@ -88,11 +96,14 @@ export function pageOf(path: string, data: OverviewRead): Page {
 function TicketsSidebar({
   data,
   page,
+  sprintShown,
   onNavigate,
   m,
 }: {
   data: OverviewRead;
   page: Page;
+  /** The sprint of the page shown: a sprint's board, or the sprint of the ticket shown. */
+  sprintShown: number | null;
   onNavigate(path: string): void;
   m: Messages;
 }) {
@@ -134,7 +145,7 @@ function TicketsSidebar({
               id: `sprint-${sprint.number}`,
               label: m["tickets.sidebar.sprint"]({ number: sprint.number }),
               count: m["tickets.sidebar.sprintCount"]({ done: sprint.done, total: sprint.total }),
-              current: typeof page === "object" && page.sprint === sprint.number,
+              current: sprintShown === sprint.number,
               onSelect: () => onNavigate(sprintRoute(sprint.number)),
             })),
           },
@@ -210,24 +221,60 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
   const m = useMemo(() => bindMessages(ticketsMessages, locale), [locale]);
   const { openApp, hasApp } = useShell();
   const { state, reload } = useOverview();
+  // The sprint of the ticket shown, once its page read it: its trail and its line in the sidebar.
+  const [ticketSprint, setTicketSprint] = useState<{ key: string; sprint: number } | null>(null);
   const data = state.kind === "read" ? state.data : undefined;
   const version = data?.version ?? null;
   const page = data ? pageOf(path, data) : undefined;
+  const ticket = typeof page === "object" && "ticket" in page ? page.ticket : null;
+  const sprintShown =
+    typeof page !== "object"
+      ? null
+      : ticket === null
+        ? (page.sprint ?? null)
+        : ticketSprint?.key === ticket
+          ? ticketSprint.sprint
+          : null;
+  const onTicketSprint = useCallback(
+    (sprint: number) => ticket && setTicketSprint({ key: ticket, sprint }),
+    [ticket],
+  );
+  const openTicket = useCallback((key: string) => navigate(ticketRoute(key)), [navigate]);
   const trail = (
     <WindowBreadcrumb
       label={m["tickets.trail.label"]()}
       items={
         version && page
-          ? [
-              page === "sprints"
-                ? { id: "sprints", label: m["tickets.trail.sprints"]() }
-                : page === "breakdown"
-                  ? {
-                      id: "breakdown",
-                      label: m["tickets.trail.breakdown"]({ version: version.number }),
-                    }
-                  : { id: "sprint", label: m["tickets.sidebar.sprint"]({ number: page.sprint }) },
-            ]
+          ? page === "sprints"
+            ? [{ id: "sprints", label: m["tickets.trail.sprints"]() }]
+            : page === "breakdown"
+              ? [
+                  {
+                    id: "breakdown",
+                    label: m["tickets.trail.breakdown"]({ version: version.number }),
+                  },
+                ]
+              : ticket === null
+                ? [
+                    {
+                      id: "sprint",
+                      label: m["tickets.sidebar.sprint"]({ number: page.sprint ?? 0 }),
+                    },
+                  ]
+                : [
+                    sprintShown === null
+                      ? {
+                          id: "sprints",
+                          label: m["tickets.trail.sprints"](),
+                          onSelect: () => navigate(SPRINTS_ROUTE),
+                        }
+                      : {
+                          id: "sprint",
+                          label: m["tickets.sidebar.sprint"]({ number: sprintShown }),
+                          onSelect: () => navigate(sprintRoute(sprintShown)),
+                        },
+                    { id: "ticket", label: ticket },
+                  ]
           : []
       }
     />
@@ -261,25 +308,41 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
   return (
     <>
       {trail}
-      <TicketsSidebar data={state.data} page={page} onNavigate={navigate} m={m} />
+      <TicketsSidebar
+        data={state.data}
+        page={page}
+        sprintShown={sprintShown}
+        onNavigate={navigate}
+        m={m}
+      />
       <div style={PAGE}>
         {page === "sprints" ? (
           <SprintsPage
             version={version.number}
             onBreakdown={() => navigate(BREAKDOWN_ROUTE)}
             onSprint={(number) => navigate(sprintRoute(number))}
+            onTicket={openTicket}
             m={m}
           />
-        ) : typeof page === "object" ? (
-          <SprintPage
-            key={page.sprint}
-            version={version.number}
-            number={page.sprint}
-            onBack={() => navigate(SPRINTS_ROUTE)}
+        ) : page === "breakdown" ? (
+          <BreakdownPage version={version.number} onCreated={() => navigate(SPRINTS_ROUTE)} m={m} />
+        ) : ticket !== null ? (
+          <TicketPage
+            key={ticket}
+            ticket={ticket}
+            onBack={(sprint) => navigate(sprint === null ? SPRINTS_ROUTE : sprintRoute(sprint))}
+            onSprint={onTicketSprint}
             m={m}
           />
         ) : (
-          <BreakdownPage version={version.number} onCreated={() => navigate(SPRINTS_ROUTE)} m={m} />
+          <SprintPage
+            key={page.sprint}
+            version={version.number}
+            number={page.sprint ?? 0}
+            onBack={() => navigate(SPRINTS_ROUTE)}
+            onTicket={openTicket}
+            m={m}
+          />
         )}
       </div>
     </>

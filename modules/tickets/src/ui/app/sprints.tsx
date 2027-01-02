@@ -23,6 +23,8 @@ import {
   H1,
   LEAD,
   NOTICE_TITLE,
+  opensOn,
+  PLAIN_BUTTON,
   SECTION_TITLE,
 } from "./styles.ts";
 
@@ -183,9 +185,17 @@ function reasonOf(m: Messages, reason: WaitingRow["reason"]) {
 
 /**
  * `À regarder maintenant` (board FinTickets): the tickets that wait for a person, most urgent first, each with its
- * number, its person's avatar, its title and why. A ticket's own page comes with KO-905: until then a row opens nothing.
+ * number, its person's avatar, its title and why. A row opens the ticket's page (KO-905).
  */
-function WaitingList({ rows, m }: { rows: readonly WaitingRow[]; m: Messages }) {
+function WaitingList({
+  rows,
+  onTicket,
+  m,
+}: {
+  rows: readonly WaitingRow[];
+  onTicket(key: string): void;
+  m: Messages;
+}) {
   const title = m["tickets.waiting.title"]();
   return (
     <section aria-label={title} style={SECTION}>
@@ -195,7 +205,12 @@ function WaitingList({ rows, m }: { rows: readonly WaitingRow[]; m: Messages }) 
           const reason = reasonOf(m, row.reason);
           const name = row.assignee?.name ?? null;
           return (
-            <li key={row.key} style={index === 0 ? { ...LINE, ...FIRST } : LINE}>
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the title's button opens the ticket from the keyboard; the rest is for the pointer.
+            <li
+              key={row.key}
+              onClick={opensOn(() => onTicket(row.key))}
+              style={{ ...(index === 0 ? { ...LINE, ...FIRST } : LINE), cursor: "pointer" }}
+            >
               <span style={KEY}>{row.key}</span>
               {row.assignee ? (
                 <span
@@ -209,7 +224,11 @@ function WaitingList({ rows, m }: { rows: readonly WaitingRow[]; m: Messages }) 
               ) : (
                 <span aria-hidden="true" style={AVATAR} />
               )}
-              <span style={TITLE}>
+              <button
+                type="button"
+                style={{ ...PLAIN_BUTTON, ...TITLE }}
+                onClick={() => onTicket(row.key)}
+              >
                 {row.title}
                 {name ? (
                   <span className="ko-visually-hidden">
@@ -217,7 +236,7 @@ function WaitingList({ rows, m }: { rows: readonly WaitingRow[]; m: Messages }) 
                     {m["tickets.waiting.with"]({ name })}
                   </span>
                 ) : null}
-              </span>
+              </button>
               <span style={{ ...REASON, ...REASON_CELL, color: reason.color }}>
                 <Icon name={reason.icon} size={18} />
                 {reason.label}
@@ -393,10 +412,12 @@ const STATE_KEYS = {
 function SearchResults({
   state,
   query,
+  onTicket,
   m,
 }: {
   state: Read<SearchRead>;
   query: string;
+  onTicket(key: string): void;
   m: Messages;
 }) {
   if (state.kind === "loading")
@@ -418,9 +439,20 @@ function SearchResults({
       {tickets.length > 0 ? (
         <ul style={BOX}>
           {tickets.map((ticket, index) => (
-            <li key={ticket.key} style={index === 0 ? { ...LINE, ...FIRST } : LINE}>
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the title's button opens the ticket from the keyboard; the rest is for the pointer.
+            <li
+              key={ticket.key}
+              onClick={opensOn(() => onTicket(ticket.key))}
+              style={{ ...(index === 0 ? { ...LINE, ...FIRST } : LINE), cursor: "pointer" }}
+            >
               <span style={KEY}>{ticket.key}</span>
-              <span style={TITLE}>{ticket.title}</span>
+              <button
+                type="button"
+                style={{ ...PLAIN_BUTTON, ...TITLE }}
+                onClick={() => onTicket(ticket.key)}
+              >
+                {ticket.title}
+              </button>
               <span style={{ ...CELL_MUTED, fontSize: 14 }}>
                 {m["tickets.sidebar.sprint"]({ number: ticket.sprint })}
                 {" · "}
@@ -463,11 +495,13 @@ export function SprintsPage({
   version,
   onBreakdown,
   onSprint,
+  onTicket,
   m,
 }: {
   version: string;
   onBreakdown(): void;
   onSprint(number: number): void;
+  onTicket(key: string): void;
   m: Messages;
 }) {
   const format = useFormat();
@@ -520,10 +554,12 @@ export function SprintsPage({
         </div>
       </div>
       {search ? (
-        <SearchResults state={search} query={query} m={m} />
+        <SearchResults state={search} query={query} onTicket={onTicket} m={m} />
       ) : (
         <>
-          {data.waiting.length > 0 ? <WaitingList rows={data.waiting} m={m} /> : null}
+          {data.waiting.length > 0 ? (
+            <WaitingList rows={data.waiting} onTicket={onTicket} m={m} />
+          ) : null}
           <SprintsTable sprints={data.sprints} version={version} onSprint={onSprint} m={m} />
         </>
       )}

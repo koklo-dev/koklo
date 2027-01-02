@@ -74,3 +74,25 @@ export const RAISED: CSSProperties = { position: "relative", insetBlockStart: -0
 export const HEADER: CSSProperties = { position: "relative", insetBlockStart: -1 };
 /** A section's heading on the Sprints page (board FinTickets): `À regarder maintenant`, `Sprints`. */
 export const SECTION_TITLE: CSSProperties = { margin: 0, fontSize: 17, fontWeight: 600 };
+/** A ticket's title that opens its page (KO-905): a button that keeps the text's look where it stands. */
+export const PLAIN_BUTTON: CSSProperties = {
+  padding: 0,
+  border: 0,
+  background: "none",
+  color: "inherit",
+  font: "inherit",
+  textAlign: "start",
+  cursor: "pointer",
+};
+
+/**
+ * A click anywhere on a ticket's row or card opens it, except on what holds its own action (its title's button, its
+ * menu and the menu's lines, which React bubbles up from their layer).
+ */
+export const opensOn =
+  (open: () => void) =>
+  (event: { target: EventTarget | null }): void => {
+    const target = event.target as Element | null;
+    if (target?.closest?.("button, a, [role='menuitem'], [role='menu']")) return;
+    open();
+  };

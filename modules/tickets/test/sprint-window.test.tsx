@@ -322,7 +322,7 @@ describe("a sprint's board (KO-904, boards FinTicketsSprint and FinTicketsListe)
   });
 
   it("shows the list with its state chips, and keeps the choice for the next opening", async () => {
-    const { user } = open();
+    const { user, navigate } = open();
     await ready();
     await user.click(screen.getByRole("radio", { name: "Liste" }));
     const table = screen.getByRole("table", { name: "Tickets du sprint 2" });
@@ -343,6 +343,9 @@ describe("a sprint's board (KO-904, boards FinTicketsSprint and FinTicketsListe)
     expect(rows[4]?.textContent).toContain("En cours");
     expect(screen.getByText("1–7 sur 7")).toBeTruthy();
     expect(localStorage.getItem(VIEW_KEY)).toBe("list");
+    // A row opens its ticket's page (KO-905).
+    await user.click(within(rows[2] as HTMLElement).getAllByRole("button")[0] as HTMLElement);
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-110");
     cleanup();
     open();
     expect(await screen.findByRole("table", { name: "Tickets du sprint 2" })).toBeTruthy();
@@ -357,9 +360,23 @@ describe("a sprint's board (KO-904, boards FinTicketsSprint and FinTicketsListe)
     expect(keysIn(column(/^En cours : 1 ticket/))).toEqual(["112"]);
   });
 
-  it("lets a Designer read the board without moving anything", async () => {
-    open({ sprint: async () => sprintOf(false) });
+  it("opens a ticket's page from its card, its title or anywhere on it but its menu (KO-905)", async () => {
+    const { navigate, user } = open();
     await ready();
+    await user.click(screen.getByRole("button", { name: /^Payer l’acompte/ }));
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-110");
+    await user.click(screen.getByText("Écart de 6 px avec l’écran validé"));
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-112");
+    navigate.mockClear();
+    await menuOf(user, "TK-113");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("lets a Designer read the board without moving anything", async () => {
+    const { navigate, user } = open({ sprint: async () => sprintOf(false) });
+    await ready();
+    await user.click(screen.getByText("Imprimer la semaine"));
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-114");
     expect(screen.queryByRole("button", { name: /^Actions sur/ })).toBeNull();
     const card = within(column(/^À faire/)).getAllByRole("listitem")[0];
     expect(card?.getAttribute("draggable")).toBe("false");
