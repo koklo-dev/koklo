@@ -19,6 +19,11 @@ export interface ModalProps {
   plain?: boolean;
   /** An app's own tile (`AppTile`) instead of the neutral one: a window about an app's task (inviting, in Team). */
   tile?: ReactNode;
+  /**
+   * A request to answer (FinAgentsAutoriser): the tile above a centred title and subtitle, no close button; Escape and
+   * the window's own buttons close it.
+   */
+  stacked?: boolean;
   /** The window's width in pixels (580 when left out); never wider than the screen. */
   width?: number;
   /** `done` tints the tile green: what the window says has happened. */
@@ -52,6 +57,7 @@ export function Modal({
   subtitle,
   glyph,
   tile,
+  stacked = false,
   plain = !tile && !glyph,
   width,
   tone = "default",
@@ -76,7 +82,12 @@ export function Modal({
         <Dialog.Overlay className="ko-modal__overlay" />
         <Dialog.Content
           aria-describedby={undefined}
-          className={cx("ko-modal", plain && "ko-modal--plain", className)}
+          className={cx(
+            "ko-modal",
+            plain && "ko-modal--plain",
+            stacked && "ko-modal--stacked",
+            className,
+          )}
           style={
             lift === undefined && width === undefined
               ? undefined
@@ -110,9 +121,11 @@ export function Modal({
               </Dialog.Title>
               {subtitle ? <span className="ko-modal__subtitle">{subtitle}</span> : null}
             </div>
-            <Dialog.Close asChild>
-              <IconButton icon="close" label={closeLabel} className="ko-modal__close" />
-            </Dialog.Close>
+            {stacked ? null : (
+              <Dialog.Close asChild>
+                <IconButton icon="close" label={closeLabel} className="ko-modal__close" />
+              </Dialog.Close>
+            )}
           </header>
           {children}
         </Dialog.Content>
