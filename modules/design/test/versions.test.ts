@@ -297,6 +297,29 @@ describe("design.screens with versionId (KO-708)", () => {
     expect(all.screens).toHaveLength(15);
   });
 
+  it("reads a signed version as the client signed it, from its snapshot (KO-902)", async () => {
+    const { ctx } = contextOf({ signed: true });
+    const signed = await runOperation(listScreens, { projectId: PROJECT, versionId: "0.1.0" }, ctx);
+    const first = signed.screens[0];
+    expect(first).toBeDefined();
+    // Before snapshots existed, the working copy.
+    expect(signed.screens.map((item) => item.title)).not.toContain("Signé");
+    const snapshot = [{ key: first!.id, data: { ...first, title: "Signé", features: ["F-001"] } }];
+    (ctx.spec as unknown as { snapshot: () => Promise<unknown> }).snapshot = async () => snapshot;
+    const read = await runOperation(listScreens, { projectId: PROJECT, versionId: "0.1.0" }, ctx);
+    expect(read.screens[0]).toMatchObject({
+      id: first!.id,
+      title: "Signé",
+      features: ["F-001"],
+      plannedFor: first!.plannedFor,
+      version: first!.version,
+    });
+    expect(read.screens.slice(1)).toEqual(signed.screens.slice(1));
+    // An unsigned version keeps its working copy.
+    const next = await runOperation(listScreens, { projectId: PROJECT, versionId: "0.2.0" }, ctx);
+    expect(next.screens.map((item) => item.title)).not.toContain("Signé");
+  });
+
   it("refuses a version the project does not have", async () => {
     const { ctx } = contextOf();
     await expect(
