@@ -1,4 +1,4 @@
-import { manifestIssues } from "@koklo/kit";
+import { defineApp, defineModule, manifestIssues } from "@koklo/kit";
 import { desktopCatalog } from "@koklo/shell";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,7 +6,11 @@ import { demoOrganizationModules } from "../src/dev/shell-demo.ts";
 import { ShellPage } from "../src/dev/shell-page.tsx";
 import { LocaleProvider } from "../src/lib/i18n.tsx";
 import { expiredWhen, githubDecision } from "../src/os/org/org-data-source.ts";
-import { organizationApps, organizationModule } from "../src/os/org/org-modules.ts";
+import {
+  organizationApps,
+  organizationAppsWith,
+  organizationModule,
+} from "../src/os/org/org-modules.ts";
 import { organizationAccountModules } from "../src/os/web-modules.ts";
 
 const open = (search: string) => {
@@ -42,6 +46,33 @@ describe("the organization's modules (KO-105)", () => {
     // The new-project window opens from the "Nouveau projet" tile, never from the dock or a page.
     const placed = catalog.pages.flatMap((page) => page.apps.map((entry) => entry.key));
     expect(placed).not.toContain("new-project");
+  });
+
+  it("let a module that brings one of the dock's apps take its place, at its order (KO-913)", () => {
+    const agents = defineModule({
+      id: "agents",
+      name: "Agents",
+      operations: [],
+      apps: [
+        defineApp({
+          id: "agents",
+          title: "agents.app.title",
+          icon: "smart_toy",
+          permission: "team.members",
+          routes: [{ path: "/", load: () => Promise.resolve({ default: () => null }) }],
+          sidebar: [],
+          desktop: { page: "hidden" },
+        }),
+      ],
+    });
+    const apps = organizationAppsWith([agents]);
+    expect(apps.map((module) => module.id)).toEqual(["team", "agents", "activity"]);
+    expect(apps[1]?.apps?.[0]).toMatchObject({
+      title: "agents.app.title",
+      permission: "team.members",
+      desktop: { page: "organization", order: 2 },
+    });
+    expect(organizationAppsWith([])).toEqual(organizationApps);
   });
 
   it("swap the first card with the first project: Premiers pas, then À décider dans vos projets", () => {
