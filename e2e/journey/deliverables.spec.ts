@@ -53,6 +53,9 @@ const DONE = {
 /** `versions.diff.summary` for one modified table in the Data. */
 const ONE_CHANGE = /^1 changement dans 1 livrable : aucun nouveau, 1 modifié, aucun retiré\./;
 
+/** The reads each person's screen makes (KO-1280): the operations' calls, counted per person and per minute. */
+const reads = new Map<string, { at: number; operation: string }[]>();
+
 const t = (key: string, params: Record<string, string | number> = {}) => textOf("fr", key, params);
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const startingWith = (text: string) => new RegExp(`^${escapeRe(text)}`);
@@ -70,8 +73,16 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
       path: join(folder, `${String(shotNumber).padStart(2, "0")}-${name}.png`),
     });
   };
-  const person = async (from: Browser): Promise<Page> =>
-    (await from.newContext(info.project.use)).newPage();
+  const person = async (from: Browser, name: string): Promise<Page> => {
+    const page = await (await from.newContext(info.project.use)).newPage();
+    const calls: { at: number; operation: string }[] = [];
+    reads.set(name, calls);
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith("/rpc/")) calls.push({ at: Date.now(), operation: path.slice(5) });
+    });
+    return page;
+  };
   const rpc = async (page: Page, operation: string, input: Record<string, unknown>) => {
     const response = await page.request.post(`/rpc/${operation.replace(".", "/")}`, {
       data: { json: input },
@@ -81,7 +92,7 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
     return ((await response.json()) as { json: unknown }).json;
   };
 
-  const awa = await person(browser);
+  const awa = await person(browser, "awa");
   const dock = () => awa.getByRole("navigation", { name: t("shell.dock.label") });
 
   // ---- Up to a frozen Functional spec, as the versions journey does it -----------------------------------------------
@@ -118,6 +129,19 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
   });
   // The project's desktop, no window open: where each step starts from.
   const projectUrl = awa.url();
+  /**
+   * Back to the project's desktop by closing its windows, as a person does, not by loading the page again: each load
+   * reads the whole desktop, and fourteen of them in a minute would be most of what a person may read (KO-1280).
+   */
+  const backToDesktop = async () => {
+    const close = awa
+      .getByRole("group", { name: t("shell.window.controls") })
+      .getByRole("button", { name: t("shell.window.close"), exact: true })
+      .filter({ visible: true });
+    // A window behind another one is closed all the same: its button is covered, not gone.
+    while ((await close.count()) > 0) await close.first().dispatchEvent("click");
+    await expect(close).toHaveCount(0);
+  };
   const projectId = new URL(projectUrl).searchParams.get("p") as string;
 
   await test.step("she writes the need and publishes the idea", async () => {
@@ -129,7 +153,7 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
   });
 
   await test.step("she invites Marie, the client who validates", async () => {
-    await awa.goto(projectUrl);
+    await backToDesktop();
     await awa
       .getByRole("button", { name: new RegExp(`^${escapeRe(cast.project)}, `) })
       .first()
@@ -144,7 +168,7 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
     await expect(awa.getByText(cast.marie.email)).toBeVisible();
   });
 
-  const marie = await person(browser);
+  const marie = await person(browser, "marie");
   await test.step("Marie opens her invitation and her desktop", async () => {
     const mail = await latestMail(cast.marie.email, /\/invitation\//);
     await marie.goto(mail.match(/https?:\/\/\S+\/invitation\/\S+/)?.[0] as string);
@@ -164,7 +188,7 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
 
   /** A deliverable of the Framing folder, opened from its tile. */
   const openDeliverable = async (deliverable: "functional" | "data" | "technical") => {
-    await awa.goto(projectUrl);
+    await backToDesktop();
     await dock()
       .getByRole("button", { name: t("framing.app.title") })
       .click();
@@ -178,6 +202,7 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
   });
   /** In the Review, each group of the deliverable still holding a proposal, accepted whole. */
   const acceptAll = async (deliverable: "data" | "technical") => {
+    // A fresh Review, from its first page.
     await awa.goto(projectUrl);
     await dock()
       .getByRole("button", { name: t("review.app.title") })
@@ -331,7 +356,7 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
   // ---- v0.1.0 with Marie -------------------------------------------------------------------------------------------------
   const versions = awa.getByRole("region", { name: t("versions.app.title"), exact: true });
   const openVersions = async () => {
-    await awa.goto(projectUrl);
+    await backToDesktop();
     await dock()
       .getByRole("button", { name: t("versions.app.title") })
       .click();
@@ -487,3 +512,22 @@ test("Koklo proposes the Data and the Technical, the team freezes them, Marie re
     await shot(awa, "v020-change");
   });
 });
+
+// What each person's screen read (KO-1280), printed whether the journey passed or not.
+test.afterAll(() => {
+  for (const [name, calls] of reads) console.log(`reads of ${name}: ${readsReport(calls)}`);
+});
+
+/** The calls' total, the most in any minute, and the operations read most. */
+function readsReport(calls: readonly { at: number; operation: string }[]): string {
+  let peak = 0;
+  let start = 0;
+  for (let end = 0; end < calls.length; end += 1) {
+    while ((calls[end]?.at ?? 0) - (calls[start]?.at ?? 0) >= 60_000) start += 1;
+    peak = Math.max(peak, end - start + 1);
+  }
+  const counts = new Map<string, number>();
+  for (const { operation } of calls) counts.set(operation, (counts.get(operation) ?? 0) + 1);
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return `${calls.length} in all, at most ${peak} in a minute; ${top.map(([op, n]) => `${op} ${n}`).join(", ")}`;
+}
