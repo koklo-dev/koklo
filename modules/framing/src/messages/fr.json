@@ -96,5 +96,9 @@
   "framing.decide.detail": "Versions › v{version} · {count, plural, one {# livrable figé} other {# livrables figés}}",
   "framing.decide.theClient": "votre client",
   "framing.decide.frame": "{count, plural, one {Cadrer l’élément de v{version}} other {Cadrer les # éléments de v{version}}}",
-  "framing.decide.frameDetail": "Cadrage › Fonctionnel · {features}"
+  "framing.decide.frameDetail": "Cadrage › Fonctionnel · {features}",
+  "framing.decide.fixDefect": "Corriger l’anomalie bloquante",
+  "framing.decide.classify": "Classer la demande de {client}",
+  "framing.decide.classifyTeam": "Classer un retour de la recette",
+  "framing.decide.acceptanceDetail": "Recette › Retours · {title}"
 }

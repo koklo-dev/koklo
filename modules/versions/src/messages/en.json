@@ -353,5 +353,11 @@
   "versions.error.notSignedYet": "v{version} is not signed by the client yet: it is not built.",
   "versions.error.notBuilding": "v{version} is not being built: its acceptance does not open.",
   "versions.log.accepted": "signed the acceptance report of v{version} on commit {commit}",
-  "versions.error.notInAcceptance": "v{version} is not in acceptance: its report cannot be signed."
+  "versions.error.notInAcceptance": "v{version} is not in acceptance: its report cannot be signed.",
+  "versions.state.accepted": "acceptance signed",
+  "versions.card.checks": "{passed, plural, one {check passed out of {total}} other {checks passed out of {total}}}",
+  "versions.card.blocking": "{count, plural, one {One blocking defect is still open.} other {# blocking defects are still open.}}",
+  "versions.card.trials": "{client} has played {played} {played, plural, one {trial} other {trials}} out of {total}.",
+  "versions.step.ticketsDone": "{count, plural, one {# ticket done} other {# tickets done}}",
+  "versions.step.campaign": "campaign {key}"
 }

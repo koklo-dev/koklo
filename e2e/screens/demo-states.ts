@@ -1184,6 +1184,19 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?versions=desk",
     steps: openVersionMenu("v0.1.0 · en construction"),
   },
+  /**
+   * FinBureauRecette: the project's desktop at the acceptance (KO-1012): the project card on campaign R-1, what waits for
+   * the team's decision in it, the tiles' lines.
+   */
+  acceptanceDesk: {
+    path: "/dev/shell?versions=recette&acceptance=open",
+    ready: async (page) => {
+      await page.getByText("vérifications passées sur 96").waitFor();
+      await page.getByText("Classer la demande de Marie").waitFor();
+      await page.getByText("90 sur 96 passés", { exact: true }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinParBureauV2: v0.2.0 picked in the badge's menu, the desktop follows it (KO-603). */
   versionsDeskNext: {
     path: "/dev/shell?versions=desk",
@@ -1630,6 +1643,19 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?who=marie&stage=idee",
     ready: async (page) => {
       await page.getByRole("list", { name: "Apps" }).getByRole("button").nth(3).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /**
+   * FinMarieEssais: her desktop while she plays (KO-1012): 7 trials of 12, the trials left and the report to sign not yet
+   * possible, the test version's card and the tiles' lines.
+   */
+  "client-desktop-trials": {
+    path: "/dev/shell?who=marie&stage=recette",
+    ready: async (page) => {
+      await page.getByText("Faire 5 essais sur la version de test").waitFor();
+      await page.getByText("7 sur 12", { exact: true }).waitFor();
+      await page.getByText("Après vos essais", { exact: true }).waitFor();
       await parkPointer(page);
     },
   },

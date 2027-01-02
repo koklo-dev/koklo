@@ -9,6 +9,7 @@ import { useLocale, useMessages } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import {
   attentionSourcesOf,
+  type ClientTrials,
   clientAppStatus,
   clientBadgeOf,
   clientDesktopOf,
@@ -201,6 +202,12 @@ export function ClientShellDemo() {
               attention.operation.startsWith("functional."),
             )
           : []),
+      // Her trials left and the report to sign (KO-1012), read through the demo host.
+      ...(trying
+        ? attentionSourcesOf(shared, ["idea", "acceptance"], stage).filter(({ attention }) =>
+            attention.operation.startsWith("acceptance."),
+          )
+        : []),
       // The charte to validate (KO-703), read through the demo host.
       ...(design
         ? attentionSourcesOf(shared, ["idea", "design"], stage).filter(({ attention }) =>
@@ -223,7 +230,19 @@ export function ClientShellDemo() {
     return () => {
       live = false;
     };
-  }, [workspace.modules, shared, host, stage, locale, design]);
+  }, [workspace.modules, shared, host, stage, locale, design, trying]);
+  // Her campaign (KO-1012): the desktop's lead, steps, card and tiles, read through the demo host.
+  const [trials, setTrials] = useState<ClientTrials>(null);
+  useEffect(() => {
+    if (!trying) return;
+    let live = true;
+    void host
+      .call<{ campaign: ClientTrials }>("acceptance.clientWindow", { projectId: DEMO_PROJECT_ID })
+      .then((read) => live && setTrials(read.campaign));
+    return () => {
+      live = false;
+    };
+  }, [host, trying]);
   const modules = useMemo(
     () => [...clientDesktopModules(shared, enabled, stage), clientSettingsModule],
     [shared, enabled, stage],
@@ -254,6 +273,7 @@ export function ClientShellDemo() {
     ideaPublishedAt: stage === "idea" ? null : "2027-02-02T10:00:00Z",
     waiting,
     release,
+    trials,
   });
   const breadcrumb: Crumb[] = [
     {
@@ -264,6 +284,7 @@ export function ClientShellDemo() {
       badge: clientBadgeOf(m, stage, {
         version: stage === "validation" ? (next ? "0.2.0" : "0.1.0") : null,
         release,
+        accepted: trials?.state === "signed",
       }),
       ...(stage === "validation" ? { badgeTone: "waiting" as const } : {}),
     },
@@ -294,7 +315,9 @@ export function ClientShellDemo() {
         modules={modules}
         host={host}
         translate={translate}
-        can={(permission) => /\.(read|comment|validate|clientRead)$/.test(permission)}
+        can={(permission) =>
+          /\.(read|comment|validate|clientRead|clientTry|sign)$/.test(permission)
+        }
         happened={(event) => reached.has(event)}
         windows={windows}
         onWindowsChange={setWindows}
@@ -307,7 +330,7 @@ export function ClientShellDemo() {
         account={layers.account}
         search={layers.search}
         searchScope={m["web.devShell.crumb.project"]()}
-        appStatus={clientAppStatus(m, stage, waiting.length > 0, release)}
+        appStatus={clientAppStatus(m, stage, waiting.length > 0, release, trials)}
         clientDesktop={clientDesktop}
         koklo={(panel) => (
           <div

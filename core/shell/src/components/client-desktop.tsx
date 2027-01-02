@@ -1,7 +1,7 @@
 import { cx, Icon } from "@koklo/ui";
 import { useShellInternals } from "../shell-context.tsx";
 import { avatarToneOf, initialsOf } from "../state/people.ts";
-import type { ShellAppStatus, ShellClientDesktop } from "../types.ts";
+import type { ShellAppStatus, ShellClientDesktop, ShellWaitingItem } from "../types.ts";
 import { DesktopMenu } from "./desktop-menu.tsx";
 import { AppGrid } from "./desktop-pages.tsx";
 
@@ -66,6 +66,35 @@ function Contact({ contact }: { contact: NonNullable<ShellClientDesktop["contact
   );
 }
 
+function WaitingTile({
+  item,
+  color,
+  icon,
+}: {
+  item: ShellWaitingItem;
+  color: string | undefined;
+  icon: string | undefined;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className="ko-app-tile ko-shell-tile ko-shell-waiting__tile"
+      style={{ "--ko-tile-to": color } as never}
+    >
+      <Icon name={item.icon ?? icon ?? "chevron_right"} size={18} />
+    </span>
+  );
+}
+
+function WaitingText({ item }: { item: ShellWaitingItem }) {
+  return (
+    <span className="ko-shell-waiting__text">
+      <span className="ko-shell-waiting__title">{item.title}</span>
+      {item.detail ? <span className="ko-shell-waiting__detail">{item.detail}</span> : null}
+    </span>
+  );
+}
+
 function Waiting({ waiting }: { waiting: ShellClientDesktop["waiting"] }) {
   const { openApp, catalog } = useShellInternals();
   const { items } = waiting;
@@ -82,30 +111,34 @@ function Waiting({ waiting }: { waiting: ShellClientDesktop["waiting"] }) {
             const entry = catalog.find(item.app);
             return (
               <li key={item.id}>
-                <button
-                  type="button"
-                  className="ko-shell-waiting__item"
-                  onClick={() => openApp(item.app, item.path)}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="ko-app-tile ko-shell-tile ko-shell-waiting__tile"
-                    style={{ "--ko-tile-to": entry?.module.color } as never}
+                {item.disabled ? (
+                  // Said but not yet possible (KO-1012): read, not pressed.
+                  <div
+                    className="ko-shell-waiting__item ko-shell-waiting__item--disabled"
+                    aria-disabled="true"
                   >
-                    <Icon name={item.icon ?? entry?.app.icon ?? "chevron_right"} size={18} />
-                  </span>
-                  <span className="ko-shell-waiting__text">
-                    <span className="ko-shell-waiting__title">{item.title}</span>
-                    {item.detail ? (
-                      <span className="ko-shell-waiting__detail">{item.detail}</span>
-                    ) : null}
-                  </span>
-                  {item.action ? (
-                    <span className="ko-shell-waiting__action">{item.action}</span>
-                  ) : (
-                    <Icon name="chevron_right" directional className="ko-shell-waiting__chevron" />
-                  )}
-                </button>
+                    <WaitingTile item={item} color={entry?.module.color} icon={entry?.app.icon} />
+                    <WaitingText item={item} />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="ko-shell-waiting__item"
+                    onClick={() => openApp(item.app, item.path)}
+                  >
+                    <WaitingTile item={item} color={entry?.module.color} icon={entry?.app.icon} />
+                    <WaitingText item={item} />
+                    {item.action ? (
+                      <span className="ko-shell-waiting__action">{item.action}</span>
+                    ) : (
+                      <Icon
+                        name="chevron_right"
+                        directional
+                        className="ko-shell-waiting__chevron"
+                      />
+                    )}
+                  </button>
+                )}
               </li>
             );
           })}
@@ -158,6 +191,9 @@ export function ClientDesktopView(props: {
                   <Icon name={desktop.aside.icon} size={18} />
                   <span className="ko-shell-card__kicker-text">{desktop.aside.kicker}</span>
                 </h2>
+                {desktop.aside.figure ? (
+                  <p className="ko-shell-aside__figure">{desktop.aside.figure}</p>
+                ) : null}
                 <span className="ko-shell-aside__spacer" />
                 <p className="ko-shell-aside__title">{desktop.aside.title}</p>
                 <p className="ko-shell-aside__text">{desktop.aside.text}</p>

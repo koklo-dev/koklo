@@ -129,6 +129,11 @@ export const ClientDesktop = z.object({
        */
       versionHanded: z.boolean(),
       /**
+       * She signed the acceptance report of the current version (KO-1010): her badge reads "bientôt en ligne" until it
+       * goes live (KO-1012). Absent means not yet.
+       */
+      accepted: z.boolean().optional(),
+      /**
        * The version being prepared after one she signed (KO-608, board FinMarieCeQuiChangeBureau): its number, the
        * number of the last version she signed and whether that one is live (delivered). The one moment she is told a
        * number besides the version handed to her: "v0.2.0 · en préparation", "version 0.1.0 en ligne". Null for a first

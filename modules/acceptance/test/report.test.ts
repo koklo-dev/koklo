@@ -83,8 +83,126 @@ describe("the acceptance report, pure (KO-1009)", () => {
         title: "Votre procès-verbal est prêt à signer",
       }),
     ]);
-    expect(acceptanceAttention({ campaign: { state: "open" } }, "fr")).toEqual([]);
+    expect(acceptanceAttention({ campaign: { state: "signed" } }, "fr")).toEqual([]);
     expect(acceptanceAttention(null, "fr")).toEqual([]);
+  });
+});
+
+describe("her desktop's card while she plays (KO-1012)", () => {
+  it("asks the trials left and says the report to sign, not yet possible (FinMarieEssais)", () => {
+    const open = { state: "open", played: 7, total: 12, minutes: 3 };
+    expect(acceptanceAttention({ campaign: open }, "fr")).toEqual([
+      {
+        id: "acceptance-trials",
+        path: "/",
+        title: "Faire 5 essais sur la version de test",
+        detail: "7 faits sur 12 · 3 minutes chacun environ",
+        action: "Continuer",
+      },
+      {
+        id: "acceptance-sign",
+        title: "Signer le procès-verbal",
+        detail: "Possible quand vos 12 essais sont faits",
+        disabled: true,
+      },
+    ]);
+    expect(
+      acceptanceAttention({ campaign: { ...open, played: 11, minutes: 1 } }, "en")[0],
+    ).toMatchObject({
+      title: "Play 1 trial on the test version",
+      detail: "11 done out of 12 · about 1 minute each",
+    });
+  });
+
+  it("keeps only the report to sign, still inactive, once all are played", () => {
+    expect(
+      acceptanceAttention({ campaign: { state: "open", played: 12, total: 12 } }, "fr"),
+    ).toEqual([
+      {
+        id: "acceptance-sign",
+        title: "Signer le procès-verbal",
+        detail: "Possible quand l’équipe a préparé le procès-verbal",
+        disabled: true,
+      },
+    ]);
+  });
+});
+
+describe("what waits for the team's decision on the desktop (KO-1012, FinBureauRecette)", () => {
+  it("gives the blocking defects, then the returns to classify, oldest first, three at most", async () => {
+    const context = await withCampaign();
+    const trials = context.rows(acceptanceTrials);
+    for (const [index, row] of trials.entries()) {
+      Object.assign(row, { state: index === 0 ? "works" : "to_do" });
+    }
+    const line = (id: string, title: string, klass: string, origin: string, at: string) =>
+      context.db.insert(acceptanceReturns, {
+        id,
+        projectId: PROJECT,
+        campaignId: context.campaign.id,
+        title,
+        origin,
+        featureIds: [],
+        class: klass,
+        createdAt: new Date(at),
+      } as never);
+    await line(
+      "00000000-0000-4000-8000-000000000004",
+      "Quatrième",
+      "to_classify",
+      "review",
+      "2027-02-28T09:00:00Z",
+    );
+    await line(
+      "00000000-0000-4000-8000-000000000002",
+      "Choisir l’acompte",
+      "to_classify",
+      "trial",
+      "2027-02-27T09:00:00Z",
+    );
+    await line(
+      "00000000-0000-4000-8000-000000000001",
+      "Le rappel part à 17 h",
+      "blocking",
+      "trial",
+      "2027-02-27T10:00:00Z",
+    );
+    await line(
+      "00000000-0000-4000-8000-000000000003",
+      "Bouton trop petit",
+      "minor",
+      "review",
+      "2027-02-26T09:00:00Z",
+    );
+    await line(
+      "00000000-0000-4000-8000-000000000005",
+      "Cinquième",
+      "to_classify",
+      "review",
+      "2027-03-01T09:00:00Z",
+    );
+    const read = await runOperation(readOverview, { projectId: PROJECT }, context.ctx);
+    expect(read.decide).toEqual([
+      {
+        kind: "fix",
+        id: "00000000-0000-4000-8000-000000000001",
+        title: "Le rappel part à 17 h",
+        fromClient: true,
+      },
+      {
+        kind: "classify",
+        id: "00000000-0000-4000-8000-000000000002",
+        title: "Choisir l’acompte",
+        fromClient: true,
+      },
+      {
+        kind: "classify",
+        id: "00000000-0000-4000-8000-000000000004",
+        title: "Quatrième",
+        fromClient: false,
+      },
+    ]);
+    expect(read.trials).toEqual({ toDo: trials.length - 1, played: 1, total: trials.length });
   });
 });
 

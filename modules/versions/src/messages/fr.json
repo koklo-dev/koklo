@@ -353,5 +353,11 @@
   "versions.error.notSignedYet": "v{version} n’est pas encore signée par le client : elle ne se construit pas.",
   "versions.error.notBuilding": "v{version} n’est pas en construction : sa recette ne s’ouvre pas.",
   "versions.log.accepted": "a signé le procès-verbal de v{version} sur le commit {commit}",
-  "versions.error.notInAcceptance": "v{version} n’est pas en recette : son procès-verbal ne se signe pas."
+  "versions.error.notInAcceptance": "v{version} n’est pas en recette : son procès-verbal ne se signe pas.",
+  "versions.state.accepted": "recette signée",
+  "versions.card.checks": "{passed, plural, one {vérification passée sur {total}} other {vérifications passées sur {total}}}",
+  "versions.card.blocking": "{count, plural, one {Une anomalie bloquante reste ouverte.} other {# anomalies bloquantes restent ouvertes.}}",
+  "versions.card.trials": "{client} a fait {played, plural, one {# essai} other {# essais}} sur {total}.",
+  "versions.step.ticketsDone": "{count, plural, one {# ticket terminé} other {# tickets terminés}}",
+  "versions.step.campaign": "campagne {key}"
 }

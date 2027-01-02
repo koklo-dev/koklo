@@ -3,7 +3,9 @@ import { notesOf } from "./shell-demo-acceptance-notes.ts";
 import { reportOf } from "./shell-demo-acceptance-report.ts";
 import {
   classificationOf,
+  DEPOSIT,
   depositTrialOf,
+  REMINDER,
   reminderClassification,
   returnOf,
   returnsOf,
@@ -244,7 +246,7 @@ function proposalOf() {
 }
 
 /** `acceptance.overview` as the module answers it for the board's project. */
-function overviewOf(demo: AcceptanceDemo) {
+export function demoOverviewOf(demo: AcceptanceDemo) {
   const base = {
     version: { number: "0.1.0", state: "construction" },
     tickets: { total: 14, done: 14 },
@@ -253,7 +255,8 @@ function overviewOf(demo: AcceptanceDemo) {
     campaign: null,
     groups: [],
     totals: { passed: 0, failed: 0, toPlay: 0, total: 0 },
-    trials: { toDo: 0 },
+    trials: { toDo: 0, played: 0, total: 0 },
+    decide: [] as { kind: "fix" | "classify"; id: string; title: string; fromClient: boolean }[],
     allPlayed: false,
     client: null,
     run: null,
@@ -295,7 +298,24 @@ function overviewOf(demo: AcceptanceDemo) {
     totals: ready
       ? { passed: 96, failed: 0, toPlay: 0, total: 96 }
       : { passed: 90, failed: 1, toPlay: 5, total: 96 },
-    trials: { toDo: ready ? 0 : 5 },
+    trials: { toDo: ready ? 0 : 5, played: ready ? 12 : 7, total: 12 },
+    // What waits for the team's decision on the desktop (KO-1012, board FinBureauRecette).
+    decide: ready
+      ? []
+      : [
+          {
+            kind: "fix" as const,
+            id: REMINDER,
+            title: "Le rappel part à 17 h au lieu de 18 h",
+            fromClient: true,
+          },
+          {
+            kind: "classify" as const,
+            id: DEPOSIT,
+            title: "Choisir le montant de l’acompte",
+            fromClient: true,
+          },
+        ],
     allPlayed: ready,
     client: "Marie",
     run: { commit: "a3f9c21e5b7d", at: "2027-02-25T09:00:00.000Z", total: 120, passed: 119 },
@@ -309,7 +329,7 @@ export function withDemoAcceptance(host: ModuleHost, demo: AcceptanceDemo): Modu
     if (!operation.startsWith("acceptance.")) return next<Output>(operation, input);
     if (demo === "loading") return new Promise<Output>(() => undefined);
     if (demo === "failed") return Promise.reject(new Error("The demo cannot read the acceptance."));
-    if (operation === "acceptance.overview") return Promise.resolve(overviewOf(demo) as Output);
+    if (operation === "acceptance.overview") return Promise.resolve(demoOverviewOf(demo) as Output);
     if (operation === "acceptance.proposal") return Promise.resolve(proposalOf() as Output);
     if (operation === "acceptance.group") return Promise.resolve(rappelsOf() as Output);
     if (operation === "acceptance.feature") return Promise.resolve(depositOf() as Output);

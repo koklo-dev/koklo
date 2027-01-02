@@ -43,6 +43,7 @@ const BUILT: ProgressRead = {
     validation: "2027-02-09T10:00:00Z",
     construction: "2027-02-24",
     trials: "2027-02-25",
+    trialsEnd: null,
     live: "2027-03-04",
   },
   features: { ready: 17, total: 28 },
@@ -145,6 +146,19 @@ describe("Marie's Avancement (KO-912)", () => {
     expect(navigate).toHaveBeenCalledWith("/group/reservation");
     const results = await axe.run(view.container, { rules: { region: { enabled: false } } });
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  });
+
+  it("reads the trials' days from her campaign once it is open (KO-1012)", async () => {
+    open(() =>
+      Promise.resolve({
+        ...BUILT,
+        current: "acceptance" as const,
+        steps: { ...BUILT.steps, trials: "2027-02-25", trialsEnd: "2027-03-03" },
+      }),
+    );
+    const steps = within(await screen.findByRole("list", { name: "Les étapes de votre projet" }));
+    expect(steps.getByText("du 25 févr. au 3 mars")).toBeTruthy();
+    expect(steps.getByText("début mars")).toBeTruthy();
   });
 
   it("says everything is ready for her trials once every feature is", async () => {

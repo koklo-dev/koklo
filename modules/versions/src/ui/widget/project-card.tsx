@@ -167,13 +167,33 @@ const STATE_WORDS = {
   delivered: "versions.state.delivered",
 } as const satisfies Record<VersionState, keyof Messages>;
 
-/** What the card reads: the versions and the followed one's page, read again after a change here or elsewhere. */
-function useCard() {
+/** The Acceptance app's id: the card reads its overview by that id (Versions does not depend on the module). */
+const ACCEPTANCE_APP = "acceptance";
+
+/** What the card reads of `acceptance.overview` while the followed version is in acceptance (KO-1012). */
+export interface AcceptanceFacts {
+  readonly version: { readonly number: string } | null;
+  readonly tickets: { readonly done: number };
+  readonly campaign: { readonly key: string } | null;
+  readonly totals: { readonly passed: number; readonly total: number };
+  readonly trials: { readonly played: number; readonly total: number };
+  readonly returns: { readonly blocking: number };
+  readonly client: string | null;
+}
+
+type CardRead = { list: VersionsList; page: VersionPage; acceptance: AcceptanceFacts | null };
+
+/**
+ * What the card reads: the versions and the followed one's page, read again after a change here or elsewhere; while
+ * that version is in acceptance and the Acceptance app is on, its campaign (KO-1012), read with the very input of the
+ * app's window so that both share one read.
+ */
+function useCard(acceptanceOn: boolean) {
   const host = useModuleHost();
   const { projectId, onChanged, version } = host;
   // Shared with the other windows reading the same after a change (KO-1280).
   const shared = readOf(host);
-  const [read, setRead] = useState<{ list: VersionsList; page: VersionPage } | null>();
+  const [read, setRead] = useState<CardRead | null>();
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
   const reload = useCallback(() => {
@@ -185,13 +205,26 @@ function useCard() {
         const followed = list.followed ?? version;
         if (!followed) return null;
         const page = await shared<VersionPage>("versions.get", { projectId, version: followed });
-        return { list, page };
+        const acceptance =
+          acceptanceOn && page.version.state === "acceptance"
+            ? await shared<AcceptanceFacts>("acceptance.overview", {
+                projectId,
+                ...(version ? { versionId: version } : {}),
+              }).then(
+                (overview) =>
+                  overview.version?.number === page.version.number && overview.campaign
+                    ? overview
+                    : null,
+                () => null,
+              )
+            : null;
+        return { list, page, acceptance };
       })
       .then(
         (next) => mine === latest.current && setRead(next),
         () => mine === latest.current && setFailed(true),
       );
-  }, [shared, projectId, version]);
+  }, [shared, projectId, version, acceptanceOn]);
   useEffect(() => {
     reload();
     window.addEventListener("focus", reload);
@@ -205,7 +238,17 @@ function useCard() {
 }
 
 /** The big figure and its words: what the followed version stands at. */
-function figureOf(page: VersionPage, line: VersionLine | undefined, m: Messages) {
+function figureOf(
+  page: VersionPage,
+  line: VersionLine | undefined,
+  m: Messages,
+  acceptance: AcceptanceFacts | null,
+) {
+  // In acceptance, the checks passed (KO-1012, board FinBureauRecette: "90 vérifications passées sur 96").
+  if (acceptance) {
+    const { passed, total } = acceptance.totals;
+    return { count: passed, unit: m["versions.card.checks"]({ passed, total }) };
+  }
   if (signed(page.version.state)) {
     const count = line?.content.features ?? 0;
     return { count, unit: m["versions.card.features"]({ count }) };
@@ -221,10 +264,59 @@ function figureOf(page: VersionPage, line: VersionLine | undefined, m: Messages)
 }
 
 /**
+ * Under a step while the version is in acceptance (board FinBureauRecette, KO-1012): when the client signed its
+ * validation, the tickets done, the campaign; nothing otherwise.
+ */
+function acceptanceDetail(
+  step: VersionStep,
+  acceptance: AcceptanceFacts | null,
+  page: VersionPage,
+  m: Messages,
+  format: ReturnType<typeof useFormat>,
+): string {
+  if (!acceptance) return "";
+  if (step === "validation" && page.signature) {
+    return m["versions.step.signedOn"]({
+      date: format.date(page.signature.at, { day: "numeric", month: "short" }),
+    });
+  }
+  if (step === "construction")
+    return m["versions.step.ticketsDone"]({ count: acceptance.tickets.done });
+  if (step === "acceptance" && acceptance.campaign) {
+    return m["versions.step.campaign"]({ key: acceptance.campaign.key });
+  }
+  return "";
+}
+
+/** The blocking defects still open and the client's trials played (board FinBureauRecette, KO-1012). */
+function acceptanceSentence(acceptance: AcceptanceFacts, m: Messages, fallback: string): string {
+  const { blocking } = acceptance.returns;
+  const { played, total } = acceptance.trials;
+  return [
+    blocking > 0 ? m["versions.card.blocking"]({ count: blocking }) : "",
+    total > 0
+      ? m["versions.card.trials"]({ client: acceptance.client ?? fallback, played, total })
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
  * The six steps of the followed version (boards FinParBureauV2, FinBureauCadrage): the idea, then the version's own five.
  * Under each, what it says now: where the version starts from, what is still to frame, who has it.
  */
-function CardSteps({ page, line, m }: { page: VersionPage; line?: VersionLine; m: Messages }) {
+function CardSteps({
+  page,
+  line,
+  m,
+  acceptance,
+}: {
+  page: VersionPage;
+  line?: VersionLine;
+  m: Messages;
+  acceptance: AcceptanceFacts | null;
+}) {
   const format = useFormat();
   const { below } = placeAmong(page.version.number, page.versions);
   const ideaDone = below !== null || page.project.ideaPublishedAt !== null;
@@ -261,7 +353,7 @@ function CardSteps({ page, line, m }: { page: VersionPage; line?: VersionLine; m
           ? framingDetail(step.state)
           : step.id === "validation" && step.state === "current"
             ? m["versions.step.withClient"]({ client })
-            : "",
+            : acceptanceDetail(step.id, acceptance, page, m, format),
     })),
   ];
   return (
@@ -347,8 +439,8 @@ export default function ProjectCard({ emptyState }: WidgetProps) {
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(versionsMessages, locale), [locale]);
   const host = useModuleHost();
-  const { openApp } = useShell();
-  const { read, failed, reload } = useCard();
+  const { openApp, hasApp } = useShell();
+  const { read, failed, reload } = useCard(hasApp(ACCEPTANCE_APP));
   const follow = (number: string) =>
     void host.call("versions.follow", { projectId: host.projectId, version: number }).then(
       () => (host.changed ? host.changed() : reload()),
@@ -373,16 +465,23 @@ export default function ProjectCard({ emptyState }: WidgetProps) {
   if (read === null) {
     return <p style={{ margin: 0, color: "var(--ko-muted)" }}>{emptyState.message}</p>;
   }
-  const { list, page } = read;
+  const { list, page, acceptance } = read;
   const number = page.version.number;
   const line = list.versions.find((version) => version.number === number);
-  const figure = figureOf(page, line, m);
+  const figure = figureOf(page, line, m, acceptance);
   const current = placeAmong(number, page.versions).current;
   const beside =
     current && current.number !== number
       ? m["versions.card.beside"]({ version: current.number })
       : "";
-  const sentence = [page.version.goal, beside].filter(Boolean).join(" ");
+  // In acceptance, what still holds it back and how far the client's trials are (KO-1012).
+  const sentence = acceptance
+    ? acceptanceSentence(
+        acceptance,
+        m,
+        page.client?.firstName ?? m["versions.client.fallbackName"](),
+      )
+    : [page.version.goal, beside].filter(Boolean).join(" ");
   return (
     <>
       <WidgetTitle>
@@ -404,7 +503,7 @@ export default function ProjectCard({ emptyState }: WidgetProps) {
           m={m}
         />
       </div>
-      <CardSteps page={page} {...(line ? { line } : {})} m={m} />
+      <CardSteps page={page} {...(line ? { line } : {})} m={m} acceptance={acceptance} />
     </>
   );
 }

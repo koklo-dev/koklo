@@ -69,6 +69,8 @@ export interface ShellWaitingItem {
   readonly icon?: string;
   /** The button's text ("Relire"); a chevron when left out. */
   readonly action?: string;
+  /** Said but not yet possible (KO-1012): shown muted, without a button nor a chevron. */
+  readonly disabled?: boolean;
 }
 
 /**
@@ -102,6 +104,8 @@ export interface ShellClientDesktop {
   readonly aside?: {
     readonly icon: string;
     readonly kicker: string;
+    /** A large figure above the title ("7 sur 12", board FinMarieEssais). */
+    readonly figure?: string;
     readonly title: string;
     readonly text: string;
   };

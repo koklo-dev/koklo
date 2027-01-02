@@ -10,7 +10,7 @@ import type { VersionLine, VersionsList } from "../src/ui/app/list.ts";
 import ProjectCard from "../src/ui/widget/project-card.tsx";
 
 let current: ModuleHost;
-const shell = { openApp: vi.fn(), openPanel: vi.fn() };
+const shell = { openApp: vi.fn(), openPanel: vi.fn(), hasApp: vi.fn((_key: string) => false) };
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
@@ -20,6 +20,7 @@ vi.mock("@koklo/shell", async (importOriginal) => ({
 afterEach(() => {
   cleanup();
   shell.openApp.mockClear();
+  shell.hasApp.mockImplementation(() => false);
 });
 
 type State = VersionLine["state"];
@@ -95,6 +96,7 @@ function open(
     list?: () => Promise<VersionsList>;
     page?: (version: string) => Promise<VersionPage>;
     follow?: (version: string) => Promise<unknown>;
+    acceptance?: () => Promise<unknown>;
   } = {},
   version: string | null = "0.2.0",
 ) {
@@ -106,6 +108,7 @@ function open(
       return (answers.follow ?? (async (v) => ({ version: v, current: false })))(
         input.version ?? "",
       );
+    if (operation === "acceptance.overview" && answers.acceptance) return answers.acceptance();
     return Promise.reject(new Error(operation));
   });
   const changed = vi.fn();
@@ -214,5 +217,109 @@ describe("the project card follows the desktop's version (KO-603, board FinParBu
   it("shows its empty state for a project with no version", async () => {
     open({ list: async () => ({ ...LIST, versions: [], followed: null }) }, null);
     expect(await screen.findByText("Ce projet n’a pas encore de version.")).toBeDefined();
+  });
+});
+
+/** v0.1.0 in acceptance, signed by Marie on 9 February (board FinBureauRecette). */
+function acceptancePage(): VersionPage {
+  const page = pageOf("0.1.0") as unknown as Record<string, unknown>;
+  return {
+    ...page,
+    version: { ...(page.version as object), state: "acceptance" },
+    steps: ["framing", "validation", "construction", "acceptance", "delivery"].map((id, index) => ({
+      id,
+      state: (["done", "done", "done", "current", "todo"] as const)[index],
+    })),
+    signature: { at: "2027-02-09T10:00:00Z", by: "Marie Lefèvre" },
+  } as unknown as VersionPage;
+}
+
+const ACCEPTANCE = {
+  version: { number: "0.1.0" },
+  tickets: { done: 14 },
+  campaign: { key: "R-1" },
+  totals: { passed: 90, total: 96 },
+  trials: { played: 7, total: 12 },
+  returns: { blocking: 1 },
+  client: "Marie",
+};
+
+describe("the project card at the acceptance (KO-1012, board FinBureauRecette)", () => {
+  const inAcceptance = {
+    ...LIST,
+    versions: [line("0.1.0", "acceptance", 0, true)],
+    followed: "0.1.0",
+  };
+
+  it("counts the checks passed, says the blocking defect and her trials, and names the campaign", async () => {
+    shell.hasApp.mockImplementation((key) => key === "acceptance");
+    const { call } = open(
+      {
+        list: async () => inAcceptance,
+        page: async () => acceptancePage(),
+        acceptance: async () => ACCEPTANCE,
+      },
+      "0.1.0",
+    );
+    expect(await screen.findByText("vérifications passées sur 96")).toBeDefined();
+    expect(screen.getByText("90")).toBeDefined();
+    expect(
+      screen.getByText("Une anomalie bloquante reste ouverte. Marie a fait 7 essais sur 12."),
+    ).toBeDefined();
+    // Read with the very input of the Acceptance window: one read for both.
+    expect(call).toHaveBeenCalledWith("acceptance.overview", {
+      projectId: "p1",
+      versionId: "0.1.0",
+    });
+    const steps = screen.getByRole("list", { name: "Étapes de v0.1.0" });
+    expect(within(steps).getByText("signée le 9 févr.")).toBeDefined();
+    expect(within(steps).getByText("14 tickets terminés")).toBeDefined();
+    expect(within(steps).getByText("campagne R-1")).toBeDefined();
+  });
+
+  it("keeps the features without the app, before a campaign, or when the overview fails", async () => {
+    open({ list: async () => inAcceptance, page: async () => acceptancePage() }, "0.1.0");
+    expect(await screen.findByText("fonctionnalités")).toBeDefined();
+    cleanup();
+    shell.hasApp.mockImplementation((key) => key === "acceptance");
+    open(
+      {
+        list: async () => inAcceptance,
+        page: async () => acceptancePage(),
+        acceptance: async () => ({ ...ACCEPTANCE, campaign: null }),
+      },
+      "0.1.0",
+    );
+    expect(await screen.findByText("fonctionnalités")).toBeDefined();
+    cleanup();
+    open(
+      {
+        list: async () => inAcceptance,
+        page: async () => acceptancePage(),
+        acceptance: async () => {
+          throw new Error("down");
+        },
+      },
+      "0.1.0",
+    );
+    expect(await screen.findByText("fonctionnalités")).toBeDefined();
+  });
+
+  it("leaves out the trials before she played any, and says several blocking defects", async () => {
+    shell.hasApp.mockImplementation((key) => key === "acceptance");
+    open(
+      {
+        list: async () => inAcceptance,
+        page: async () => acceptancePage(),
+        acceptance: async () => ({
+          ...ACCEPTANCE,
+          client: null,
+          trials: { played: 0, total: 0 },
+          returns: { blocking: 2 },
+        }),
+      },
+      "0.1.0",
+    );
+    expect(await screen.findByText("2 anomalies bloquantes restent ouvertes.")).toBeDefined();
   });
 });

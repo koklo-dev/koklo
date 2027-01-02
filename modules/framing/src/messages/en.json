@@ -96,5 +96,9 @@
   "framing.decide.detail": "Versions › v{version} · {count, plural, one {# deliverable frozen} other {# deliverables frozen}}",
   "framing.decide.theClient": "your client",
   "framing.decide.frame": "{count, plural, one {Frame the element of v{version}} other {Frame the # elements of v{version}}}",
-  "framing.decide.frameDetail": "Framing › Functional · {features}"
+  "framing.decide.frameDetail": "Framing › Functional · {features}",
+  "framing.decide.fixDefect": "Fix the blocking defect",
+  "framing.decide.classify": "Classify {client}’s request",
+  "framing.decide.classifyTeam": "Classify an acceptance return",
+  "framing.decide.acceptanceDetail": "Acceptance › Returns · {title}"
 }

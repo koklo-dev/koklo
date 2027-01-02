@@ -13,6 +13,7 @@ import {
 import { classify, proposeClass } from "./src/operations/classify.ts";
 import { readClientNotes } from "./src/operations/client-notes.ts";
 import { markWorks, readTrials } from "./src/operations/client-trials.ts";
+import { readClientWindow } from "./src/operations/client-window.ts";
 import { editNotes, readNotes, writeNotes } from "./src/operations/notes.ts";
 import { openCampaign } from "./src/operations/open.ts";
 import { readOverview } from "./src/operations/overview.ts";
@@ -70,6 +71,7 @@ export {
 export { acceptanceMessages } from "./src/messages.ts";
 export type { ClientNotesRead } from "./src/operations/client-notes.ts";
 export type { TrialsRead } from "./src/operations/client-trials.ts";
+export type { ClientWindowRead } from "./src/operations/client-window.ts";
 export type { NotesRead } from "./src/operations/notes.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
 export type { FeatureRead, GroupRead } from "./src/operations/pages.ts";
@@ -153,6 +155,7 @@ export const acceptance = defineModule({
     withdrawReport,
     readClientReport,
     sign,
+    readClientWindow,
   ],
   // A defect's ticket done closes its return and sends her trial back to replay (KO-1007).
   subscriptions: [closeFixedReturn],
@@ -223,10 +226,11 @@ export const acceptance = defineModule({
         permission: "acceptance.clientRead",
         order: 30,
         stage: "acceptance",
-        // The desktop's "waiting for your opinion" card: the report sent for her signature (KO-1009).
+        // The desktop's "waiting for your opinion" card: the trials left and the report to sign (KO-1009, KO-1012),
+        // read from the small `acceptance.clientWindow`; a Viewer, who neither plays nor signs, is not asked.
         attention: {
-          operation: "acceptance.trials",
-          permission: "acceptance.sign",
+          operation: "acceptance.clientWindow",
+          permission: "acceptance.clientTry",
           load: () => import("./src/ui/client/attention.ts"),
         },
         waiting: {

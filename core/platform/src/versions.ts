@@ -297,12 +297,18 @@ export const versionOperationSpecs = {
   list: {
     id: "versions.list",
     summary:
-      "Lists a project's versions by number, each with its title, goal, state and content (elements planned for it, features of its content, deliverables frozen for it); `current` marks the one being worked on (the lowest the client has not signed). Also gives the version the person's desktop follows (`followed`, KO-603), the count of elements planned for no version (`later`, the ideas kept for later), the number Koklo proposes for a new version (`proposed`, the minor after the highest), the first name of the client who validates, and whether the person may open a version (`canManage`).",
+      "Lists a project's versions by number, each with its title, goal, state, content (elements planned for it, features of its content, deliverables frozen for it) and whether the client signed its acceptance report (`accepted`); `current` marks the one being worked on (the lowest the client has not signed). Also gives the version the person's desktop follows (`followed`, KO-603), the count of elements planned for no version (`later`, the ideas kept for later), the number Koklo proposes for a new version (`proposed`, the minor after the highest), the first name of the client who validates, and whether the person may open a version (`canManage`).",
     permission: "versions.read",
     effect: "read",
     input: z.object({ projectId: z.uuid() }),
     output: z.object({
-      versions: z.array(ProjectVersion.extend({ content: VersionContent })),
+      versions: z.array(
+        ProjectVersion.extend({
+          content: VersionContent,
+          /** The client signed its acceptance report (KO-1010): the badge reads "recette signée" (KO-1012). */
+          accepted: z.boolean().optional(),
+        }),
+      ),
       /** Elements planned for no version: "Plus tard". */
       later: z.number().int(),
       /** `0.4.0`: the number `versions.create` takes when none is given. */

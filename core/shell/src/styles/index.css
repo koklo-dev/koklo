@@ -514,7 +514,7 @@ button.ko-shell-crumb-badge--waiting:hover {
 
 /* The line under an app's tile: where the app stands in the project (KO-107). */
 .ko-shell-grid__status {
-  max-inline-size: 110px;
+  max-inline-size: 120px;
   font-size: 13px;
   line-height: 1.3;
   color: var(--ko-muted);
@@ -2360,6 +2360,15 @@ a.ko-shell-sync__label:hover {
   background: var(--ko-hover);
 }
 
+/* Said but not yet possible (KO-1012): no hover, the title in the muted ink (no opacity, contrast kept). */
+.ko-shell-waiting__item--disabled:hover {
+  background: transparent;
+}
+
+.ko-shell-waiting__item--disabled .ko-shell-waiting__title {
+  color: var(--ko-muted);
+}
+
 .ko-shell-waiting__tile {
   display: inline-flex;
   flex: 0 0 auto;
@@ -2424,6 +2433,15 @@ a.ko-shell-sync__label:hover {
 
 .ko-shell-aside__spacer {
   flex: 1;
+}
+
+.ko-shell-aside__figure {
+  margin: 8px 0 0;
+  font-size: 40px;
+  font-weight: var(--ko-weight-semibold);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .ko-shell-aside__title {

@@ -68,6 +68,7 @@ export function demoProgress() {
       validation: "2027-02-09T10:00:00.000Z",
       construction: "2027-02-24",
       trials: "2027-02-25",
+      trialsEnd: null,
       live: "2027-03-04",
     },
     features: {

@@ -25,7 +25,8 @@ export type DemoVersions =
   | "all"
   | "desk"
   | "signed"
-  | "changes";
+  | "changes"
+  | "recette";
 
 const DEMO_STATES: readonly DemoVersions[] = [
   "ready",
@@ -36,6 +37,7 @@ const DEMO_STATES: readonly DemoVersions[] = [
   "desk",
   "signed",
   "changes",
+  "recette",
 ];
 
 /** `?versions=` as the demo reads it; null leaves the demo's stand-in in place. */
@@ -197,6 +199,11 @@ const DESK: readonly DemoLine[] = ALL.map((line) =>
     : line,
 );
 
+/** The versions of `?versions=recette` (board FinBureauRecette, KO-1012): v0.1.0 in acceptance, campaign R-1 open. */
+const RECETTE: readonly DemoLine[] = DESK.map((line) =>
+  line.number === "0.1.0" ? { ...line, state: "acceptance" } : line,
+);
+
 /** The versions of `?versions=signed` (board FinVersionsSignee): v0.1.0 signed by Marie, so v0.2.0 is the current one. */
 const SIGNED: readonly DemoLine[] = ALL.map((line) =>
   line.number === "0.1.0" ? { ...line, state: "validated" } : line,
@@ -355,6 +362,7 @@ const STEP_INDEX: Readonly<Record<string, number>> = {
   framing: 0,
   with_client: 1,
   construction: 2,
+  acceptance: 3,
 };
 
 /** The page of a version of `?versions=signed`: v0.1.0 signed by Marie (FinVersionsSignee), the others beside it. */
@@ -398,6 +406,8 @@ function deskPage(lines: ReturnType<typeof list>, asked: string | undefined) {
       state: index < at ? "done" : index === at ? "current" : "todo",
     })),
     framing: framed ? base.framing : { frozen: 0, total: 6, frozenAt: null },
+    // In acceptance (`?versions=recette`), Marie's signature of 9 February says when its validation ended (KO-1012).
+    ...(line?.state === "acceptance" ? { signature: SIGNATURE } : {}),
   };
 }
 
@@ -510,18 +520,20 @@ function list(state: DemoVersions, sent: boolean, opened: readonly DemoLine[], f
           ? [...SIGNED, ...opened]
           : state === "desk"
             ? [...DESK, ...opened]
-            : [
-                {
-                  number: "0.1.0",
-                  state: first,
-                  content: { planned: 28, features: 28, deliverables: 6 },
-                },
-                {
-                  number: "0.2.0",
-                  state: "framing",
-                  content: { planned: 2, features: 30, deliverables: 0 },
-                },
-              ];
+            : state === "recette"
+              ? [...RECETTE, ...opened]
+              : [
+                  {
+                    number: "0.1.0",
+                    state: first,
+                    content: { planned: 28, features: 28, deliverables: 6 },
+                  },
+                  {
+                    number: "0.2.0",
+                    state: "framing",
+                    content: { planned: 2, features: 30, deliverables: 0 },
+                  },
+                ];
   const highest = lines.at(-1)?.number.split(".").map(Number) ?? [0, 0, 0];
   // Once v0.1.0 is signed, the current version is the lowest unsigned one: v0.2.0.
   const current = lines.find((line) => line.state !== "validated")?.number;
@@ -563,7 +575,8 @@ export interface DemoFollow {
 }
 
 /** `versions.list` of `?versions=desk`, as the badge's menu and the Versions tile read it in the demo. */
-export const deskVersionsOf = (followed: string) => list("desk", false, [], followed);
+export const deskVersionsOf = (followed: string, state: "desk" | "recette" = "desk") =>
+  list(state, false, [], followed);
 
 /** The host given, answering the Versions module's operations from the demo. */
 export function withDemoVersions(
@@ -579,15 +592,17 @@ export function withDemoVersions(
   const opened: DemoLine[] = [];
   return {
     ...host,
-    ...(state === "desk" || state === "changes" ? { version: followed } : {}),
+    ...(state === "desk" || state === "changes" || state === "recette"
+      ? { version: followed }
+      : {}),
     call: <Output>(operation: string, input: unknown) => {
       if (operation === "versions.list")
         return Promise.resolve(list(state, sent, opened, followed) as Output);
-      if (state === "desk" && operation === "framing.overview") {
+      if ((state === "desk" || state === "recette") && operation === "framing.overview") {
         const asked = (input as { version?: string }).version;
         return Promise.resolve(deskOverview(asked) as Output);
       }
-      if (operation === "versions.get" && state === "desk") {
+      if (operation === "versions.get" && (state === "desk" || state === "recette")) {
         const asked = (input as { version?: string }).version;
         return Promise.resolve(deskPage(list(state, sent, opened, followed), asked) as Output);
       }
@@ -615,7 +630,11 @@ export function withDemoVersions(
       if (operation === "versions.elements") {
         const asked = (input as { version: string | null }).version;
         const elements =
-          state === "all" || state === "desk" || state === "signed" || state === "changes"
+          state === "all" ||
+          state === "desk" ||
+          state === "recette" ||
+          state === "signed" ||
+          state === "changes"
             ? (ELEMENTS[asked ?? "later"] ?? [])
             : [];
         return Promise.resolve({ version: asked, elements } as Output);
