@@ -39,8 +39,22 @@ sprint's dates (`Du 10 au 17 févr.`), its tickets done out of all with a bar (g
 `Terminé` once all its tickets are done, `À venir` before its first day, else `En cours`; `1–2 sur 2` below, the pager
 past 10 sprints; on a phone its rows stack. The search (`/` jumps to it, Escape clears it) finds the version's tickets by
 number (`TK-11` lists TK-110 to TK-114) or title, accents and case aside, and lists them in place of the page;
-`tickets.search` is also the module's search ⌘K. A ticket's page (KO-905) and a sprint's (KO-904) are not built yet:
-their rows open nothing until then, and a ⌘K result opens the sprints.
+`tickets.search` is also the module's search ⌘K. A sprint's row, and its line in the sidebar, open the sprint's page;
+a ticket's page (KO-905) is not built yet: the waiting rows open nothing until then, and a ⌘K result opens the sprints.
+
+A sprint's page (KO-904, boards `FinTicketsSprint`, `FinTicketsListe`, `FinTicketsSombre`, link
+`/p/$projectId/tickets/sprint/2`) reads `Sprint 2`, its days and its tickets done (`Du 18 au 24 févr. · 2 sur 7
+terminés`), the switch `Colonnes` / `Liste` (kept in the browser for the next opening) and a search that filters the
+sprint's tickets in place. `Colonnes` shows `À faire`, `En cours`, `À relire` and `Terminé` with their counts; a card
+gives the ticket's number, the robot when an agent works on it, its person's avatar, its title, its features and screen
+(`2 fonctionnalités · S-06 Paiement de l’acompte`), and the blocked line in red. `Liste` gives the number, the ticket,
+the person's first name, the version and the state's chip, 10 a page. Those who may manage tickets (`tickets.manage`)
+drag a card between and inside the columns, or use its menu (keyboard-reachable): move it to another column, change its
+sprint, give it to a member, flag it blocked with a reason of at most 120 characters, clear the flag. A blocked ticket
+stays blocked when it moves. Marking a ticket done by hand while its pull request is open asks first (the pull request
+is stored with KO-907). Every change is shown at once, written, then emits `tickets.changed` so the other windows read
+again; a refused change puts the ticket back and says why. On a phone, one column at a time with a column picker. A
+card opens nothing until the ticket's page (KO-905).
 
 In Versions, the signed version's card shows `Générer les tickets` to those who may create them (`tickets.manage`)
 while the version has no tickets, where the Tickets app is on; it opens the app on the breakdown. Once the tickets
@@ -73,19 +87,27 @@ reason, not a state.
 
 ## Operations
 
-| Operation                  | Effect | Permission       | What it does                                                                                                          |
-| -------------------------- | ------ | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `tickets.overview`         | read   | `tickets.read`   | the version followed, whether it is broken down, the tickets proposed, its sprints with counts, the agents at work    |
-| `tickets.proposeBreakdown` | write  | `tickets.manage` | computes the breakdown (one ticket per validated screen, at most 3 features, sprints of 7), Koklo names it, stores it |
-| `tickets.breakdown`        | read   | `tickets.read`   | who signed the version, whether its tickets exist, the proposal waiting with the keys its tickets will take           |
-| `tickets.create`           | write  | `tickets.manage` | creates the sprints and the tickets of the proposal (`TK-101`…), once, and moves the version to construction          |
-| `tickets.sprints`          | read   | `tickets.read`   | the signature's day, the sprints with their counts and state, the tickets waiting for a person and why                |
-| `tickets.search`           | read   | `tickets.read`   | the version's tickets by number or title (the Sprints page's results, and search ⌘K)                                  |
+| Operation                  | Effect | Permission       | What it does                                                                                                             |
+| -------------------------- | ------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `tickets.overview`         | read   | `tickets.read`   | the version followed, whether it is broken down, the tickets proposed, its sprints with counts, the agents at work       |
+| `tickets.proposeBreakdown` | write  | `tickets.manage` | computes the breakdown (one ticket per validated screen, at most 3 features, sprints of 7), Koklo names it, stores it    |
+| `tickets.breakdown`        | read   | `tickets.read`   | who signed the version, whether its tickets exist, the proposal waiting with the keys its tickets will take              |
+| `tickets.create`           | write  | `tickets.manage` | creates the sprints and the tickets of the proposal (`TK-101`…), once, and moves the version to construction             |
+| `tickets.sprints`          | read   | `tickets.read`   | the signature's day, the sprints with their counts and state, the tickets waiting for a person and why                   |
+| `tickets.search`           | read   | `tickets.read`   | the version's tickets by number or title (the Sprints page's results, and search ⌘K)                                     |
+| `tickets.sprint`           | read   | `tickets.read`   | one sprint's board: its tickets with their column, place, person, screen and blocked reason, the members to give them to |
+| `tickets.move`             | write  | `tickets.manage` | moves a ticket to another column, place or sprint; entering `done` dates it, leaving it clears the date                  |
+| `tickets.assign`           | write  | `tickets.manage` | gives a ticket to a member of the project, or to no one                                                                  |
+| `tickets.block`            | write  | `tickets.manage` | flags a ticket blocked with its reason (1 to 120 characters); the ticket keeps its column                                |
+| `tickets.unblock`          | write  | `tickets.manage` | clears the blocked flag and its reason                                                                                   |
 
 ## Screens
 
-| Board                 | Demo state         | What                                                                      |
-| --------------------- | ------------------ | ------------------------------------------------------------------------- |
-| `FinTicketsDecoupage` | `ticketsDecoupage` | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets |
-| `FinTickets`          | `ticketsSprints`   | the sidebar, what needs a look now, the sprints' table and the search     |
-| `FinVersionsSignee`   | `versionsSigned`   | `Générer les tickets` on the signed card                                  |
+| Board                 | Demo state          | What                                                                      |
+| --------------------- | ------------------- | ------------------------------------------------------------------------- |
+| `FinTicketsDecoupage` | `ticketsDecoupage`  | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets |
+| `FinTickets`          | `ticketsSprints`    | the sidebar, what needs a look now, the sprints' table and the search     |
+| `FinVersionsSignee`   | `versionsSigned`    | `Générer les tickets` on the signed card                                  |
+| `FinTicketsSprint`    | `ticketsSprint`     | sprint 2 in columns: the counts, the cards, the robot, the blocked line   |
+| `FinTicketsListe`     | `ticketsSprintList` | sprint 2 as a list with the state's chips                                 |
+| `FinTicketsSombre`    | `ticketsSprintDark` | sprint 2 in columns, dark                                                 |
