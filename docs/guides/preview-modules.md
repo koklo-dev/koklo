@@ -4,10 +4,10 @@
 are **preview modules**: they are off unless the instance lists them.
 
 ```bash
-KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,technical,architecture
+KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,technical,architecture,tickets
 ```
 
-- Accepted names: `framing`, `functional`, `review`, `versions` (v0.2.0), `design` (sprint 7), `mockups` (sprint 8), `data`, `technical` and `architecture` (sprint 13). Anything else stops the process with a configuration error.
+- Accepted names: `framing`, `functional`, `review`, `versions` (v0.2.0), `design` (sprint 7), `mockups` (sprint 8), `data`, `technical` and `architecture` (sprint 13), `tickets` (sprint 9). Anything else stops the process with a configuration error.
 - A preview module that is not listed serves no operation on any door (screen, MCP, Koklo agent) and shows no app on
   the desktop. The screen reads the list from `/api/config`.
 - `versions.list` and `versions.create` are served while `framing` is listed. With `versions` listed too, the Versions
@@ -59,6 +59,11 @@ KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,tec
   the framing's own page, and the sync leaves the repository's `architecture/` alone. Product and client spaces hold
   the module (migration `0038_architecture-in-spaces`): the team's roles have `architecture.read` and
   `architecture.write`, the client's `architecture.clientRead` alone.
+- The Tickets app (KO-901) breaks a version signed in Versions down, one ticket per screen of the Design: `tickets`
+  without `versions` or `design` is a configuration error. With `tickets` off, its operations (`tickets.*`) are not
+  served, no Tickets tile is on the dock, and the signed version's card in Versions shows no `Générer les tickets`.
+  Product spaces hold the module since the platform's roles (migration `0002_legacy_roles_to_spaces`): the team's
+  roles have `tickets.read`, and `tickets.manage` but for the Designer; the client's roles never hold them.
 - The three engine deliverables are described in the [deliverable format](deliverable-format.md) guide. The
   deliverables journey (`e2e/playwright.deliverables.config.ts`, KO-1312) turns on `framing`, `functional`, `review`,
   `versions`, `data` and `technical`; the `/dev/shell` demo shows them with `deliverables=fige` (its boards
