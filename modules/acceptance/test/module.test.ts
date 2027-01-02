@@ -100,8 +100,30 @@ describe("the Acceptance module (KO-1001)", () => {
       ["acceptance.group", "acceptance.read", "read"],
       ["acceptance.feature", "acceptance.read", "read"],
       ["acceptance.search", "acceptance.read", "read"],
+      ["acceptance.trials", "acceptance.clientRead", "read"],
+      ["acceptance.markWorks", "acceptance.clientTry", "write"],
     ]);
     expect(Object.keys(acceptance.events ?? {})).toEqual(["acceptance.changed"]);
+  });
+
+  it("gives the client her Vos essais, in place of the coming-up app, from the acceptance stage (KO-1005)", () => {
+    const client = acceptance.apps[0]?.client;
+    expect(client).toMatchObject({
+      title: "acceptance.client.title",
+      subtitle: "acceptance.client.subtitle",
+      icon: "rocket_launch",
+      permission: "acceptance.clientRead",
+      stage: "acceptance",
+      dynamicSidebar: true,
+    });
+    expect(client?.routes.map((route) => route.path)).toEqual([
+      "/",
+      "/group/$group",
+      "/group/$group/$trial",
+    ]);
+    expect(
+      acceptance.operations.filter((operation) => operation.humanOnly).map((op) => op.id),
+    ).toEqual(["acceptance.markWorks"]);
   });
 
   it("gives read and comment to the agency, manage to all but the Designer, the client's verbs to the client only", () => {

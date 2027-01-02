@@ -20560,10 +20560,23 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): Marie's Vos essais by KO-1005.",
       "ticket": "KO-1005",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "client-trials",
+      "regions": [
+        {"name": "top bar, Koklo mark and project", "x": 20, "y": 16, "width": 195, "height": 44, "status": "compared"},
+        {"name": "top bar, badge and crumb", "x": 226, "y": 16, "width": 312, "height": 44, "status": "drift", "ticket": "KO-306", "reason": "the badge says \"à essayer\" without the version: the client side is told no version number (ADR 0003), as on her other boards"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Vos essais: Vue d’ensemble and the groups with their trials played", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window trail and lights", "x": 288, "y": 76, "width": 1132, "height": 66, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 528, "y": 812, "width": 384, "height": 72, "status": "drift", "ticket": "KO-306", "reason": "the open-book glyph of Votre projet differs and the tiles after the separator sit about 1px right of the board; the dock is the shared one, not changed here"},
+        {"name": "title Vos essais, until when and the trials done", "x": 325, "y": 176, "width": 560, "height": 66, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the test version and Ouvrir", "x": 329, "y": 257, "width": 881, "height": 70, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Ce que fera votre site and the groups with their trials played", "x": 329, "y": 340, "width": 881, "height": 330, "status": "drift", "ticket": "KO-1300", "reason": "the shared Table draws its head on the chip's tone where the boards' engine tables use the sunken one, and its rows' lines and words land a pixel from the board's (the one-window rule's shift applied); the columns, the words and the states are the board's. KO-1300 lines the table up"},
+        {"name": "range 1–6 sur 6", "x": 329, "y": 676, "width": 120, "height": 20, "status": "drift", "ticket": "KO-1300", "reason": "the range sits a few pixels off the board's under the table (the one-window rule's shift applied); KO-1300 lines it up with the table"}
+      ]
     },
     "FinMarieEssaisGroupe": {
       "title": "Marie · les essais d’un groupe",
@@ -20572,10 +20585,24 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): Marie's Vos essais by KO-1005.",
       "ticket": "KO-1005",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "client-trials-group",
+      "regions": [
+        {"name": "top bar, Koklo mark and project", "x": 20, "y": 16, "width": 195, "height": 44, "status": "compared"},
+        {"name": "top bar, badge and crumb", "x": 226, "y": 16, "width": 312, "height": 44, "status": "drift", "ticket": "KO-306", "reason": "the badge says \"à essayer\" without the version: the client side is told no version number (ADR 0003), as on her other boards"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Vos essais: Vue d’ensemble and the groups with their trials played", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window trail and lights", "x": 288, "y": 76, "width": 1132, "height": 66, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 528, "y": 812, "width": 384, "height": 72, "status": "drift", "ticket": "KO-306", "reason": "the open-book glyph of Votre projet differs and the tiles after the separator sit about 1px right of the board; the dock is the shared one, not changed here"},
+        {"name": "back, title and lead", "x": 329, "y": 176, "width": 520, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the trials' table, their titles and minutes", "x": 329, "y": 255, "width": 620, "height": 162, "status": "drift", "ticket": "KO-1300", "reason": "the shared Table draws its head on the chip's tone where the boards' engine tables use the sunken one, and its rows' lines and words land a pixel from the board's (the one-window rule's shift applied); the columns, the words and the states are the board's. KO-1300 lines the table up"},
+        {"name": "the trials' table, their states and the chevrons", "x": 950, "y": 255, "width": 430, "height": 162, "status": "drift", "ticket": "full-width-rule", "reason": "rule \"full width\" (docs/guides/ux-rules.md): the page takes the window's whole width, which starts 20 px further left with the sidebar inside the window; the board stops the table 20 px short, so these columns stand a few pixels apart from the board's"},
+        {"name": "range 1–2 sur 2", "x": 329, "y": 438, "width": 120, "height": 24, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "pages", "x": 1240, "y": 428, "width": 142, "height": 44, "status": "compared"}
+      ]
     },
     "FinMarieEssai": {
       "title": "Marie · un essai",
@@ -20584,10 +20611,26 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): Marie's Vos essais by KO-1005.",
       "ticket": "KO-1005",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "client-trial",
+      "regions": [
+        {"name": "top bar, Koklo mark and project", "x": 20, "y": 16, "width": 195, "height": 44, "status": "compared"},
+        {"name": "top bar, badge and crumb", "x": 226, "y": 16, "width": 312, "height": 44, "status": "drift", "ticket": "KO-306", "reason": "the badge says \"à essayer\" without the version: the client side is told no version number (ADR 0003), as on her other boards"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Vos essais: Vue d’ensemble and the groups with their trials played", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window trail and lights", "x": 288, "y": 76, "width": 1132, "height": 66, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 528, "y": 812, "width": 384, "height": 72, "status": "drift", "ticket": "KO-306", "reason": "the open-book glyph of Votre projet differs and the tiles after the separator sit about 1px right of the board; the dock is the shared one, not changed here"},
+        {"name": "back and the trial's place in its group", "x": 329, "y": 172, "width": 420, "height": 44, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "previous and next", "x": 1115, "y": 172, "width": 98, "height": 44, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title and minutes", "x": 325, "y": 232, "width": 600, "height": 80, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Comment faire and its three steps", "x": 329, "y": 326, "width": 881, "height": 174, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Ce qui doit se passer and its lines", "x": 329, "y": 514, "width": 600, "height": 90, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Ça marche and Ça ne marche pas", "x": 329, "y": 614, "width": 304, "height": 46, "status": "drift", "ticket": "KO-1006", "reason": "Ça ne marche pas shows disabled until its dialog (KO-1006); Ça marche is the board's"},
+        {"name": "Un mot pas clair ?", "x": 1040, "y": 620, "width": 170, "height": 34, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
+      ]
     },
     "FinMarieEssaiRetour": {
       "title": "Marie · « Ça ne marche pas »",
@@ -20656,10 +20699,23 @@
       "source": "engine",
       "variants": ["dark"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): Marie's Vos essais by KO-1005.",
       "ticket": "KO-1005",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "client-trials-dark",
+      "regions": [
+        {"name": "top bar, Koklo mark and project", "x": 20, "y": 16, "width": 195, "height": 44, "status": "compared"},
+        {"name": "top bar, badge and crumb", "x": 226, "y": 16, "width": 312, "height": 44, "status": "drift", "ticket": "KO-306", "reason": "the badge says \"à essayer\" without the version: the client side is told no version number (ADR 0003), as on her other boards"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Vos essais: Vue d’ensemble and the groups with their trials played", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window trail and lights", "x": 288, "y": 76, "width": 1132, "height": 66, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 528, "y": 812, "width": 384, "height": 72, "status": "drift", "ticket": "KO-306", "reason": "the open-book glyph of Votre projet differs and the tiles after the separator sit about 1px right of the board; the dock is the shared one, not changed here"},
+        {"name": "title Vos essais, until when and the trials done", "x": 325, "y": 176, "width": 560, "height": 66, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the test version and Ouvrir", "x": 329, "y": 257, "width": 881, "height": 70, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Ce que fera votre site and the groups with their trials played", "x": 329, "y": 340, "width": 881, "height": 330, "status": "drift", "ticket": "KO-1300", "reason": "the shared Table draws its head on the chip's tone where the boards' engine tables use the sunken one, and its rows' lines and words land a pixel from the board's (the one-window rule's shift applied); the columns, the words and the states are the board's. KO-1300 lines the table up"},
+        {"name": "range 1–6 sur 6", "x": 329, "y": 676, "width": 120, "height": 20, "status": "drift", "ticket": "KO-1300", "reason": "the range sits a few pixels off the board's under the table (the one-window rule's shift applied); KO-1300 lines it up with the table"}
+      ]
     }
   }
 }

@@ -26,6 +26,7 @@ import {
 import { clientDesignDemoOf, withDemoClientDesign } from "./shell-demo-client-design.ts";
 import { withDemoProgress } from "./shell-demo-client-progress.ts";
 import { withDemoClientSpec } from "./shell-demo-client-spec.ts";
+import { withDemoTrials } from "./shell-demo-client-trials.ts";
 import {
   DELIVERABLE_MODULES,
   useDeliverablesDemo,
@@ -126,6 +127,11 @@ export function ClientShellDemo() {
   const ticketsModule = building
     ? preview.modules.find((module) => module.id === "tickets")
     : undefined;
+  // From the acceptance on, her `Vos essais` is the Acceptance module's shared view (KO-1005, boards FinMarieEssais*).
+  const trying = stage === "acceptance";
+  const acceptanceModule = trying
+    ? preview.modules.find((module) => module.id === "acceptance")
+    : undefined;
   const shared = useMemo(
     () => [
       ...workspace.modules,
@@ -133,8 +139,16 @@ export function ClientShellDemo() {
       ...(designModule ? [designModule] : []),
       ...deliverableModules,
       ...(ticketsModule ? [ticketsModule] : []),
+      ...(acceptanceModule ? [acceptanceModule] : []),
     ],
-    [workspace.modules, functional, designModule, deliverableModules, ticketsModule],
+    [
+      workspace.modules,
+      functional,
+      designModule,
+      deliverableModules,
+      ticketsModule,
+      acceptanceModule,
+    ],
   );
   const enabled = useMemo(
     () => [
@@ -143,29 +157,32 @@ export function ClientShellDemo() {
       ...(design ? ["design"] : []),
       ...deliverableModules.map((module) => module.id),
       ...(building ? ["tickets"] : []),
+      ...(trying ? ["acceptance"] : []),
     ],
-    [design, deliverableModules, building],
+    [design, deliverableModules, building, trying],
   );
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
   const host = useMemo(
     () =>
-      withDemoProgress(
-        withDemoDeliverables(
-          withDemoClientDesign(
-            withDemoClientSpec(
-              demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
-              query().get("spec") === "signable"
-                ? "signable"
-                : query().get("spec") === "signed"
-                  ? "signed"
-                  : next
-                    ? "next"
-                    : null,
+      withDemoTrials(
+        withDemoProgress(
+          withDemoDeliverables(
+            withDemoClientDesign(
+              withDemoClientSpec(
+                demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
+                query().get("spec") === "signable"
+                  ? "signable"
+                  : query().get("spec") === "signed"
+                    ? "signed"
+                    : next
+                      ? "next"
+                      : null,
+              ),
+              design,
             ),
-            design,
+            deliverables,
           ),
-          deliverables,
         ),
       ),
     [proposalLabels, proposalErrorText, next, design, deliverables],
@@ -212,11 +229,14 @@ export function ClientShellDemo() {
   );
   const kokloApps = useMemo(() => kokloAppsOf(workspace.modules, ["idea"]), [workspace.modules]);
   // `?open=idea` starts with "Votre projet" open (FinMarieIdee); with `&design=`, "La charte" is one click away (KO-703).
-  // `?open=idea` opens "Votre projet", `?open=tickets` her `Avancement` (KO-912); `&at=` opens it on that page.
+  // `?open=idea` opens "Votre projet", `?open=tickets` her `Avancement` (KO-912), `?open=acceptance` her `Vos essais`
+  // (KO-1005); `&at=` opens it on that page.
   const [windows, setWindows] = useState<WindowsParams>(() => {
     const open = query().get("open");
     const at = query().get("at");
-    return open === "idea" || open === "tickets" ? { w: open, f: open, ...(at ? { at } : {}) } : {};
+    return open === "idea" || open === "tickets" || open === "acceptance"
+      ? { w: open, f: open, ...(at ? { at } : {}) }
+      : {};
   });
   const layers = useDemoLayers(m, translate, query().get("theme") === "dark" ? "dark" : "light");
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);

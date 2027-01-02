@@ -102,7 +102,11 @@ function columns(m: Messages, data: GroupRead): TableColumn<Row>[] {
       id: "version",
       header: <span>{m["acceptance.group.version"]()}</span>,
       width: "92px",
-      cell: () => <span style={CELL}>{`v${data.campaign.version}`}</span>,
+      cell: () => (
+        <span style={CELL}>
+          {m["acceptance.group.versionNumber"]({ version: data.campaign.version })}
+        </span>
+      ),
     },
     {
       id: "result",

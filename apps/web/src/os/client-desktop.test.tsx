@@ -102,7 +102,7 @@ describe("the apps of a client's desktop", () => {
     expect(names(clientDesktopModules([idea, team], ["idea", "team"]))).toEqual([
       "idea",
       "tickets",
-      "client-trials",
+      "acceptance",
       "client-site",
     ]);
   });
@@ -110,7 +110,7 @@ describe("the apps of a client's desktop", () => {
   it("leave out a module her space does not enable, and keep the apps to come", () => {
     expect(names(clientDesktopModules([idea, team], ["project-info"]))).toEqual([
       "tickets",
-      "client-trials",
+      "acceptance",
       "client-site",
     ]);
   });
@@ -136,7 +136,7 @@ describe("the apps of a client's desktop", () => {
       ],
     });
     const found = clientDesktopModules([delivery], ["delivery"]);
-    expect(names(found)).toEqual(["client-site", "tickets", "client-trials"]);
+    expect(names(found)).toEqual(["client-site", "tickets", "acceptance"]);
     expect(found[0]?.id).toBe("delivery");
   });
 

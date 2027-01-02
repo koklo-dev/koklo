@@ -435,7 +435,7 @@ wide (reported). "À jouer" is muted, as on `FinRecetteParcours`.
 
 ### KO-1005 · Let Marie play her trials in "Vos essais": overview, a group, a trial, "Ça marche"
 
-**Module** `acceptance` (client app), `apps/web` · **Size** L · **Status** To do · **Depends on** KO-1002
+**Module** `acceptance` (client app), `apps/web` · **Size** L · **Status** In review · **Depends on** KO-1002
 
 **Screens**: `FinMarieEssaisAccueil`, `FinMarieEssaisGroupe`, `FinMarieEssai`.
 
@@ -486,6 +486,26 @@ dark, phone.
 **Data**: `acceptance_trials` (state, played at, commit).
 
 **Out of scope**: her returns (KO-1006), the signature (KO-1010).
+
+**Built** (in review): `acceptance.trials` and `acceptance.markWorks` on the three doors (`markWorks` human-only:
+refused to any agent token, hers included, and absent from MCP), and the module's client view `Vos essais` (stage
+`acceptance`, routes `/`, `/group/$group`, `/group/$group/$trial`, the groups and their trials played in the sidebar):
+the overview, a group's trials and a trial with its previous and next (keys k and j), `Ça marche`, and
+`Un mot pas clair ?` opening Koklo. The client desktop's coming-up app `client-trials` is renamed `acceptance`, so the
+module's view takes its place once the module is on in her space and the coming-up screen stays before the acceptance
+stage; with a version in acceptance but no campaign yet, her window says her trials are coming.
+`/dev/shell?who=marie&stage=recette&open=acceptance` demos it; `FinMarieEssaisAccueil`, `FinMarieEssaisGroupe`,
+`FinMarieEssai` and `FinMarieEssaisSombre` are compared and pass. Differences from the plan: her operations read and
+write the campaign's rows across the spaces (`ctx.db.unscoped()`, naming the organization and the project of the call),
+since the campaign lives in the project's space, which hers do not include (as `tickets.progress`); her campaign is the
+latest of the version she follows (`ctx.spec.versions()`), and a trial is named by its place in its group in her
+addresses (`/group/acompte/2`), by its key (`E-06`) in `acceptance.markWorks`. "Faits" counts the trials she played (it
+works, her idea or her return was sent), so Rappels reads `1 sur 2 faits` and `Retour envoyé`, as on the board; a group
+is `Fait` once all its trials are played and none waits on a return. `Ça marche · idée envoyée` comes from her latest
+return's class (`change`), which KO-1006 reads in; until then it shows only in the demo. `Ça marche` may be given again
+on a trial she returned (it replaces her state, not her return). `Ça ne marche pas` shows disabled until its dialog
+(KO-1006, a drift on `FinMarieEssai`); her badge reads `à essayer` without the version and the overview's range sits 3
+px off the board's under the shared Table (drifts KO-306 and KO-1300, as on her `Avancement`). No follow-up.
 
 ---
 

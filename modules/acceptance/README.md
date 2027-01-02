@@ -55,6 +55,17 @@ on the page; a feature (`/feature/F-016`, `acceptance.feature`, board `FinRecett
 the criteria as signed, and `Passé` / `Échoué` on those the team plays. `acceptance.search` finds groups, features,
 scenarios and trials for search ⌘K. The pages read again on `acceptance.changed` only.
 
+Her trials (KO-1005). `Vos essais · Sur la version de test` is the module's client view (stage `acceptance`, boards
+`FinMarieEssaisAccueil`, `FinMarieEssaisGroupe`, `FinMarieEssai`, `FinMarieEssaisSombre`); it takes the place of the
+client desktop's coming-up app of the same id. `acceptance.trials` (`acceptance.clientRead`) gives her campaign's last
+day, the test version (address and note, `Ouvrir` in a new tab), her trials played out of all and the groups holding
+trials with their trials (title, minutes, steps, what should happen, state in her words: `À faire`, `Ça marche`, `Ça
+marche · idée envoyée` once her return went to the next version, `Retour envoyé`, `À rejouer`); never a scenario, a
+ticket, a person of the team nor a commit. `acceptance.markWorks` (`acceptance.clientTry`, `humanOnly`: no agent gives
+her answer, not even hers) records `Ça marche` on the campaign's commit until the report is sent. Her operations read
+and write the campaign's rows across the spaces (the campaign lives in the project's space), naming the organization
+and the project of the call.
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A

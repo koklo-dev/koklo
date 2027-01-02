@@ -1,0 +1,238 @@
+import { bindMessages } from "@koklo/kit";
+import {
+  type AppWindowProps,
+  readOf,
+  useModuleHost,
+  useShell,
+  WindowBreadcrumb,
+  WindowSidebarSection,
+} from "@koklo/shell";
+import { Button, SkeletonList, useFormat } from "@koklo/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { acceptanceMessages } from "../../messages.ts";
+import type { TrialsRead } from "../../operations/client-trials.ts";
+import { TrialPage } from "./trial-page.tsx";
+import { GroupPage, OverviewPage } from "./trials-pages.tsx";
+import { type Messages, MUTED, PAGE, type TrialsGroup } from "./trials-parts.tsx";
+
+/** A group's page, and one of its trials by its place (from 1: her numbers, never the agency's). */
+export const groupRoute = (group: string) => `/group/${encodeURIComponent(group)}`;
+export const trialRoute = (group: string, index: number) => `${groupRoute(group)}/${index + 1}`;
+
+export type Place =
+  | { readonly kind: "overview" }
+  | { readonly kind: "group"; readonly group: string }
+  | { readonly kind: "trial"; readonly group: string; readonly index: number };
+
+/** The page a path names: the overview, a group, or a trial of a group (its place, from 0). */
+export function placeOf(path: string): Place {
+  const parts = (path.split("?")[0] ?? "").split("/").filter(Boolean);
+  if (parts[0] !== "group" || !parts[1]) return { kind: "overview" };
+  const group = decodeURIComponent(parts[1]);
+  const index = Number(parts[2]);
+  return parts[2] && Number.isInteger(index) && index >= 1
+    ? { kind: "trial", group, index: index - 1 }
+    : { kind: "group", group };
+}
+
+type Read =
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "read"; readonly data: TrialsRead };
+
+/** `acceptance.trials`, read again once per `acceptance.changed`; what was read stays when a later read fails. */
+function useTrials() {
+  const host = useModuleHost();
+  const { projectId, onChanged } = host;
+  const read = readOf(host);
+  const [state, setState] = useState<Read>({ kind: "loading" });
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    latest.current += 1;
+    const mine = latest.current;
+    read<TrialsRead>("acceptance.trials", { projectId }).then(
+      (data) => mine === latest.current && setState({ kind: "read", data }),
+      () =>
+        mine === latest.current &&
+        setState((before) => (before.kind === "read" ? before : { kind: "failed" })),
+    );
+  }, [read, projectId]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => onChanged?.(reload), [onChanged, reload]);
+  return { state, reload };
+}
+
+/** `Ce que fera votre site` in the sidebar: each group holding trials and those she played (`1 sur 2`). */
+function GroupsSidebar({
+  groups,
+  current,
+  onNavigate,
+  m,
+}: {
+  groups: readonly TrialsGroup[];
+  current: string | null;
+  onNavigate(path: string): void;
+  m: Messages;
+}) {
+  if (groups.length === 0) return null;
+  return (
+    <WindowSidebarSection
+      label={m["acceptance.client.groups"]()}
+      entries={groups.map((group) => ({
+        id: group.id,
+        label: group.title,
+        count: m["acceptance.client.count"]({ played: group.played, total: group.total }),
+        current: current === group.id,
+        onSelect: () => onNavigate(groupRoute(group.id)),
+      }))}
+    />
+  );
+}
+
+/**
+ * Marie's `Vos essais` (KO-1005, boards FinMarieEssaisAccueil, FinMarieEssaisGroupe, FinMarieEssai): her trials on the
+ * test version, in her words, group by group; a trial's steps and what should happen, and her answer "Ça marche". Never
+ * a scenario, a ticket, a person of the team nor a commit.
+ */
+export default function TrialsScreen({ path, navigate }: AppWindowProps) {
+  const format = useFormat();
+  const m = useMemo(() => bindMessages(acceptanceMessages, format.locale), [format.locale]);
+  const host = useModuleHost();
+  const { openPanel } = useShell();
+  const { state, reload } = useTrials();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState("");
+  const place = placeOf(path);
+  const data = state.kind === "read" ? state.data : undefined;
+  const group =
+    place.kind === "overview" ? undefined : data?.groups.find((item) => item.id === place.group);
+  const trial = place.kind === "trial" ? group?.trials[place.index] : undefined;
+  const title = m["acceptance.client.title"]();
+  const trail = (
+    <WindowBreadcrumb
+      label={m["acceptance.client.trail"]()}
+      items={[
+        place.kind === "overview" || !group
+          ? { id: "overview", label: title }
+          : { id: "overview", label: title, onSelect: () => navigate("/") },
+        ...(group
+          ? [
+              trial
+                ? {
+                    id: "group",
+                    label: group.title,
+                    onSelect: () => navigate(groupRoute(group.id)),
+                  }
+                : { id: "group", label: group.title },
+            ]
+          : []),
+        ...(group && trial ? [{ id: "trial", label: trial.title }] : []),
+      ]}
+    />
+  );
+  const status = (
+    <p role="status" className="ko-visually-hidden">
+      {said}
+    </p>
+  );
+  if (state.kind === "loading") {
+    return (
+      <>
+        {trail}
+        <div style={PAGE}>
+          <SkeletonList label={m["acceptance.client.loading"]()} />
+        </div>
+      </>
+    );
+  }
+  if (state.kind === "failed" || !data) {
+    return (
+      <>
+        {trail}
+        <div style={PAGE}>
+          <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span>{m["acceptance.client.failed"]()}</span>
+            <Button size="sm" onClick={reload}>
+              {m["acceptance.client.retry"]()}
+            </Button>
+          </div>
+        </div>
+      </>
+    );
+  }
+  const campaign = data.campaign;
+  if (!campaign) {
+    return (
+      <>
+        {trail}
+        <div style={{ ...PAGE, alignItems: "center", justifyContent: "center", gap: 12 }}>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
+            {m["acceptance.client.notYet"]()}
+          </h1>
+          <p style={{ ...MUTED, maxInlineSize: 440, textAlign: "center" }}>
+            {m["acceptance.client.notYetLead"]()}
+          </p>
+        </div>
+      </>
+    );
+  }
+  const works = async (key: string) => {
+    setBusy(true);
+    setSaid("");
+    try {
+      await host.call("acceptance.markWorks", { projectId: host.projectId, trial: key });
+      setSaid(m["acceptance.client.worksSaved"]());
+    } catch {
+      setSaid(m["acceptance.client.worksFailed"]());
+    } finally {
+      setBusy(false);
+    }
+  };
+  const gone = place.kind !== "overview" && (!group || (place.kind === "trial" && !trial));
+  const closed =
+    campaign.state === "open" ? null : (
+      <p style={{ ...MUTED, marginBlockStart: 16 }}>{m["acceptance.client.closed"]()}</p>
+    );
+  return (
+    <>
+      {trail}
+      <GroupsSidebar groups={data.groups} current={group?.id ?? null} onNavigate={navigate} m={m} />
+      {status}
+      <div style={PAGE}>
+        {gone ? (
+          <p style={MUTED}>{m["acceptance.client.gone"]()}</p>
+        ) : place.kind === "overview" || !group ? (
+          <OverviewPage
+            data={data}
+            campaign={campaign}
+            endsOn={format.calendarDate(campaign.endsOn, { day: "numeric", month: "long" })}
+            onGroup={(id) => navigate(groupRoute(id))}
+            m={m}
+          />
+        ) : place.kind === "trial" && trial ? (
+          <TrialPage
+            key={trial.key}
+            group={group}
+            index={place.index}
+            canTry={data.canTry}
+            busy={busy}
+            onBack={() => navigate(groupRoute(group.id))}
+            onOpen={(index) => navigate(trialRoute(group.id, index))}
+            onAsk={() => openPanel("koklo")}
+            onWorks={() => void works(trial.key)}
+            before={closed}
+            m={m}
+          />
+        ) : (
+          <GroupPage
+            key={group.id}
+            group={group}
+            onBack={() => navigate("/")}
+            onTrial={(index) => navigate(trialRoute(group.id, index))}
+            m={m}
+          />
+        )}
+      </div>
+    </>
+  );
+}
