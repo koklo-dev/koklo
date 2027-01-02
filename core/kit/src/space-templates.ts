@@ -28,6 +28,11 @@ export const CORE_PERMISSIONS = [
   "project.manage",
   /** Creating a project (KO-106): the organization's Owner and Admin; roles held inside a space never have it. */
   "projects.create",
+  /**
+   * Pausing and unplugging any agent of the team (KO-909): the organization's Owner and Admin. An agent is a personal
+   * token, the core's own data, whatever modules are on; anyone pauses or unplugs her own.
+   */
+  "agents.manage",
 ] as const;
 
 /** The space template whose roles are the client's: the only ones that may hold a module's `clientOnly` permissions. */
@@ -44,8 +49,11 @@ export const ORGANIZATION_ROLES = [
   },
 ] as const satisfies readonly RoleDefinition[];
 
-/** A role held inside a space never acts on the organization itself. */
-const INSIDE_SPACE = ["organization.*", "team.manage"] as const;
+/**
+ * A role held inside a space never acts on the organization itself, nor pauses or unplugs another person's agent
+ * (`agents.manage`, KO-909).
+ */
+const INSIDE_SPACE = ["organization.*", "team.manage", "agents.manage"] as const;
 
 /**
  * The Designer takes tickets with their agent but neither manages the sprints, marks a version as being built (KO-902)

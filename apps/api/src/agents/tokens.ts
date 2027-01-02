@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { coreAgentTokens, type Database, members } from "@koklo/db";
+import { coreAgentTokens, type Database, members, users } from "@koklo/db";
 import { and, eq, isNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { OperationSession } from "../operations/invoke.ts";
 import { preferencesResolverOf, requestPreferencesOf } from "../preferences.ts";
 
@@ -32,6 +33,13 @@ export function bearerOf(request: Request): string | undefined {
   return match?.[1];
 }
 
+/** The MCP door's session: a paused agent's (KO-909) says since when and by whom, so its calls are refused. */
+export interface AgentSession extends OperationSession {
+  readonly paused?: { readonly at: Date; readonly by: string | null };
+}
+
+const pauser = alias(users, "pauser");
+
 /**
  * The MCP door's session (KO-004): the agent acts for the token's person, in the token's organization, with that
  * person's permissions and never more, in the token's space only when it has one. A revoked or unknown token, or a
@@ -39,7 +47,7 @@ export function bearerOf(request: Request): string | undefined {
  */
 export function agentSessionOf(db: Database) {
   const preferences = preferencesResolverOf(db);
-  return async (request: Request): Promise<OperationSession | undefined> => {
+  return async (request: Request): Promise<AgentSession | undefined> => {
     const token = bearerOf(request);
     if (!token?.startsWith(TOKEN_PREFIX)) return undefined;
     const [row] = await db
@@ -49,6 +57,8 @@ export function agentSessionOf(db: Database) {
         organizationId: coreAgentTokens.organizationId,
         spaceId: coreAgentTokens.spaceId,
         lastUsedAt: coreAgentTokens.lastUsedAt,
+        pausedAt: coreAgentTokens.pausedAt,
+        pausedBy: pauser.name,
       })
       .from(coreAgentTokens)
       .innerJoin(
@@ -58,12 +68,17 @@ export function agentSessionOf(db: Database) {
           eq(members.organizationId, coreAgentTokens.organizationId),
         ),
       )
+      .leftJoin(pauser, eq(pauser.id, coreAgentTokens.pausedBy))
       .where(
         and(eq(coreAgentTokens.tokenHash, hashToken(token)), isNull(coreAgentTokens.revokedAt)),
       );
     if (!row) return undefined;
     const now = new Date();
-    if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > TOUCH_EVERY_MS) {
+    // A paused agent's refused calls are no action of its: its last one stays the one before the pause.
+    if (
+      !row.pausedAt &&
+      (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > TOUCH_EVERY_MS)
+    ) {
       await db
         .update(coreAgentTokens)
         .set({ lastUsedAt: now })
@@ -77,6 +92,7 @@ export function agentSessionOf(db: Database) {
       organizationId,
       ...resolved,
       onlySpaceId: row.spaceId,
+      ...(row.pausedAt ? { paused: { at: row.pausedAt, by: row.pausedBy } } : {}),
     };
   };
 }
