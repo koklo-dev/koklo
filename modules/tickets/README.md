@@ -29,6 +29,19 @@ Creating them numbers them after the project's highest ticket, starts the first 
 time zone) and moves the version to construction (`versions.markBuilding`, `versions.build`), so Versions and the
 badge say `en construction`.
 
+The Sprints page (KO-903, board `FinTickets`) reads `Tickets de v0.1.0`, its tickets, sprints and those done, and when
+the version was signed. `À regarder maintenant` lists the tickets that wait for a person, most urgent first, one row
+each with its number, its person's avatar, its title and why: `Pull request à relire` (its pull request waits for a human
+review), `Bloqué : …` with the blocked reason (red), `Écart de 6 px avec l’écran validé` (a failed screen check,
+orange); hidden when nothing waits. Today only the blocked reason is stored: the pull request and the screen checks feed
+the two other reasons with KO-907 and KO-908 (`waitingTickets` already orders them). The sprints' table gives each
+sprint's dates (`Du 10 au 17 févr.`), its tickets done out of all with a bar (green once complete) and its state:
+`Terminé` once all its tickets are done, `À venir` before its first day, else `En cours`; `1–2 sur 2` below, the pager
+past 10 sprints; on a phone its rows stack. The search (`/` jumps to it, Escape clears it) finds the version's tickets by
+number (`TK-11` lists TK-110 to TK-114) or title, accents and case aside, and lists them in place of the page;
+`tickets.search` is also the module's search ⌘K. A ticket's page (KO-905) and a sprint's (KO-904) are not built yet:
+their rows open nothing until then, and a ⌘K result opens the sprints.
+
 In Versions, the signed version's card shows `Générer les tickets` to those who may create them (`tickets.manage`)
 while the version has no tickets, where the Tickets app is on; it opens the app on the breakdown. Once the tickets
 exist, it reads `Ouvrir les tickets` (board `FinVersionsSignee`).
@@ -66,11 +79,13 @@ reason, not a state.
 | `tickets.proposeBreakdown` | write  | `tickets.manage` | computes the breakdown (one ticket per validated screen, at most 3 features, sprints of 7), Koklo names it, stores it |
 | `tickets.breakdown`        | read   | `tickets.read`   | who signed the version, whether its tickets exist, the proposal waiting with the keys its tickets will take           |
 | `tickets.create`           | write  | `tickets.manage` | creates the sprints and the tickets of the proposal (`TK-101`…), once, and moves the version to construction          |
+| `tickets.sprints`          | read   | `tickets.read`   | the signature's day, the sprints with their counts and state, the tickets waiting for a person and why                |
+| `tickets.search`           | read   | `tickets.read`   | the version's tickets by number or title (the Sprints page's results, and search ⌘K)                                  |
 
 ## Screens
 
 | Board                 | Demo state         | What                                                                      |
 | --------------------- | ------------------ | ------------------------------------------------------------------------- |
 | `FinTicketsDecoupage` | `ticketsDecoupage` | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets |
-| `FinTickets`          | `ticketsSprints`   | the sidebar with the sprints and agents                                   |
+| `FinTickets`          | `ticketsSprints`   | the sidebar, what needs a look now, the sprints' table and the search     |
 | `FinVersionsSignee`   | `versionsSigned`   | `Générer les tickets` on the signed card                                  |

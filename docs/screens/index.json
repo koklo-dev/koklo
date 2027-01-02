@@ -17009,7 +17009,7 @@
       "demoState": "ticketsSprints",
       "status": "compared",
       "reason": "Built in sprint 9 (Tickets and Agents): the frame and sidebar by KO-901, the sprints' page by KO-903.",
-      "ticket": "KO-901",
+      "ticket": "KO-903",
       "regions": [
         {
           "name": "top bar, Koklo mark, breadcrumb, badge and the app",
@@ -17087,9 +17087,10 @@
           "y": 218,
           "width": 480,
           "height": 22,
-          "status": "pending",
-          "ticket": "KO-903",
-          "reason": "the line says when the version was signed with the sprints' page"
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
         {
           "name": "search",
@@ -17097,29 +17098,65 @@
           "y": 185,
           "width": 280,
           "height": 44,
-          "status": "pending",
-          "ticket": "KO-903",
-          "reason": "the search comes with the sprints' page"
+          "status": "compared",
+          "shift": { "x": 0 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
         },
         {
-          "name": "À regarder maintenant and its three tickets",
+          "name": "À regarder maintenant: its tickets' numbers, people and titles",
           "x": 329,
           "y": 255,
-          "width": 1050,
+          "width": 700,
           "height": 175,
-          "status": "pending",
-          "ticket": "KO-903",
-          "reason": "what needs a look now comes with the sprints' page"
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
         {
-          "name": "the sprints' table and its count",
+          "name": "what each ticket waits for, and its chevron",
+          "x": 1040,
+          "y": 292,
+          "width": 339,
+          "height": 137,
+          "status": "compared",
+          "shift": { "x": 0 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        },
+        {
+          "name": "the sprints' table, its dates, progress and state",
           "x": 329,
-          "y": 440,
-          "width": 1050,
-          "height": 225,
-          "status": "pending",
-          "ticket": "KO-903",
-          "reason": "the sprints' table comes with the sprints' page"
+          "y": 445,
+          "width": 990,
+          "height": 190,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "the sprints' chevrons",
+          "x": 1320,
+          "y": 481,
+          "width": 59,
+          "height": 151,
+          "status": "compared",
+          "shift": { "x": 0 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        },
+        {
+          "name": "the range 1–2 sur 2",
+          "x": 329,
+          "y": 640,
+          "width": 120,
+          "height": 25,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         }
       ]
     },
