@@ -38,6 +38,22 @@ export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = 
   "GET /api/privacy/exports/:id":
     "Downloads an archive prepared by account.exportData or organization.export, from the emailed link (KO-027): reading a file, not an action.",
   "ALL /mcp": "The MCP door itself: one tool per operation (KO-004).",
+  "GET /.well-known/oauth-protected-resource/mcp":
+    "The MCP door's protected resource metadata (RFC 9728, KO-910): where an agent finds Koklo's authorization server, read before any token exists.",
+  "GET /.well-known/oauth-protected-resource":
+    "The same metadata at the root address, which MCP clients try second (KO-910).",
+  "GET /.well-known/oauth-authorization-server":
+    "The authorization server's metadata (RFC 8414, KO-910), read by an agent before it has a token.",
+  "POST /api/oauth/register":
+    "An agent registers as an OAuth client (RFC 7591, KO-910): no person is involved and nothing is stored, the id is signed.",
+  "GET /api/oauth/authorize":
+    "An agent's authorization request (KO-910), opened in the person's browser: it records the request and shows the consent page; the person's answer is the operation agents.authorize or agents.refuse.",
+  "GET /api/oauth/continue":
+    "Sends the person's browser back to her agent once she answered (KO-910): the authorization code, or access_denied; it is the redirect of an OAuth flow, not an action.",
+  "POST /api/oauth/device":
+    "An agent without a browser asks for a device code (RFC 8628, KO-910): no person yet; she answers in Koklo with agents.authorize.",
+  "POST /api/oauth/token":
+    "The agent redeems its code for its personal token (KO-910): the agent holds no token yet, so this is the OAuth handshake, like the sign-in, not an operation.",
   "ALL /rpc/*": "The screen door itself: one route per operation (KO-003).",
   "GET /events": "The real-time stream of changes (server-sent events), not an action.",
   "POST /webhooks/github": "GitHub's signed webhooks, not a person's action.",

@@ -118,6 +118,11 @@ export interface McpDoorOptions {
   readonly translator: Translator;
   /** The agent token's session; undefined for a missing, unknown or revoked token. */
   readonly authenticate: (request: Request) => Promise<AgentSession | undefined>;
+  /**
+   * The protected resource metadata's address (RFC 9728, KO-910), named in a refusal's `WWW-Authenticate` so an agent
+   * finds Koklo's authorization server and connects without a copied token.
+   */
+  readonly resourceMetadata?: string;
 }
 
 /**
@@ -183,8 +188,11 @@ function serverFor(
   return server;
 }
 
-/** No token, or a revoked or unknown one: a JSON-RPC error with HTTP 401, before any MCP message is read. */
-function unauthorized(): Response {
+/**
+ * No token, or a revoked or unknown one: a JSON-RPC error with HTTP 401, before any MCP message is read. The challenge
+ * names the protected resource metadata, where the agent finds how to get a token (the MCP authorization flow).
+ */
+function unauthorized(request: Request, resourceMetadata: string | undefined): Response {
   const body = {
     jsonrpc: "2.0",
     error: {
@@ -193,10 +201,13 @@ function unauthorized(): Response {
     },
     id: null,
   };
-  return Response.json(body, {
-    status: 401,
-    headers: { "www-authenticate": 'Bearer realm="koklo", error="invalid_token"' },
-  });
+  const presented = /^Bearer\s+\S/i.test(request.headers.get("authorization") ?? "");
+  const challenge = [
+    'Bearer realm="koklo"',
+    ...(resourceMetadata ? [`resource_metadata="${resourceMetadata}"`] : []),
+    ...(presented ? ['error="invalid_token"'] : []),
+  ].join(", ");
+  return Response.json(body, { status: 401, headers: { "www-authenticate": challenge } });
 }
 
 /** `/mcp`: streamable HTTP, stateless, JSON responses. */
@@ -206,7 +217,7 @@ export function mcpDoor(options: McpDoorOptions): (request: Request) => Promise<
   );
   return async (request) => {
     const session = await options.authenticate(request);
-    if (!session) return unauthorized();
+    if (!session) return unauthorized(request, options.resourceMetadata);
     const server = serverFor(tools, session, options);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

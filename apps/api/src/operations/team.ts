@@ -67,7 +67,7 @@ async function peopleReached(ctx: OperationContext): Promise<ReadonlySet<string>
 }
 
 /** Every member of the agency (not the client side) of the organization, the Owner first, then by arrival. */
-async function agencyMembers(
+export async function agencyMembers(
   ctx: OperationContext,
   /** Only the people who work where the call reaches (the organization, or the spaces of the call). */
   reachedOnly = false,

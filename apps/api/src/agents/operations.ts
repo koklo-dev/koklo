@@ -12,11 +12,12 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { kitMessage } from "../messages.ts";
 import { executorOf } from "../operations/context.ts";
 import { OWN_PERMISSION } from "../operations/registry.ts";
+import { authorizeAgent, listAuthorizations, refuseAgent } from "./authorizations.ts";
 import { CONFIRMATION_TTL_MS } from "./confirmations.ts";
 import {
   clientOfName,
   getAgentOperation,
-  listAgents,
+  listAgentsOperation,
   pauseAgent,
   resumeAgent,
   revokeToken,
@@ -256,17 +257,21 @@ function decisionOperation(approve: boolean, replay: ConfirmationReplay | undefi
 
 /**
  * Served on the three doors next to the modules' operations (ADR 0005); `replay` is the Koklo conversation's, `modules`
- * name the apps an agent's actions happened in.
+ * name the apps an agent's actions happened in, `publicUrl` is where the MCP door is served (KO-910).
  */
 export function agentOperationsOf(
   replay?: ConfirmationReplay,
   modules: readonly AnyModule[] = [],
+  publicUrl = "http://localhost:5173",
 ): readonly AnyOperation[] {
   return [
     createToken,
     listTokens,
     revokeToken,
-    listAgents,
+    listAgentsOperation(publicUrl),
+    listAuthorizations,
+    authorizeAgent,
+    refuseAgent,
     getAgentOperation(modules),
     pauseAgent,
     resumeAgent,

@@ -21,7 +21,8 @@ import { alias } from "drizzle-orm/pg-core";
 import { kitMessage } from "../messages.ts";
 import { executorOf, onlySpaceIdOf, spacesOf } from "../operations/context.ts";
 import { OWN_PERMISSION } from "../operations/registry.ts";
-import { roleGives } from "../operations/team.ts";
+import { agencyMembers, roleGives } from "../operations/team.ts";
+import { canConnect, mcpResourceOf } from "./oauth.ts";
 
 /**
  * The team's agents (KO-909, boards FinAgents*): every member of the organization's agency sees them (person, product,
@@ -160,36 +161,49 @@ async function roleOfCaller(ctx: OperationContext): Promise<Role | null> {
   return isRole(row?.role ?? null) ? (row?.role as Role) : null;
 }
 
-export const listAgents = defineOperation({
-  id: "agents.list",
-  summary:
-    "Lists the team's agents plugged in by MCP (KO-909), the oldest first: each with its name, product (claude-code, codex, cursor, other), machine, person and her role, when it was connected and last acted, whether it is paused (since when, by whom), whether it is the caller's own and whether the caller may pause or unplug it. Never a token. Also the caller's role, whether she has an agent, and what hers could do. For the agency's people.",
-  permission: TEAM_MEMBERS_PERMISSION,
-  input: z.object({}),
-  output: z.object({
-    agents: z.array(Agent),
-    you: z.object({
-      role: z.enum(ROLES).nullable(),
-      hasAgent: z.boolean(),
-      rights: z.array(z.enum(RIGHT_IDS)),
-      reach: z.enum(["build", "design", "read"]),
+/** The team's agents, and what the Agents app needs to connect the caller's own (KO-910): the MCP address. */
+export function listAgentsOperation(publicUrl: string) {
+  return defineOperation({
+    id: "agents.list",
+    summary:
+      "Lists the team's agents plugged in by MCP (KO-909), the oldest first: each with its name, product (claude-code, codex, cursor, other), machine, person and her role, when it was connected and last acted, whether it is paused (since when, by whom), whether it is the caller's own and whether the caller may pause or unplug it. Never a token. Also the agency's people the caller works with and their role (the Tickets app's Agents view lists those without agent), the caller's role, whether she has an agent, what hers could do, whether her role connects one, and the MCP door's address to connect it (KO-910). For the agency's people.",
+    permission: TEAM_MEMBERS_PERMISSION,
+    input: z.object({}),
+    output: z.object({
+      agents: z.array(Agent),
+      people: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(ROLES) })),
+      mcpUrl: z.string(),
+      you: z.object({
+        role: z.enum(ROLES).nullable(),
+        hasAgent: z.boolean(),
+        rights: z.array(z.enum(RIGHT_IDS)),
+        reach: z.enum(["build", "design", "read"]),
+        canConnect: z.boolean(),
+      }),
     }),
-  }),
-  effect: "read",
-  async run({ ctx }) {
-    const [agents, role] = await Promise.all([agentsOf(ctx), roleOfCaller(ctx)]);
-    const rights = rightsOf(role);
-    return {
-      agents,
-      you: {
-        role,
-        hasAgent: agents.some((agent) => agent.mine),
-        rights,
-        reach: reachOf(rights),
-      },
-    };
-  },
-});
+    effect: "read",
+    async run({ ctx }) {
+      const [agents, role, people] = await Promise.all([
+        agentsOf(ctx),
+        roleOfCaller(ctx),
+        agencyMembers(ctx, true),
+      ]);
+      const rights = rightsOf(role);
+      return {
+        agents,
+        people: people.map((person) => ({ id: person.id, name: person.name, role: person.role })),
+        mcpUrl: mcpResourceOf(publicUrl),
+        you: {
+          role,
+          hasAgent: agents.some((agent) => agent.mine),
+          rights,
+          reach: reachOf(rights),
+          canConnect: canConnect(role),
+        },
+      };
+    },
+  });
+}
 
 /** How many of the agent's latest actions its sheet shows (`Dernières actions`, KO-911 lists them all). */
 const LATEST_ACTIONS = 5;

@@ -194,6 +194,10 @@ export function harness(
     providerFor?: ApiDeps["providerFor"];
     /** A scripted language model for Koklo's conversation (KO-206). */
     conversationModel?: ApiDeps["conversationModel"];
+    /** Where the app says it is served (the MCP authorization's addresses, KO-910); `PUBLIC_URL` otherwise. */
+    publicUrl?: string;
+    /** Answers OAuth clients' metadata documents in place of the network (KO-910). */
+    fetchClientMetadata?: AppOptions["fetchClientMetadata"];
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
@@ -282,7 +286,8 @@ export function harness(
     issueCode: auth.issueCode,
     codeMinimumMs: options.codeMinimumMs ?? 0,
     authSecret: SECRET,
-    publicUrl: PUBLIC_URL,
+    publicUrl: options.publicUrl ?? PUBLIC_URL,
+    ...(options.fetchClientMetadata ? { fetchClientMetadata: options.fetchClientMetadata } : {}),
     loginMethods: { github: options.githubLogin !== undefined, magicLink: true },
     signup: options.signup ?? "open",
     ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),

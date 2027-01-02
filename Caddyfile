@@ -13,6 +13,10 @@
 	handle /mcp {
 		reverse_proxy api:4000
 	}
+	# The MCP authorization's metadata (KO-910): an agent finds Koklo's authorization server there.
+	handle /.well-known/oauth-* {
+		reverse_proxy api:4000
+	}
 	handle /api/* {
 		reverse_proxy api:4000
 	}
