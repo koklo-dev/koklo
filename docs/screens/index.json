@@ -16858,7 +16858,7 @@
       "demoState": "ticketsDecoupage",
       "status": "compared",
       "reason": "Built in sprint 9 (Tickets and Agents): the frame and sidebar by KO-901, the breakdown by KO-902.",
-      "ticket": "KO-901",
+      "ticket": "KO-902",
       "regions": [
         {
           "name": "top bar, Koklo mark, breadcrumb, badge and the app",
@@ -16936,29 +16936,65 @@
           "y": 218,
           "width": 420,
           "height": 22,
-          "status": "pending",
-          "ticket": "KO-902",
-          "reason": "the breakdown's facts come with the breakdown"
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
         {
-          "name": "Koklo's proposal and Créer les 14 tickets",
+          "name": "Koklo's proposal",
           "x": 329,
           "y": 253,
-          "width": 1050,
+          "width": 820,
           "height": 68,
-          "status": "pending",
-          "ticket": "KO-902",
-          "reason": "Koklo's proposal comes with the breakdown"
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
         {
-          "name": "the proposed tickets and their pages",
+          "name": "Créer les 14 tickets",
+          "x": 1195,
+          "y": 262,
+          "width": 180,
+          "height": 50,
+          "status": "compared",
+          "shift": { "x": 0 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        },
+        {
+          "name": "the proposed tickets",
           "x": 329,
           "y": 333,
-          "width": 1050,
-          "height": 450,
-          "status": "pending",
-          "ticket": "KO-902",
-          "reason": "the proposed tickets come with the breakdown"
+          "width": 1030,
+          "height": 397,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "the range 1–10 sur 14",
+          "x": 329,
+          "y": 745,
+          "width": 120,
+          "height": 30,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "the pages",
+          "x": 1200,
+          "y": 740,
+          "width": 180,
+          "height": 40,
+          "status": "compared",
+          "shift": { "x": 0 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
         }
       ]
     },

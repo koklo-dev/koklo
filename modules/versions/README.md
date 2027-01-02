@@ -26,6 +26,11 @@ Versions are core tables (ADR 0003), so the module declares the operations' spec
   "Votre projet"), notifies her and the team, and logs it.
 - `versions.remind` (irreversible, `versions.manage`): sends the e-mail again, once a day at most in the person's time
   zone, the submission's own e-mail counted.
+- `versions.markBuilding` (write, `versions.build`, KO-902): the Tickets app calls it when a signed version's tickets
+  are created (`tickets.create`): the version moves from `validated` to `construction` (Versions and the badge say
+  "en construction") and `versions.yaml` follows. A version further on is left as it is (`changed` false); an unsigned
+  one is refused (`versions.error.notSignedYet`). `versions.build` is held by the Owner, the Admin and the Developer,
+  never by the Designer (`DESIGNER_NOT_CODE`) nor the client side.
 - `versions.approve` (irreversible, `versions.validate`, KO-605): the client signs the version she was handed
   (`version`, the one with her when left out). `versions.validate` is client only (`clientOnly`): the client
   template's roles get it, a team member is refused. Refused before the hand-over (`versions.error.notToSign`), once
