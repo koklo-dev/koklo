@@ -57,7 +57,7 @@ function contextOf(
     sessions?: Row[];
     steps?: Row[];
     sprints?: Row[];
-    tokens?: { id: string; name: string }[] | "fails";
+    tokens?: { id: string; name: string; client?: string }[] | "fails";
     team?: "fails";
   } = {},
 ) {
@@ -255,6 +255,17 @@ describe("tickets.take (KO-906)", () => {
     const { ctx, tables } = contextOf({ tokens: "fails" });
     await runOperation(takeTicket, { projectId: PROJECT, ticket: "TK-110" }, ctx);
     expect(tables.get(ticketsSessions)?.[0]?.client).toBe("other");
+    const unknown = contextOf({ tokens: [] });
+    await runOperation(takeTicket, { projectId: PROJECT, ticket: "TK-110" }, unknown.ctx);
+    expect(unknown.tables.get(ticketsSessions)?.[0]?.client).toBe("other");
+  });
+
+  it("reads the agent's product stored on its token before its name (KO-909)", async () => {
+    const { ctx, tables } = contextOf({
+      tokens: [{ id: "token-moussa", name: "Claude Code", client: "codex" }],
+    });
+    await runOperation(takeTicket, { projectId: PROJECT, ticket: "TK-110" }, ctx);
+    expect(tables.get(ticketsSessions)?.[0]?.client).toBe("codex");
   });
 });
 

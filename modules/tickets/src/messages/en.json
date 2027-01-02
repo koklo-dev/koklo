@@ -301,5 +301,15 @@
   "tickets.compare.failed": "Cannot read the comparison.",
   "tickets.compare.capture": "Capture of the built screen, {support}",
   "tickets.compare.mockup": "Validated mockup, {support}",
-  "tickets.pullRequest.compare": "Compare with the validated screen"
+  "tickets.pullRequest.compare": "Compare with the validated screen",
+  "tickets.activity.fix": "fixing a {pixels} px drift",
+  "tickets.activity.fixMissing": "fixing a drift from the validated screen",
+  "tickets.activity.fixDetail": "The “screen conforms” check blocks: {summary}.",
+  "tickets.activity.review": "waiting for review",
+  "tickets.activity.reviewDetail": "Pull request #{number} opened, it waits for {names} to review it.",
+  "tickets.activity.reviewDetailAnyone": "Pull request #{number} opened, it waits for a review.",
+  "tickets.activity.pullRequest": "pull request #{number} opened",
+  "tickets.activity.blocked": "blocked",
+  "tickets.activity.working": "working",
+  "tickets.activity.workingDetail": "Took {key}."
 }

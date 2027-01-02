@@ -120,13 +120,16 @@ export async function heldSession(ctx: OperationContext, ticketId: string) {
   return (await openSessions(ctx, ticketId)).find((row) => row.agentTokenId === token);
 }
 
-/** The agent's product, from its token's name until KO-909 stores it on the token; `other` where it cannot be read. */
+/** The agent's product, as its token says (KO-909); `other` where it cannot be read. */
 async function clientOfToken(ctx: OperationContext, token: string): Promise<AgentClient> {
   const tokens = await ctx
-    .call<{ id: string; name: string }[]>("agents.listTokens", {})
+    .call<{ id: string; name: string; client?: string }[]>("agents.listTokens", {})
     .catch(() => []);
-  const name = tokens.find((row) => row.id === token)?.name;
-  return name ? clientOfName(name) : "other";
+  const found = tokens.find((row) => row.id === token);
+  if (!found) return "other";
+  return found.client && (AGENT_CLIENTS as readonly string[]).includes(found.client)
+    ? (found.client as AgentClient)
+    : clientOfName(found.name);
 }
 
 const TicketInput = z.object({ projectId: z.uuid(), ticket: TicketKey });

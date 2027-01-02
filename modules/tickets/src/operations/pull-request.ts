@@ -479,7 +479,7 @@ export const PullRequestOut = z.object({
 export type PullRequestRead = z.infer<typeof PullRequestOut>;
 
 /** The agency's people who may review (they hold `tickets.manage`), the pull request's own author left out. */
-async function reviewersOf(ctx: OperationContext, author: string | null) {
+export async function reviewersOf(ctx: OperationContext, author: string | null) {
   const team = await ctx
     .call<{ members: { id: string; name: string; role: string }[] }>("team.members", {})
     .catch(() => null);
