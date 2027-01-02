@@ -1,0 +1,212 @@
+import { acceptanceMessages } from "@koklo/acceptance";
+import {
+  coreNotifications,
+  coreRoleGrants,
+  coreShares,
+  type Database,
+  projects,
+  projectVersions,
+} from "@koklo/db";
+import { framingMessages } from "@koklo/framing";
+import { functionalMessages } from "@koklo/functional";
+import { productSpace } from "@koklo/kit";
+import { ticketsMessages } from "@koklo/tickets";
+import { versionsMessages } from "@koklo/versions";
+import { and, eq, sql } from "drizzle-orm";
+import type pg from "pg";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import type { Actor } from "../src/deps.ts";
+import { installedModules } from "../src/modules.ts";
+import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
+import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
+
+/**
+ * KO-1002: Koklo proposes the campaign of the built v0.1.0 from what Marie signed, the team opens R-1 over Postgres, the
+ * version reads en recette and Marie is told; a second opening is refused.
+ */
+let db: Database;
+let pool: pg.Pool;
+let projectId: string;
+let spaceId: string;
+const people: Record<string, Actor> = {};
+
+beforeEach(async () => {
+  await pool?.end();
+  ({ db, pool } = await freshDatabase(installedModules));
+  for (const [id, name, role] of [
+    ["awa", "Awa Diallo", "owner"],
+    ["lea", "Léa Martin", "designer"],
+    ["marie", "Marie Lefèvre", "client"],
+  ] as const) {
+    await seedMember(db, { id, name }, { id: "org-a", role });
+    await grantLegacyRole(db, { organizationId: "org-a", userId: id, role });
+    people[id] = {
+      id,
+      name,
+      email: `${id}@example.com`,
+      image: null,
+      organizationId: "org-a",
+      role,
+    };
+  }
+  const space = await defaultSpaceOf(db, "org-a", productSpace, "awa");
+  spaceId = space.id;
+  const [row] = await db
+    .insert(projects)
+    .values({
+      organizationId: "org-a",
+      spaceId: space.id,
+      name: "Portail",
+      repoOwner: "atelier",
+      repoName: "portail",
+    })
+    .returning();
+  projectId = row!.id;
+  const [hers] = await db.select().from(coreRoleGrants).where(eq(coreRoleGrants.userId, "marie"));
+  await db.insert(coreShares).values({
+    organizationId: "org-a",
+    resourceKind: "project",
+    resourceId: projectId,
+    fromSpaceId: space.id,
+    toSpaceId: hers!.scopeId,
+  });
+});
+
+afterAll(async () => {
+  await pool?.end();
+});
+
+// biome-ignore lint/suspicious/noExplicitAny: each test reads the shape its operation returns.
+type Json = Record<string, any>;
+
+function instance() {
+  const h = harness(db, {
+    as: (request) => people[request.headers.get("x-test-user") ?? ""],
+    previewModules: [
+      "framing",
+      "functional",
+      "review",
+      "versions",
+      "design",
+      "tickets",
+      "acceptance",
+    ],
+    messages: [
+      functionalMessages,
+      framingMessages,
+      versionsMessages,
+      ticketsMessages,
+      acceptanceMessages,
+    ],
+  });
+  const call = async (operation: string, input: Json = {}, user = "awa") => {
+    const response = await h.app.request(`${PUBLIC_URL}/rpc/${operation.replace(".", "/")}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
+      body: JSON.stringify({ json: { projectId, ...input } }),
+    });
+    const body = (await response.json().catch(() => ({}))) as { json?: Json };
+    return { status: response.status, json: body.json as Json };
+  };
+  const ok = async (operation: string, input: Json = {}, user = "awa") => {
+    const out = await call(operation, input, user);
+    expect(out, `${operation}: ${JSON.stringify(out.json)}`).toMatchObject({ status: 200 });
+    return out.json;
+  };
+  return { h, call, ok };
+}
+
+/** v0.1.0 signed through the real path (KO-605) with two features, then built: its one ticket done. */
+async function built(ok: ReturnType<typeof instance>["ok"]) {
+  const { group } = await ok("functional.createGroup", { title: "Rappels" });
+  await ok("functional.createFeature", {
+    group: group.id,
+    title: "Recevoir un rappel par SMS",
+    criteria: ["La veille à 18 h.", "Un message clair."],
+    plannedFor: "0.1.0",
+  });
+  await ok("functional.createFeature", {
+    group: group.id,
+    title: "Annuler depuis le rappel",
+    criteria: ["Un lien dans le SMS."],
+    plannedFor: "0.1.0",
+  });
+  await ok("framing.freeze", { deliverable: "functional" });
+  await ok("versions.submit", { note: "" });
+  await ok("functional.validateGroup", { group: group.id }, "marie");
+  await ok("versions.approve", {}, "marie");
+  await ok("versions.markBuilding", { version: "0.1.0" });
+  await db.execute(sql`
+    insert into tickets_tickets (organization_id, space_id, project_id, number, title, version, sprint, feature_ids, state)
+    values ('org-a', ${spaceId}, ${projectId}, 101, 'Envoyer le rappel', '0.1.0', 1, '["F-001"]', 'done')`);
+}
+
+const FORM = {
+  versionId: "0.1.0",
+  environment: { name: "Recette", url: "https://recette.portail.fr", note: "" },
+  repository: "atelier/portail",
+  commit: "a3f9c21",
+  endsOn: "2099-03-04",
+};
+
+describe("the campaign R-1 over Postgres (KO-1002)", () => {
+  it("proposes from the signed spec, opens R-1, moves v0.1.0 to acceptance and tells Marie, once", async () => {
+    const { ok, call, h } = instance();
+    await built(ok);
+    const proposed = await ok("acceptance.proposeCampaign", { versionId: "0.1.0" });
+    // No AI in these tests: one trial for the group, from its first feature.
+    expect(proposed).toEqual({ version: "0.1.0", scenarios: 3, trials: 1, naming: "rules" });
+    const read = await ok("acceptance.proposal", { versionId: "0.1.0" });
+    expect(read).toMatchObject({
+      built: true,
+      nextKey: "R-1",
+      proposal: { scenarios: 3, trials: [{ key: "E-01", title: "Recevoir un rappel par SMS" }] },
+      defaults: { repository: "atelier/portail" },
+    });
+    expect((await call("acceptance.open", FORM, "lea")).status).toBe(403);
+    expect((await call("acceptance.open", FORM, "marie")).status).toBe(403);
+
+    const opened = await ok("acceptance.open", FORM);
+    expect(opened).toMatchObject({ campaign: "R-1", commit: "a3f9c21", scenarios: 3, trials: 1 });
+    const [v1] = await db
+      .select({ state: projectVersions.state })
+      .from(projectVersions)
+      .where(and(eq(projectVersions.projectId, projectId), eq(projectVersions.minor, 1)));
+    expect(v1?.state).toBe("acceptance");
+    const told = await db
+      .select()
+      .from(coreNotifications)
+      .where(eq(coreNotifications.messageKey, "acceptance.notice.ready"));
+    expect(told.map((row) => row.userId)).toEqual(["marie"]);
+    expect(h.mail.map((mail) => mail.to)).toContain("marie@example.com");
+    const overview = await ok("acceptance.overview", {});
+    expect(overview).toMatchObject({
+      version: { number: "0.1.0", state: "acceptance" },
+      campaign: { key: "R-1", commit: "a3f9c21" },
+      groups: [{ title: "Rappels", passed: 0, total: 4 }],
+    });
+
+    const again = await call("acceptance.open", FORM);
+    expect(again.status).toBe(409);
+    expect(await ok("versions.markAcceptance", { version: "0.1.0" })).toEqual({
+      version: "0.1.0",
+      state: "acceptance",
+      changed: false,
+    });
+  });
+
+  it("refuses the campaign while a ticket is open, and versions.markAcceptance before the construction", async () => {
+    const { ok, call } = instance();
+    await built(ok);
+    await db.execute(sql`
+      insert into tickets_tickets (organization_id, space_id, project_id, number, title, version, sprint, feature_ids, state)
+      values ('org-a', ${spaceId}, ${projectId}, 102, 'Annuler', '0.1.0', 1, '["F-002"]', 'in_progress')`);
+    expect((await call("acceptance.proposeCampaign", { versionId: "0.1.0" })).status).toBe(400);
+    await db
+      .update(projectVersions)
+      .set({ state: "validated" })
+      .where(eq(projectVersions.projectId, projectId));
+    expect((await call("versions.markAcceptance", { version: "0.1.0" })).status).toBe(400);
+    expect((await call("versions.markAcceptance", { version: "0.1.0" }, "lea")).status).toBe(403);
+  });
+});

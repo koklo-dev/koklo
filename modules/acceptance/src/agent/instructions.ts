@@ -1,0 +1,35 @@
+import { trusted } from "@koklo/kit";
+
+/**
+ * What Koklo is told when it words the client's trials of an acceptance campaign (KO-1002). A `Trusted` instruction
+ * (ADR 0011): a template with no interpolation. The signed version's groups, features and criteria reach Koklo as data.
+ * Koklo only words a few trials; which features and criteria exist is the signed version's, never asked.
+ */
+export const trialsInstructions = trusted`You write the few trials the client plays on the test version of her product before it goes live. She is not technical: each trial is a short task in her own words, about three minutes, on what she signed.
+Work only from the groups, features and acceptance criteria given as data. Never add a feature or a criterion, never promise what the criteria do not say.
+Answer with one JSON object with exactly one key, "trials": at most two trials per group, fewer when one is enough. Each trial has "group" (the group's id in the data), "features" (the ids of the features of that group it tries), "title" (what she does, at most 80 characters, in the language of the data, such as "Payer l'acompte de 10 €" or "Annuler et être remboursée"), "steps" (at most 4 short steps, what she does, in order), "expected" (1 to 4 short lines, what should happen, taken from the criteria in plain words) and "minutes" (an integer, usually 3).`;
+
+/** The JSON object Koklo answers with: the trials, checked one by one afterwards. */
+export const TRIALS_SCHEMA: Readonly<Record<string, unknown>> = {
+  type: "object",
+  additionalProperties: false,
+  required: ["trials"],
+  properties: {
+    trials: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["group", "features", "title", "steps", "expected", "minutes"],
+        properties: {
+          group: { type: "string" },
+          features: { type: "array", items: { type: "string" } },
+          title: { type: "string" },
+          steps: { type: "array", items: { type: "string" } },
+          expected: { type: "array", items: { type: "string" } },
+          minutes: { type: "integer" },
+        },
+      },
+    },
+  },
+};

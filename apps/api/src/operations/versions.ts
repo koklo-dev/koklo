@@ -72,6 +72,7 @@ import {
   firstNameOf,
   followSpec,
   getSpec,
+  markAcceptanceSpec,
   markBuildingSpec,
   remindRefusal,
   remindSpec,
@@ -1616,6 +1617,36 @@ function versionsMarkBuilding(api: ApiDeps) {
 }
 
 /**
+ * A version being built is tried (KO-1002): the Acceptance app opened its campaign, so it moves from `construction` to
+ * `acceptance`, which Versions and the project's badge say ("en recette"), and `versions.yaml` follows in the
+ * operation's transaction. A version already in acceptance or delivered is left as it is; one not being built is refused.
+ */
+function versionsMarkAcceptance(api: ApiDeps) {
+  return defineOperation({
+    ...markAcceptanceSpec,
+    async run({ input, ctx }) {
+      await lockProject(ctx, input.projectId);
+      const db = executorOf(ctx);
+      const versions = await readVersions(db, input.projectId);
+      const version = versionOf(versions, input.version, input.projectId);
+      const number = formatVersion(version);
+      if (version.state === "acceptance" || version.state === "delivered") {
+        return { version: number, state: version.state, changed: false };
+      }
+      if (version.state !== "construction") {
+        throw new Invalid({ key: "versions.error.notBuilding", params: { version: number } });
+      }
+      await db
+        .update(projectVersions)
+        .set({ state: "acceptance", updatedAt: new Date() })
+        .where(and(eq(projectVersions.id, version.id), eq(projectVersions.state, "construction")));
+      await afterVersionsChanged(api, ctx, input.projectId);
+      return { version: number, state: "acceptance" as const, changed: true };
+    },
+  });
+}
+
+/**
  * The Versions module's operations (KO-506, KO-602), when it is on: `versions.list` and `versions.create` as the
  * platform served them, then the page of any version and its elements (or those of "Plus tard"), changing and deleting
  * an unsigned version, choosing the version the person's desktop follows (KO-603), submitting it to the client and
@@ -1640,5 +1671,6 @@ export function versionsOperations(
     versionsRemind(publicUrl),
     versionsApprove(api, modules),
     versionsMarkBuilding(api),
+    versionsMarkAcceptance(api),
   ];
 }

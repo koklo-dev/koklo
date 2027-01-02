@@ -1,6 +1,15 @@
 import { defineApp, defineModule, z } from "@koklo/kit";
-import { acceptanceCampaigns } from "./src/db/tables.ts";
+import {
+  acceptanceCampaigns,
+  acceptanceProposals,
+  acceptanceScenarios,
+  acceptanceTrials,
+} from "./src/db/tables.ts";
+import { openCampaign } from "./src/operations/open.ts";
 import { readOverview } from "./src/operations/overview.ts";
+import { proposeCampaign } from "./src/operations/proposal.ts";
+import { readProposal } from "./src/operations/read-proposal.ts";
+import { addTrial, editTrial, removeTrial } from "./src/operations/trials.ts";
 import { privacy } from "./src/privacy.ts";
 
 export {
@@ -17,8 +26,17 @@ export {
   REPORT_STATES,
   type ReportState,
 } from "./src/domain/campaign.ts";
+export {
+  ruleTrials,
+  scenarioIdOf,
+  scenariosOf,
+  testEnvironmentOf,
+  trialKey,
+  trialsOf,
+} from "./src/domain/proposal.ts";
 export { acceptanceMessages } from "./src/messages.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
+export type { ProposalRead } from "./src/operations/read-proposal.ts";
 
 /** The app's id: the Tickets app and Koklo open it once the version is built. */
 export const ACCEPTANCE_APP = "acceptance";
@@ -57,13 +75,21 @@ export const acceptance = defineModule({
   clientOnly: ["acceptance.clientRead", "acceptance.clientTry", "acceptance.sign"],
   // A campaign tries a signed version (Versions) once its tickets are done (Tickets).
   requires: ["versions", "tickets"],
-  operations: [readOverview],
+  operations: [
+    readOverview,
+    proposeCampaign,
+    readProposal,
+    openCampaign,
+    addTrial,
+    editTrial,
+    removeTrial,
+  ],
   events: {
     // Something of the acceptance changed (one event per write, one for a whole CI run): only the Acceptance queries
     // read again (KO-1280).
     "acceptance.changed": z.object({}),
   },
-  tables: [acceptanceCampaigns],
+  tables: [acceptanceCampaigns, acceptanceProposals, acceptanceScenarios, acceptanceTrials],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
   apps: [

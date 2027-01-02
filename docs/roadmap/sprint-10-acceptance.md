@@ -218,7 +218,7 @@ client's `Vos essais` stays the `client-trials` coming-up app until KO-1005.
 
 ### KO-1002 · Propose and open campaign R-1: scenarios per criterion, Marie's trials, test version, commit
 
-**Module** `acceptance`, `apps/api` (versions), `functional` · **Size** L · **Status** To do · **Depends on** KO-1001
+**Module** `acceptance`, `apps/api` (versions), `functional` · **Size** L · **Status** In review · **Depends on** KO-1001
 
 **Screens**: `FinRecette` (what the campaign holds once open); no board draws the proposal: it is built with the app's
 parts (title, card, tables) and checked by hand, like Tickets' "Découpage proposé".
@@ -277,6 +277,21 @@ still open, insufficient permissions, dark.
 opened (or its own row, the ticket's choice).
 
 **Out of scope**: scenarios from the Quality deliverable (sprint 15), a campaign for a version not built.
+
+**Built** (in review): `acceptance.proposeCampaign`, `acceptance.proposal`, `acceptance.open`, `acceptance.addTrial`,
+`editTrial`, `removeTrial` and `versions.markAcceptance` on the three doors; migration `0001_scenarios-and-trials`
+(`acceptance_proposals`, `acceptance_scenarios`, `acceptance_trials`); the page `Campagne proposée` (card, rules'
+notice, trials' table with the edit dialog and removal, the test version's form, the confirmation before opening), and
+`tickets.brief` tagging each criterion `@TS-016-1`. Differences from the plan: the proposal is its own row
+(`acceptance_proposals`, the ticket's choice), its trials rows linked to it, so the same trial operations edit them
+before and after the opening (the opening links them to the campaign); proposing again replaces a proposal nobody
+opened. The scenarios' ids are `TS-016-1` (the brief's tag without `@`). The window asks for the proposal by itself
+when a manager opens the page on a built version without one. Marie's email goes to the client's joined people by
+address (`projects.people` gives no user id), so it is written in the organization's language and carries no button to
+`Vos essais` (KO-1051); her bell goes to whoever holds `acceptance.clientTry`. The commit is typed until KO-1003
+reports runs. Nothing changed in `functional`: `functional.signedSpec` already gave what the proposal needs. With
+`KOKLO_LLM=fake` no answer is recorded for the trials: the rules word them (KO-1052). `FinRecette` stays pending
+(KO-1004).
 
 ---
 

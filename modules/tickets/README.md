@@ -66,8 +66,9 @@ without screen says `Pas d’écran pour ce ticket.`. `Pull request` fills with 
 entries of the project's log, newest first. On a phone the side card goes under the content.
 
 A coding agent reads `tickets.brief` over MCP: the ticket, its version and the spec's tag (`spec-v0.1.0`), each
-criterion's full text with its scenario tag, when it is done, the screen's sheet (`design.brief`: the mockup's HTML per
-support with its `data-k` keys to keep, the texts, the states, the data, the operations), the branch
+criterion's full text with its scenario tag (the criterion's, `@TS-016-1`, since KO-1002; a test tagged with the
+feature's `@TS-016` still counts for all its criteria), when it is done, the screen's sheet (`design.brief`: the mockup's
+HTML per support with its `data-k` keys to keep, the texts, the states, the data, the operations), the branch
 (`tk-110-payer-l-acompte`) and the pull request's title (ending with `(TK-110)`), `koklo tickets screen push TK-110`,
 and the rule that it never merges.
 

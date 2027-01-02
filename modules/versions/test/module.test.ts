@@ -13,6 +13,7 @@ import {
   elementsSpec,
   firstNameOf,
   getSpec,
+  markAcceptanceSpec,
   markBuildingSpec,
   numberRefusal,
   remindRefusal,
@@ -83,6 +84,19 @@ describe("the Versions module (KO-506)", () => {
     ).toEqual({ key: "versions.log.building", params: { version: "0.1.0" } });
     expect(
       markBuildingSpec.log({ output: { version: "0.1.0", state: "construction", changed: false } }),
+    ).toBeNull();
+  });
+
+  it("moves a built version to acceptance with versions.build, logged only when it moved (KO-1002)", () => {
+    expect([markAcceptanceSpec.effect, markAcceptanceSpec.permission]).toEqual([
+      "write",
+      "versions.build",
+    ]);
+    expect(
+      markAcceptanceSpec.log({ output: { version: "0.1.0", state: "acceptance", changed: true } }),
+    ).toEqual({ key: "versions.log.acceptance", params: { version: "0.1.0" } });
+    expect(
+      markAcceptanceSpec.log({ output: { version: "0.1.0", state: "delivered", changed: false } }),
     ).toBeNull();
   });
 
