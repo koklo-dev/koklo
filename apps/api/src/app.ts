@@ -1,5 +1,6 @@
 import { EMPTY_OPERATOR, KokloContext, type Operator, type PreviewModuleId } from "@koklo/contract";
 import { githubInstallations, projects, specChanges, verifications } from "@koklo/db";
+import { eventCatalogOf } from "@koklo/events";
 import { verifyWebhookSignature } from "@koklo/github";
 import {
   createTranslator,
@@ -24,6 +25,7 @@ import type { CodeKind } from "./auth.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
+import { deliverToTickets, type GithubTicketsDeps } from "./github-tickets.ts";
 import { invitationPageRoutes } from "./invitation-page.ts";
 import { clientStandingOf } from "./koklo-agent/client-standing.ts";
 import { kokloOperations, scopeOf as kokloScopeOf } from "./koklo-agent/operations.ts";
@@ -40,6 +42,7 @@ import {
   secondsToNextMonth,
 } from "./limits/operation-limits.ts";
 import { pgRateLimitStore, type RateLimitStore } from "./limits/rate-limit-store.ts";
+import { logger } from "./logger.ts";
 import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, enabledModuleIds, installedModules, loadModules } from "./modules.ts";
 import { clientDesktopOperations } from "./operations/client-desktop.ts";
@@ -262,7 +265,14 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     rule: limits.auth,
     translator,
   });
+  // GitHub's events reach the tickets of the projects they concern (KO-907), when the module is on.
+  const githubTickets: GithubTicketsDeps | null = modules.modules.some(
+    (module) => module.id === "tickets",
+  )
+    ? { db: deps.db, catalog: eventCatalogOf(registry.modules), translator }
+    : null;
   return {
+    githubTickets,
     registry,
     access,
     router,
@@ -587,7 +597,10 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
     });
   });
 
-  /** Push on a followed branch: immediate synchronization (imports the changes made outside Koklo). */
+  /**
+   * Push on a followed branch: immediate synchronization (imports the changes made outside Koklo). Pull requests, their
+   * reviews and check runs, and pushes also reach the tickets (KO-907).
+   */
   app.post("/webhooks/github", async (c) => {
     const raw = new Uint8Array(await c.req.arrayBuffer());
     let valid = false;
@@ -601,11 +614,32 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       return c.text("Webhook secret not configured", 503);
     }
     if (!valid) return c.text("Invalid signature", 401);
-    if (c.req.header("x-github-event") !== "push") return c.body(null, 204);
-    const payload = JSON.parse(new TextDecoder().decode(raw)) as {
+    const eventName = c.req.header("x-github-event") ?? "";
+    let payload: {
       ref?: string;
       repository?: { name?: string; owner?: { login?: string; name?: string } };
     };
+    try {
+      payload = JSON.parse(new TextDecoder().decode(raw));
+    } catch {
+      return c.text("Invalid payload", 400);
+    }
+    // A ticket's pull request, its reviews, the check runs of its head and its branch (KO-907): the tickets module reads
+    // them when it is on. A failure there never holds back the spec's sync.
+    if (operations.githubTickets) {
+      await deliverToTickets(
+        operations.githubTickets,
+        eventName,
+        c.req.header("x-github-delivery") ?? "",
+        payload,
+      ).catch((error: unknown) => {
+        logger.warn(
+          { event: eventName, error: error instanceof Error ? error.message : String(error) },
+          "A GitHub event could not be applied to the tickets",
+        );
+      });
+    }
+    if (eventName !== "push") return c.body(null, 204);
     const branch = payload.ref?.startsWith("refs/heads/")
       ? payload.ref.slice("refs/heads/".length)
       : undefined;

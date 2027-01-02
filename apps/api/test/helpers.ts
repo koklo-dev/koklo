@@ -174,6 +174,8 @@ export function harness(
     signup?: "open" | "invite-only";
     /** Sign-in with GitHub, answered by the test (KO-101): the OAuth App's credentials. */
     githubLogin?: { clientId: string; clientSecret: string };
+    /** The GitHub App's webhook secret, for `/webhooks/github` (KO-907); none by default. */
+    webhookSecret?: string;
     /** `false`: no mail server, so GitHub may be the only way in (KO-101). */
     emailSignIn?: boolean;
     /** Replaces the harness's own queue, to run the real path (`pgBossMailQueue`) behind Better Auth. */
@@ -237,7 +239,7 @@ export function harness(
     db,
     codecs: defaultCodecs(),
     hub,
-    webhookSecret: undefined,
+    webhookSecret: options.webhookSecret,
     requestSync: async (projectId) => {
       synced.push(projectId);
       await options.onSync?.(projectId);

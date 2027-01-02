@@ -306,18 +306,21 @@ export type GithubEvent =
  * Applies what GitHub said to the project's tickets (KO-907), as the platform (no person): a pull request opened,
  * changed, merged or closed on a ticket's branch or title; a review; a check run of a pull request's head commit; a
  * ticket's branch pushed for the first time (`A créé la branche tk-110-acompte` in the open session). Returns the keys
- * of the tickets it changed. Idempotent: GitHub may deliver the same event twice.
+ * of the tickets it changed. Idempotent: GitHub may deliver the same event twice. Without `link` (a repository that
+ * is not the project's own), it only updates a pull request already linked with that repository.
  */
 export function applyGithubEvent(
   ctx: OperationContext,
   projectId: string,
   event: GithubEvent,
+  options: { readonly link?: boolean } = {},
 ): Promise<string[]> {
+  const link = options.link ?? true;
   switch (event.kind) {
     case "push":
-      return onPush(ctx, projectId, event);
+      return link ? onPush(ctx, projectId, event) : Promise.resolve([]);
     case "pull_request":
-      return onPullRequest(ctx, projectId, event);
+      return onPullRequest(ctx, projectId, event, link);
     case "review":
       return onReview(ctx, projectId, event);
     case "check":
@@ -342,9 +345,12 @@ async function onPullRequest(
   ctx: OperationContext,
   projectId: string,
   event: EventOf<"pull_request">,
+  link: boolean,
 ) {
   const pull = event.pullRequest;
-  const ticket = await findTicket(ctx, projectId, ticketOfPullRequest(pull));
+  const ticket = link
+    ? await findTicket(ctx, projectId, ticketOfPullRequest(pull))
+    : await linkedTicket(ctx, projectId, event.repository, pull.number);
   if (!ticket) return [];
   // The agent working on the ticket opened it, as far as Koklo can tell: its session is open.
   const [session] = await ctx.db.select(ticketsSessions, {
@@ -411,6 +417,20 @@ async function onCheck(ctx: OperationContext, projectId: string, event: EventOf<
     keys.push(ticketKey(ticket.number));
   }
   return keys;
+}
+
+/** The ticket a pull request of the repository is already linked to in the project, if any. */
+async function linkedTicket(
+  ctx: OperationContext,
+  projectId: string,
+  repository: string,
+  number: number,
+) {
+  const [row] = await ctx.db.select(ticketsPullRequests, {
+    where: { projectId, repository, number },
+    limit: 1,
+  });
+  return row ? ticketById(ctx, row.ticketId) : undefined;
 }
 
 async function ticketById(ctx: OperationContext, id: string) {

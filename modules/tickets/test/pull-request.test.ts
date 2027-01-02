@@ -255,6 +255,28 @@ describe("a pull request GitHub opens on a ticket's branch", () => {
     expect(tables.get(ticketsPullRequests)?.[0]).toMatchObject({ state: "closed" });
   });
 
+  it("from another repository of the installation: only a pull request already linked with it", async () => {
+    const { ctx, tables } = contextOf({ actor: SYSTEM });
+    const other = { ...opened(), repository: "acme/api" } as const;
+    expect(await applyGithubEvent(ctx, PROJECT, other, { link: false })).toEqual([]);
+    expect(tables.get(ticketsPullRequests)).toHaveLength(0);
+    await applyGithubEvent(ctx, PROJECT, other);
+    const merged = {
+      ...other,
+      pullRequest: { ...other.pullRequest, state: "closed", merged: true },
+    } as const;
+    expect(await applyGithubEvent(ctx, PROJECT, merged, { link: false })).toEqual(["TK-110"]);
+    expect(ticket110(tables)?.state).toBe("done");
+    const push = {
+      kind: "push",
+      repository: "acme/api",
+      branch: "tk-110-x",
+      created: true,
+      deleted: false,
+    } as const;
+    expect(await applyGithubEvent(ctx, PROJECT, push, { link: false })).toEqual([]);
+  });
+
   it("a pull request already linked to another ticket stays with it", async () => {
     const { ctx, tables } = contextOf({ actor: SYSTEM });
     await applyGithubEvent(ctx, PROJECT, opened());
