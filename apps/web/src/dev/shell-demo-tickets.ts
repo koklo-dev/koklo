@@ -2,10 +2,11 @@ import type { ModuleHost } from "@koklo/shell";
 
 /**
  * The Tickets module's read for /dev/shell (KO-901): `?open=tickets` opens its window on board FinTicketsDecoupage,
- * v0.1.0 signed by Marie and not broken down yet, Koklo proposing 14 tickets in 2 sprints (`tickets.breakdown`, KO-902); `&tickets=sprints` once its 14 tickets
- * exist, in 2 sprints with 9 done and 2 agents at work (board FinTickets); `&tickets=none` before any version is signed;
- * `loading` never answers; `failed` cannot read. The signed version's card in Versions (`?versions=signed`, board
- * FinVersionsSignee) reads the same, so it offers `Générer les tickets`.
+ * v0.1.0 signed by Marie and not broken down yet, Koklo proposing 14 tickets in 2 sprints (`tickets.breakdown`,
+ * KO-902); `&tickets=sprints` once its 14 tickets exist, in 2 sprints with 9 done, three tickets waiting for a person
+ * and 2 agents at work (board FinTickets, `tickets.sprints` and `tickets.search`, KO-903); `&tickets=none` before any
+ * version is signed; `loading` never answers; `failed` cannot read. The signed version's card in Versions
+ * (`?versions=signed`, board FinVersionsSignee) reads the same, so it offers `Générer les tickets`.
  */
 export type TicketsDemo = "decoupage" | "sprints" | "none" | "loading" | "failed";
 
@@ -91,6 +92,65 @@ function breakdownOf(demo: TicketsDemo) {
   };
 }
 
+/**
+ * `tickets.sprints` of board FinTickets: sprint 1 done, sprint 2 going; TK-110's pull request to review, TK-111 blocked
+ * on Stripe's test key, TK-112's screen 6 px off the validated one (KO-903).
+ */
+function sprintsOf() {
+  // MK and KH, as the board draws them (their avatars' tones follow their names).
+  const mamadou = { id: "mamadou", name: "Mamadou Koné" };
+  return {
+    version: { number: "0.1.0", state: "construction" },
+    signedAt: "2027-02-09T10:00:00.000Z",
+    tickets: { total: 14, done: 9 },
+    sprints: [
+      { number: 1, startsOn: "2027-02-10", endsOn: "2027-02-17", total: 7, done: 7, state: "done" },
+      {
+        number: 2,
+        startsOn: "2027-02-18",
+        endsOn: "2027-02-24",
+        total: 7,
+        done: 2,
+        state: "in_progress",
+      },
+    ],
+    waiting: [
+      { key: "TK-110", title: "Payer l’acompte", assignee: mamadou, reason: { kind: "review" } },
+      {
+        key: "TK-111",
+        title: "Rembourser et libérer le créneau",
+        assignee: mamadou,
+        reason: { kind: "blocked", reason: "attend la clé Stripe de test" },
+      },
+      {
+        key: "TK-112",
+        title: "Choisir son créneau",
+        assignee: { id: "kofi", name: "Kofi Hounsou" },
+        reason: { kind: "drift", pixels: 6 },
+      },
+    ],
+  };
+}
+
+/** `tickets.search` over the board's 14 tickets: by number or title, as the module searches them. */
+function searchOf(input: unknown) {
+  const query = String((input as { query?: unknown } | null)?.query ?? "")
+    .trim()
+    .toLowerCase();
+  const found = PROPOSED.map(([title], index) => ({
+    key: `TK-${101 + index}`,
+    title,
+    sprint: index < 7 ? 1 : 2,
+    state: index < 9 ? "done" : index === 9 ? "in_review" : "in_progress",
+    blocked: index === 10,
+  })).filter(
+    (ticket) =>
+      query !== "" &&
+      (ticket.key.toLowerCase().includes(query) || ticket.title.toLowerCase().includes(query)),
+  );
+  return { items: [], tickets: found, total: found.length };
+}
+
 export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost {
   const answer = <Output>(operation: string, input: unknown, next: ModuleHost["call"]) => {
     if (!operation.startsWith("tickets.")) return next<Output>(operation, input);
@@ -98,6 +158,8 @@ export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost
     if (demo === "failed") return Promise.reject(new Error("The demo cannot read the tickets."));
     if (operation === "tickets.breakdown") return Promise.resolve(breakdownOf(demo) as Output);
     if (operation === "tickets.overview") return Promise.resolve(overviewOf(demo) as Output);
+    if (operation === "tickets.sprints") return Promise.resolve(sprintsOf() as Output);
+    if (operation === "tickets.search") return Promise.resolve(searchOf(input) as Output);
     // Creating the tickets is not played in the demo: the board's state stays as it is.
     return Promise.reject(new Error("The demo creates no tickets."));
   };
