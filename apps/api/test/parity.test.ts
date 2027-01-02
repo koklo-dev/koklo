@@ -382,6 +382,12 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "tickets_assign",
       "tickets_block",
       "tickets_unblock",
+      // An agent takes a ticket and reports its session (KO-906).
+      "tickets_mine",
+      "tickets_take",
+      "tickets_report",
+      "tickets_endSession",
+      "tickets_session",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
