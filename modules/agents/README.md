@@ -3,7 +3,10 @@
 The Agents app (sprint 9, KO-909): the team's coding agents plugged in by MCP (Claude Code, Codex, Cursor or another),
 who each acts for, on which machine, what it does now and its last action, and an agent's sheet with what its
 person's role lets it do, what no agent ever does, its latest actions, pausing and unplugging it. A preview module
-(`KOKLO_PREVIEW_MODULES`). See [Create a module](../../docs/guides/create-a-module.md).
+(`KOKLO_PREVIEW_MODULES`), until v0.4.0 is complete (sprints 10 and 11, KO-913). See
+[Create a module](../../docs/guides/create-a-module.md) and, for the agent's side, [Agents over
+MCP](../../docs/guides/agents-over-mcp.md). Every screen is audited by axe in the dark theme and on a phone
+(`e2e/a11y/dark.spec.ts`; `Droits` on a phone waits for KO-1313).
 
 It declares no operation: an agent is a personal agent token (`core_agent_tokens`, KO-004), the platform's own data,
 so its operations are the platform's (`apps/api/src/agents/`), on the three doors. Pausing or unplugging any agent is
@@ -16,6 +19,10 @@ client metadata document or dynamic registration, and the device grant for `kokl
 request (`core_agent_authorizations`) shows as a dialog in the person's open window and on the page the agent opens:
 `Autoriser` mints the token, which the agent gets from the token endpoint and nobody ever sees. Client and Suivi
 connect no agent; an unanswered request lapses after 10 minutes.
+
+The app has no tile of its own in a project (the Tickets app's `Agents` line, search ⌘K and the dock once minimized
+open it); on the organization's desktop it takes the place of the dock's coming-up `Agents`, so the address an agent
+sends its person to (`/?w=agents&at=/device/<code>`, no project open) reaches the consent (KO-913).
 
 `Ce qu’ils ont fait` (KO-911) reads the activity log's agent lines (`core_activity`, actor kind `agent`) with each
 agent's product and person, unplugged agents included, 10 a page, searched in the words the reader sees; `Par
