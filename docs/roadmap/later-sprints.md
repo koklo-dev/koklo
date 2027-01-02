@@ -1919,7 +1919,9 @@ phone or another computer opens the columns again.
 
 ### KO-1285 · Note in the ticket's session that its agent read the brief
 
-**Module** `tickets` · **Size** S · **Status** To do · **Depends on** KO-905, KO-906
+**Module** `tickets` · **Size** S · **Status** Done (built with KO-906: `tickets.brief` is a write with a read's
+permission, its reads in `prepare`, and notes the step for the agent holding the ticket's session) · **Depends on**
+KO-905, KO-906
 
 **Screens**: `FinTicketsSession` (the first step, "A lu TK-110 : 3 fonctionnalités, 9 critères et l’écran S-06").
 

@@ -17835,10 +17835,155 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "built in sprint 9 (Tickets and Agents)",
+      "tolerance": 0.01,
+      "demoState": "ticketsSession",
+      "status": "compared",
+      "reason": "Built in sprint 9 (Tickets and Agents): the frame by KO-901, the ticket's page by KO-905, its Session tab by KO-906.",
       "ticket": "KO-906",
-      "tolerance": 0.01
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb, badge and the app",
+          "x": 20,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Tickets: v0.1.0, Sprints 2 with Sprint 1 and Sprint 2 (current, the ticket's sprint), Équipe › Agents 2 au travail",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Sprint 2 › TK-110",
+          "x": 305,
+          "y": 96,
+          "width": 160,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "back button",
+          "x": 327,
+          "y": 185,
+          "width": 46,
+          "height": 46,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Payer l’acompte, its state À relire, its number, sprint and who builds it",
+          "x": 380,
+          "y": 172,
+          "width": 300,
+          "height": 70,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "tabs À construire, Session, Pull request, Historique",
+          "x": 328,
+          "y": 257,
+          "width": 368,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Moussa's avatar on the agent's card",
+          "x": 343,
+          "y": 327,
+          "width": 38,
+          "height": 38,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a person's avatar takes its tone from her name everywhere in Koklo (avatarToneOf, as in the Team app): Moussa Keita is green, the boards paint Moussa blue. The initials, the size and the place are the board's (20 px further left, the sidebar being inside the window)"
+        },
+        {
+          "name": "the agent's card: Agent de Moussa · Claude Code, branché par MCP, his rights and that it never merges",
+          "x": 383,
+          "y": 313,
+          "width": 447,
+          "height": 66,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "the session's five steps, each with its time",
+          "x": 331,
+          "y": 394,
+          "width": 500,
+          "height": 217,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "the end side of the agent's card and of the steps' list",
+          "x": 831,
+          "y": 311,
+          "width": 459,
+          "height": 302,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 960 px, so what stands at its end side (or spreads across it) moved or wraps elsewhere; the rule wins over the board until the boards are redrawn"
+        }
+      ]
     },
     "FinTicketsPR": {
       "title": "Tickets · pull request à relire",
