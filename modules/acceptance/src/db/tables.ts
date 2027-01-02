@@ -176,13 +176,16 @@ export const acceptanceRuns = defineTable(
 export const RETURN_ORIGINS = ["trial", "scenario", "review"] as const;
 /** A return's class: to classify until a person of the team picks one (KO-1007). */
 export const RETURN_CLASSES = ["to_classify", "blocking", "minor", "change"] as const;
+/** The classes a person (or Koklo's proposal) picks: a blocking or a minor defect, or a change request. */
+export const PROPOSED_CLASSES = ["blocking", "minor", "change"] as const;
 
 /**
  * Something that did not work during the campaign (sprint 10 decisions): its title and the words as written (2000
  * characters at most), who found it (none for the CI), where it comes from (a trial, a scenario, a review) with the
  * features it touches, its class (`to_classify` until a person picks one, KO-1007), and when it closed. KO-1003 opens the
  * returns of failed scenarios, KO-1006 the client's (origin `trial`) and the note the team writes her (`client_note`, set
- * when it classifies, KO-1007); Koklo's proposal, the ticket and the planned version come with KO-1007.
+ * when it classifies); KO-1007 adds its group, Koklo's proposal, the defect's ticket or where the change was planned, and
+ * who classified it and when. A change request closes once planned; a defect once its ticket is done.
  */
 export const acceptanceReturns = defineTable(
   "acceptance_returns",
@@ -199,12 +202,24 @@ export const acceptanceReturns = defineTable(
     class: text().default("to_classify"),
     closedAt: timestamp().optional(),
     clientNote: text().optional(),
+    /** The group it is about: the trial's, the scenario's, or the one the team named on a review (KO-1007). */
+    groupId: text().optional(),
+    /** Koklo's proposal (KO-1007): its class and why, once asked (`proposed_at`; no class when no AI could answer). */
+    proposedClass: text().optional(),
+    proposedReason: text().optional(),
+    proposedAt: timestamp().optional(),
+    /** A defect's ticket (`TK-115`), or where a change request was planned (`0.2.0`, or `later`). */
+    ticket: text().optional(),
+    plannedIn: text().optional(),
+    classifiedBy: person().optional(),
+    classifiedAt: timestamp().optional(),
   },
   {
     indexes: [{ columns: ["organizationId", "campaignId", "createdAt"] }],
     checks: [
       { column: "origin", oneOf: RETURN_ORIGINS },
       { column: "class", oneOf: RETURN_CLASSES },
+      { column: "proposedClass", oneOf: PROPOSED_CLASSES },
     ],
   },
 );

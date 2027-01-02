@@ -166,6 +166,12 @@ const TRACK: CSSProperties = {
 /** Why a ticket waits, in its colour and with its icon (board FinTickets). */
 function reasonOf(m: Messages, reason: WaitingRow["reason"]) {
   switch (reason.kind) {
+    case "defect":
+      return {
+        icon: "bug_report",
+        color: "var(--ko-red-text)",
+        label: m["tickets.waiting.defect"](),
+      };
     case "review":
       return { icon: "rate_review", color: "var(--ko-text)", label: m["tickets.waiting.review"]() };
     case "blocked":

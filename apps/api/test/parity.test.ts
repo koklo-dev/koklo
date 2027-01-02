@@ -220,7 +220,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.rpcRoutes).toContain("/rpc/functional/propose");
     expect(inventory.mcpTools).toContain("functional_propose");
     expect(inventory.agentTools).not.toContain("functional_propose");
-    for (const tool of ["stopProposal", "acceptProposed", "dismissProposed"]) {
+    // KO-1007: a change request found during the acceptance, planned in the next version, on every door.
+    for (const tool of ["stopProposal", "acceptProposed", "dismissProposed", "planRequest"]) {
       expect(inventory.mcpTools).toContain(`functional_${tool}`);
       expect(inventory.agentTools).toContain(`functional_${tool}`);
     }
@@ -461,6 +462,20 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.rpcRoutes).toContain("/rpc/acceptance/sendReturn");
     expect(inventory.humanOnly ?? []).toContain("acceptance.sendReturn");
     expect(inventory.mcpTools).not.toContain("acceptance_sendReturn");
+    // KO-1007: the returns, adding one, Koklo's proposal and the classification, with the two operations it calls.
+    for (const tool of [
+      "acceptance_returns",
+      "acceptance_return",
+      "acceptance_addReturn",
+      "acceptance_proposeClass",
+      "acceptance_classify",
+      "tickets_createDefect",
+      "tickets_defects",
+    ]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
+    expect(inventory.rpcRoutes).toContain("/rpc/acceptance/classify");
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets"],

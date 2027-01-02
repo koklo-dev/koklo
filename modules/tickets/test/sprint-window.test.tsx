@@ -61,6 +61,7 @@ function sprintOf(canManage = true): SprintRead {
     agent: false,
     drift: null,
     pullRequest: null,
+    defect: null,
     ...extra,
   });
   return {

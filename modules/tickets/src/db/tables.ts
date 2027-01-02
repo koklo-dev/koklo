@@ -13,7 +13,7 @@ import {
 import { type Checks, PULL_REQUEST_STATES, type PullRequestFacts } from "../domain/checks.ts";
 import { type ElementDrift, type KeyBox, type MissingElement, SUPPORTS } from "../domain/screen.ts";
 import { SESSION_STATES, STEP_SOURCES } from "../domain/session.ts";
-import { TICKET_STATES } from "../domain/tickets.ts";
+import { DEFECT_KINDS, TICKET_STATES } from "../domain/tickets.ts";
 
 /**
  * A ticket Koklo proposes in a breakdown (KO-902), in the order the journeys give: its title, the validated screen it
@@ -91,13 +91,23 @@ export const ticketsTickets = defineTable(
     assigneeId: person().optional(),
     createdBy: person().optional(),
     doneAt: timestamp().optional(),
+    /**
+     * An acceptance defect (sprint 10, KO-1007): `blocking` (a criterion of the signed version fails) or `minor`, and
+     * the acceptance return it fixes; both null for a ticket of the breakdown.
+     */
+    defect: text().optional(),
+    returnId: uuid().optional(),
   },
   {
     indexes: [
       { columns: ["organizationId", "projectId", "number"], unique: true },
       { columns: ["organizationId", "projectId", "version", "sprint"] },
+      { columns: ["organizationId", "projectId", "returnId"] },
     ],
-    checks: [{ column: "state", oneOf: TICKET_STATES }],
+    checks: [
+      { column: "state", oneOf: TICKET_STATES },
+      { column: "defect", oneOf: DEFECT_KINDS },
+    ],
   },
 );
 

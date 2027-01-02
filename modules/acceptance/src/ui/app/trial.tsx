@@ -3,6 +3,7 @@ import { Button, Icon, IconButton, SkeletonList, useFormat } from "@koklo/ui";
 import { type CSSProperties, useEffect } from "react";
 import type { TrialRead } from "../../operations/trial.ts";
 import type { Messages } from "./acceptance-screen.tsx";
+import { ReturnClass } from "./classify.tsx";
 import { usePageRead } from "./read.ts";
 import { ALERT, CENTER, H1, LEAD, NOTICE_TITLE, SECTION_TITLE } from "./styles.ts";
 import { clientName } from "./words.ts";
@@ -44,15 +45,6 @@ const AVATAR: CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
 };
-const BANNER: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 14,
-  boxSizing: "border-box",
-  minBlockSize: 69,
-  padding: "12px 18px",
-  borderRadius: 16,
-};
 const LINE: CSSProperties = {
   display: "flex",
   alignItems: "baseline",
@@ -62,24 +54,17 @@ const LINE: CSSProperties = {
   lineHeight: "28px",
 };
 
-/** The class's banner: its words, its tone and its glyph (board FinRecetteAnomalie: a blocking defect, red, the bug). */
-const LOOK = {
-  to_classify: { background: "var(--ko-sunken)", color: "var(--ko-text)", icon: "help" },
-  blocking: { background: "var(--ko-red-bg)", color: "var(--ko-red-text)", icon: "bug_report" },
-  minor: { background: "var(--ko-amber-bg)", color: "var(--ko-amber-text)", icon: "bug_report" },
-  change: { background: "var(--ko-blue-bg)", color: "var(--ko-blue-text)", icon: "lightbulb" },
-} as const;
-
 /**
  * One trial of the client, as the team reads it (board FinRecetteAnomalie, KO-1006): its key, group and when she played
- * it; what she answered, her words and her capture; the return's class (its ticket and reason come with KO-1007); what
- * should happen.
+ * it; what she answered, her words and her capture; the return's class with its ticket or Koklo's card to classify it
+ * (KO-1007); what should happen.
  */
 export function TrialView({
   trial,
   campaignLabel,
   onCampaign,
   onGroup,
+  onReturns,
   onRead,
   m,
 }: {
@@ -87,6 +72,8 @@ export function TrialView({
   campaignLabel: string;
   onCampaign(): void;
   onGroup(id: string): void;
+  /** Opened from the returns (board FinRecetteClasser): the trail and the back button lead there; null otherwise. */
+  onReturns: (() => void) | null;
   /** Tells the window the trial's group once read, so its line stays current in the sidebar. */
   onRead(group: string): void;
   m: Messages;
@@ -101,10 +88,14 @@ export function TrialView({
     <WindowBreadcrumb
       label={m["acceptance.trail.label"]()}
       items={[
-        { id: "campaign", label: campaignLabel, onSelect: onCampaign },
-        ...(data
-          ? [{ id: "group", label: data.group.title, onSelect: () => onGroup(data.group.id) }]
-          : []),
+        ...(onReturns
+          ? [{ id: "returns", label: m["acceptance.trail.returns"](), onSelect: onReturns }]
+          : [
+              { id: "campaign", label: campaignLabel, onSelect: onCampaign },
+              ...(data
+                ? [{ id: "group", label: data.group.title, onSelect: () => onGroup(data.group.id) }]
+                : []),
+            ]),
         { id: "trial", label: data?.trial.key ?? trial },
       ]}
     />
@@ -145,7 +136,6 @@ export function TrialView({
       })
     : m["acceptance.trial.notPlayed"]({ client });
   const answer = data.return && data.trial.state !== "works" ? data.return : null;
-  const look = answer ? LOOK[answer.class] : null;
   return (
     <div style={COLUMN}>
       {trail}
@@ -154,8 +144,12 @@ export function TrialView({
           icon="chevron_left"
           directional
           variant="outline"
-          label={m["acceptance.trial.back"]({ group: data.group.title })}
-          onClick={() => onGroup(data.group.id)}
+          label={
+            onReturns
+              ? m["acceptance.returns.back"]()
+              : m["acceptance.trial.back"]({ group: data.group.title })
+          }
+          onClick={() => (onReturns ? onReturns() : onGroup(data.group.id))}
         />
         <div style={TITLES}>
           <h1 style={H1}>{m["acceptance.group.trial"]({ client, title: data.trial.title })}</h1>
@@ -197,18 +191,8 @@ export function TrialView({
           </div>
         </div>
       ) : null}
-      {answer && look ? (
-        <div role="note" style={{ ...BANNER, background: look.background }}>
-          <Icon name={look.icon} size={20} style={{ color: look.color, flex: "none" }} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <strong style={{ fontSize: 15, fontWeight: 600 }}>
-              {m["acceptance.trial.class"]({ class: answer.class })}
-            </strong>
-            <span style={{ fontSize: 14 }}>
-              {m["acceptance.trial.classLead"]({ class: answer.class })}
-            </span>
-          </div>
-        </div>
+      {answer && data.classification ? (
+        <ReturnClass detail={data.classification} client={client} onDone={reload} m={m} />
       ) : null}
       <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
         <h2 style={SECTION_TITLE}>{m["acceptance.trial.expected"]()}</h2>

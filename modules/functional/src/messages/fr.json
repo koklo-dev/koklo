@@ -403,5 +403,8 @@
   "functional.changes.validateFailed": "Le changement n’a pas pu être validé. Réessayez.",
   "functional.changes.attention": "Ce qui change dans la prochaine version",
   "functional.changes.attentionDetail": "Votre projet › {count, plural, one {# changement attend votre avis} other {# changements attendent votre avis}}",
-  "functional.changes.attentionAction": "Voir"
+  "functional.changes.attentionAction": "Voir",
+  "functional.change.plannedIn": "C’est noté pour la version {version}.",
+  "functional.change.plannedLater": "C’est noté pour une prochaine version.",
+  "functional.log.requestPlanned": "Changement demandé pendant la recette mis dans {later, select, yes {Plus tard} other {v{version}}} ({id})"
 }

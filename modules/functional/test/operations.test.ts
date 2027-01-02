@@ -44,6 +44,7 @@ describe("the functional operations (KO-403)", () => {
         "functional.validationProgress",
         "functional.requestChange",
         "functional.answerChange",
+        "functional.planRequest",
         "functional.changes",
         "functional.diff",
         "functional.requested",

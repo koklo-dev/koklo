@@ -2387,6 +2387,44 @@ hers (`reported_by`) and stops when she leaves the team.
 
 ---
 
+### KO-1054 · Withdraw a defect's ticket or a planned change when a return changes class
+
+**Module** `acceptance`, `tickets`, `functional` · **Size** S · **Status** To do · **Depends on** KO-1007
+
+**Why**: found in KO-1007. Once a return became a ticket or a planned change, it keeps that class (only blocking and
+minor swap while the ticket is to do): turning a defect into a change request, or the other way round, needs the ticket
+removed or the planned feature withdrawn, which no operation does for another module.
+
+**To build**
+
+- `tickets.withdrawDefect` (a defect's ticket still to do leaves the sprint) and `functional.withdrawRequest` (the
+  feature a request planned, still unsigned and untouched, is removed and the request reopened); `acceptance.classify`
+  calls them before classifying again, and refuses with the reason when they refuse.
+
+**Acceptance criteria**
+
+- Given E-05 planned in v0.2.0 and its feature untouched, when the team classifies it "Anomalie mineure", then the
+  feature leaves v0.2.0 and TK-117 is created.
+
+---
+
+### KO-1055 · "Demandée par Marie pendant ses essais" in Versions
+
+**Module** `functional`, `versions` · **Size** XS · **Status** To do · **Depends on** KO-1007
+
+**Why**: found in KO-1007. A change request planned from the acceptance is stored with its origin (`acceptance`), and
+Versions lists its feature as asked by Marie, but not that she asked during her trials.
+
+**To build**
+
+- `functional.requested` gives each request's origin; the version's page and the diff say "demandée par Marie pendant
+  ses essais" for those of origin `acceptance`.
+
+**Acceptance criteria**
+
+- Given E-05 planned in v0.2.0, then v0.2.0's page reads "Choisir le montant de l’acompte · demandée par Marie pendant
+  ses essais".
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before

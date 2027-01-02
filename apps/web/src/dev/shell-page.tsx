@@ -392,7 +392,10 @@ function TeamShellPage() {
       ? ("idea" as const)
       : versionsDemo === "sent"
         ? ("validation" as const)
-        : acceptanceOpen && ["open", "ready", "group", "feature", "trial"].includes(acceptanceDemo)
+        : acceptanceOpen &&
+            ["open", "ready", "group", "feature", "trial", "returns", "classify"].includes(
+              acceptanceDemo,
+            )
           ? ("acceptance" as const)
           : versionsDemo === "all" ||
               query().get("spec") === "versions" ||

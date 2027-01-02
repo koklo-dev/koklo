@@ -416,5 +416,10 @@
   "tickets.change.sending": "Envoi…",
   "tickets.change.close": "Fermer",
   "tickets.change.failed": "La demande n’est pas partie. Réessayez.",
-  "tickets.change.sent": "Votre demande est partie. L’équipe vous répond dans « Votre projet »."
+  "tickets.change.sent": "Votre demande est partie. L’équipe vous répond dans « Votre projet ».",
+  "tickets.log.defect": "a créé {key}, {defect, select, blocking {anomalie de recette bloquante} other {anomalie de recette mineure}}, dans le sprint {sprint}",
+  "tickets.error.defectStarted": "{key} est commencé : son type ne change plus.",
+  "tickets.error.noSprints": "La v{version} n’a aucun sprint pour recevoir l’anomalie.",
+  "tickets.card.defect": "Anomalie de recette",
+  "tickets.waiting.defect": "Anomalie de recette bloquante"
 }

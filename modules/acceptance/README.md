@@ -74,6 +74,16 @@ bell on `/trial/E-07`. Her trial then shows `Vous avez écrit : « … »` and t
 team's note (`client_note`, KO-1007). The team reads her trial on `/trial/$trial` with `acceptance.trial`
 (`acceptance.read`): her answer, words, capture (asked with `capture`) and the class.
 
+The returns (KO-1007). `/returns` (board `FinRecetteRetours`) lists them with `acceptance.returns`: their class, who
+found them and what follows (Koklo's proposal, the defect's ticket, the version a change went into); `Ajouter un retour`
+is `acceptance.addReturn` (`acceptance.comment`). Opening a return asks Koklo once for a class
+(`acceptance.proposeClass`, asks Koklo; without AI the return stays `À classer`) and shows its card (board
+`FinRecetteClasser`); `acceptance.classify` (`acceptance.manage`) keeps the team's choice. A defect becomes a ticket of
+the current sprint through `tickets.createDefect`; a change request becomes a feature of the next unsigned version (or
+of Later) through `functional.planRequest`. When the defect's ticket is done (moved on the board or its pull request
+merged), Tickets emits `tickets.defectChanged` and the subscription `acceptance.close-fixed-return` closes the return
+and puts her trial back to `À rejouer`. A defect whose ticket has started, and a planned change, keep their class.
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A

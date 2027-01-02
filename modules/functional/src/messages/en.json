@@ -403,5 +403,8 @@
   "functional.changes.validateFailed": "The change could not be validated. Try again.",
   "functional.changes.attention": "What changes in the next version",
   "functional.changes.attentionDetail": "Your project › {count, plural, one {# change waits for your opinion} other {# changes wait for your opinion}}",
-  "functional.changes.attentionAction": "See"
+  "functional.changes.attentionAction": "See",
+  "functional.change.plannedIn": "Noted for version {version}.",
+  "functional.change.plannedLater": "Noted for a later version.",
+  "functional.log.requestPlanned": "Change asked during the acceptance put in {later, select, yes {Later} other {v{version}}} ({id})"
 }

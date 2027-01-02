@@ -195,6 +195,8 @@ reason, not a state.
 | `tickets.requestFix`       | write  | `tickets.manage`     | asks the agent to fix the last failed screens: notes it in the open session, the agent reads `fix` in `tickets.mine` and `tickets.brief`                              |
 | `tickets.agentActivity`    | read   | `tickets.read`       | what each agent does now in the project: its latest open session's ticket and whether it fixes, waits for a review or is blocked                                      |
 | `tickets.progress`         | read   | `tickets.clientRead` | her `Avancement`: the version being built, the six steps' dates, each group and feature with its readiness, never a ticket, person or agent                           |
+| `tickets.createDefect`     | write  | `tickets.manage`     | a defect of the acceptance (KO-1007): a ticket in the last sprint, `to_do`, once per return                                                                           |
+| `tickets.defects`          | read   | `tickets.read`       | the version's acceptance defects: ticket, return, kind, state, when done and who holds it                                                                             |
 
 ## Screens
 

@@ -16,8 +16,11 @@ import { CAPTURE_TYPES, initialsOf } from "../domain/returns.ts";
 import { clientOf } from "./client.ts";
 import { VersionNumber } from "./overview.ts";
 import { CampaignOut, campaignOut } from "./pages.ts";
+import { ReturnOutParts, returnDetail } from "./returns-list.ts";
 import { campaignOf } from "./shared.ts";
 import { TrialKey } from "./trials.ts";
+
+const ClassificationOut = ReturnOutParts;
 
 const TrialOut = z.object({
   campaign: CampaignOut,
@@ -49,6 +52,12 @@ const TrialOut = z.object({
       capture: z.object({ type: z.enum(CAPTURE_TYPES), data: z.string() }).nullable(),
     })
     .nullable(),
+  /**
+   * Her latest return as the team classifies it (KO-1007): its id, class and what follows (Koklo's proposal, the
+   * defect's ticket, where the change went), Koklo's reason, the version a change would go into, whether the person
+   * may classify it; null while she sent none.
+   */
+  classification: ClassificationOut.nullable(),
 });
 export type TrialRead = z.infer<typeof TrialOut>;
 
@@ -86,9 +95,10 @@ export const readTrial = defineOperation({
     const [attachment] = latest
       ? await ctx.db.select(acceptanceAttachments, { where: { returnId: latest.id }, limit: 1 })
       : [];
-    const [names, client] = await Promise.all([
+    const [names, client, classification] = await Promise.all([
       latest?.foundBy ? ctx.people.names([latest.foundBy]) : new Map<string, string>(),
       clientOf(ctx, input.projectId),
+      latest ? returnDetail(ctx, campaign, latest) : null,
     ]);
     const name = latest?.foundBy ? names.get(latest.foundBy) : undefined;
     const group = campaign.groups.find((candidate) => candidate.id === trial.groupId);
@@ -120,6 +130,7 @@ export const readTrial = defineOperation({
                 : null,
           }
         : null,
+      classification,
     };
   },
 });

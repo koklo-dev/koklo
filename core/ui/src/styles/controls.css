@@ -312,6 +312,10 @@
 .ko-segmented--spaced {
   gap: 2px;
 }
+/* On a tinted card (Koklo's violet proposal, FinRecetteClasser): a white track, the choice lifted by its shadow. */
+.ko-segmented--raised {
+  background: var(--ko-raised);
+}
 .ko-segmented--large {
   gap: 2px;
   border-radius: var(--ko-radius-pill);

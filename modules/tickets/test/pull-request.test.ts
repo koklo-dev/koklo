@@ -231,6 +231,19 @@ describe("a pull request GitHub opens on a ticket's branch", () => {
     expect(tables.get(ticketsPullRequests)).toHaveLength(1);
   });
 
+  it("merged: an acceptance defect's ticket tells the Acceptance module it is done (KO-1007)", async () => {
+    const { ctx, tables, emit } = contextOf({ actor: SYSTEM });
+    const returnId = "00000000-0000-4000-8000-000000000007";
+    Object.assign(ticket110(tables) as Row, { defect: "blocking", returnId });
+    await applyGithubEvent(ctx, PROJECT, opened());
+    await applyGithubEvent(ctx, PROJECT, opened({ state: "closed", merged: true }));
+    expect(emit).toHaveBeenCalledWith("tickets.defectChanged", {
+      returnId,
+      ticket: "TK-110",
+      done: true,
+    });
+  });
+
   it("merged: TK-110 is Terminé, dated, and its sprint counts one more done", async () => {
     const { ctx, tables } = contextOf({ actor: SYSTEM });
     await applyGithubEvent(ctx, PROJECT, opened());

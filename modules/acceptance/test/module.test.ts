@@ -4,6 +4,7 @@ import {
   defineModule,
   manifestIssues,
   SHIPPED_SPACE_TEMPLATES,
+  z,
 } from "@koklo/kit";
 import { describe, expect, it } from "vitest";
 import { ACCEPTANCE_APP, acceptance } from "../koklo.module.ts";
@@ -33,6 +34,13 @@ const tickets = defineModule({
   permissions: ["tickets.read", "tickets.manage"],
   requires: ["versions"],
   operations: [],
+  events: {
+    "tickets.defectChanged": z.object({
+      returnId: z.uuid(),
+      ticket: z.string(),
+      done: z.boolean(),
+    }),
+  },
 });
 
 const options = { corePermissions: CORE_PERMISSIONS, templates: SHIPPED_SPACE_TEMPLATES };
@@ -70,10 +78,12 @@ describe("the Acceptance module (KO-1001)", () => {
       "/group/$group",
       "/feature/$feature",
       "/trial/$trial",
+      "/returns",
+      "/return/$return",
     ]);
   });
 
-  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns)", () => {
+  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns; KO-1007: classify)", () => {
     expect(acceptance.tables?.map((table) => table.name)).toEqual([
       "acceptance_campaigns",
       "acceptance_proposals",
@@ -106,8 +116,17 @@ describe("the Acceptance module (KO-1001)", () => {
       ["acceptance.markWorks", "acceptance.clientTry", "write"],
       ["acceptance.trial", "acceptance.read", "read"],
       ["acceptance.sendReturn", "acceptance.clientTry", "irreversible"],
+      ["acceptance.returns", "acceptance.read", "read"],
+      ["acceptance.return", "acceptance.read", "read"],
+      ["acceptance.addReturn", "acceptance.comment", "write"],
+      ["acceptance.proposeClass", "acceptance.manage", "write"],
+      ["acceptance.classify", "acceptance.manage", "write"],
     ]);
     expect(Object.keys(acceptance.events ?? {})).toEqual(["acceptance.changed"]);
+    // A defect's ticket done closes its return (KO-1007).
+    expect(acceptance.subscriptions?.map((subscription) => subscription.event)).toEqual([
+      "tickets.defectChanged",
+    ]);
   });
 
   it("gives the client her Vos essais, in place of the coming-up app, from the acceptance stage (KO-1005)", () => {

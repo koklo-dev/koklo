@@ -23,6 +23,7 @@ import {
   updateFeature,
 } from "./src/operations/features.ts";
 import { createGroup, deleteGroup, updateGroup } from "./src/operations/groups.ts";
+import { planRequest } from "./src/operations/plan-request.ts";
 import { getFeature, listSpec } from "./src/operations/read.ts";
 import {
   acceptGroup,
@@ -105,6 +106,7 @@ export const functional = defineModule({
     validateChange,
     requestChange,
     answerChange,
+    planRequest,
     listChanges,
     diffVersions,
     requestedFeatures,

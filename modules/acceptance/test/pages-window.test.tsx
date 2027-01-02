@@ -462,6 +462,37 @@ const E07: TrialRead = {
     hasCapture: true,
     capture: { type: "image/png", data: "iVBORw0KGgo=" },
   },
+  classification: {
+    return: {
+      id: "00000000-0000-4000-8000-000000000007",
+      title: "Recevoir le rappel la veille",
+      words: "Le rappel est arrivé à 17 h, pas à 18 h.",
+      class: "blocking",
+      origin: "trial",
+      foundBy: "Marie",
+      trial: "E-07",
+      scenario: null,
+      group: { id: "rappels", title: "Rappels" },
+      followUp: {
+        kind: "ticket",
+        key: "TK-115",
+        state: "in_progress",
+        assignee: "Moussa",
+        doneAt: null,
+      },
+      closed: false,
+      at: "2027-02-27T10:00:00Z",
+      proposal: {
+        class: "blocking",
+        reason:
+          "Le rappel doit partir à 18 h : c’est un critère validé de la version. La mise en ligne attend la correction.",
+      },
+      proposed: true,
+      note: null,
+    },
+    nextVersion: "0.2.0",
+    canClassify: true,
+  },
 };
 
 describe("a trial of Marie as the team reads it (KO-1006, board FinRecetteAnomalie)", () => {
@@ -485,7 +516,14 @@ describe("a trial of Marie as the team reads it (KO-1006, board FinRecetteAnomal
     expect(screen.getByText("Marie a répondu « Ça ne marche pas » et a écrit :")).toBeTruthy();
     expect(screen.getByText("Le rappel est arrivé à 17 h, pas à 18 h.")).toBeTruthy();
     expect(screen.getByRole("img", { name: "La capture d’écran de Marie" })).toBeTruthy();
-    expect(screen.getByText("Anomalie bloquante")).toBeTruthy();
+    expect(screen.getByText("Anomalie bloquante · TK-115, Moussa, en cours")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Le rappel doit partir à 18 h : c’est un critère validé de la version. La mise en ligne attend la correction.",
+      ),
+    ).toBeTruthy();
+    // Its ticket is started: it stays a blocking defect.
+    expect(screen.queryByRole("button", { name: "Changer le type" })).toBeNull();
     expect(screen.getByText("Le SMS arrive la veille à 18 h.")).toBeTruthy();
     // The sidebar marks the trial's group once the page told the window which it is.
     await waitFor(() => {
@@ -507,12 +545,23 @@ describe("a trial of Marie as the team reads it (KO-1006, board FinRecetteAnomal
       }),
     });
     expect(await screen.findByText("Marie a répondu « Ça marche ».")).toBeTruthy();
-    expect(screen.queryByText("Anomalie bloquante")).toBeNull();
+    expect(screen.queryByText(/Anomalie bloquante/)).toBeNull();
     cleanup();
+    const classification = E07.classification as NonNullable<TrialRead["classification"]>;
     open("/trial/E-07", {
       "acceptance.trial": async () => ({
         ...E07,
         return: E07.return && { ...E07.return, class: "to_classify", by: null, capture: null },
+        classification: {
+          ...classification,
+          return: {
+            ...classification.return,
+            class: "to_classify",
+            followUp: { kind: "none" },
+            proposal: null,
+          },
+          canClassify: false,
+        },
       }),
     });
     expect(await screen.findByText("À classer")).toBeTruthy();

@@ -51,6 +51,7 @@ export const SprintsOut = z.object({
       title: z.string(),
       assignee: Assignee,
       reason: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("defect") }),
         z.object({ kind: z.literal("review") }),
         z.object({ kind: z.literal("blocked"), reason: z.string() }),
         z.object({ kind: z.literal("drift"), pixels: z.number().int() }),
@@ -117,6 +118,7 @@ export const readSprints = defineOperation({
         blockedReason: ticket.blockedReason ?? null,
         review: waitsForReview(pulls.get(ticket.id)),
         drift: driftOfScreens(screens.get(ticket.id)),
+        defect: ticket.defect ?? null,
       })),
     );
     const assignee = await assigneesOf(

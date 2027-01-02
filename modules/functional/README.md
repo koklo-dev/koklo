@@ -234,6 +234,10 @@ window as the sidebar group "Ce que fera votre site" (`clientGroup` in the manif
   Versions page lists the requests in "Chez Marie" with "Répondre". The client side reads the requests of her version.
 - `functional.clientSpec` gives each group its `changes` and `later` (features planned after her version, `next` or
   `later`, never a number; proposals still to review are left out).
+- `functional.planRequest` (`functional.write`, KO-1007) is how Acceptance plans a change request found while the
+  client tries the built version: it writes the request already answered (`origin` `acceptance`, the team's note or a
+  default answer) and a new feature of the return's group in `planIn`, the next unsigned version, or in "Plus tard"
+  when `planIn` is null. Refused to the system and to someone outside the project's team.
 - Rows live in `functional_change_requests`. Erasing the author deletes her requests with their answers; erasing a
   team member keeps the answer without the name.
 

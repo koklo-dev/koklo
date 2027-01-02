@@ -416,5 +416,10 @@
   "tickets.change.sending": "Sending…",
   "tickets.change.close": "Close",
   "tickets.change.failed": "The request did not go. Try again.",
-  "tickets.change.sent": "Your request went. The team answers you in “Your project”."
+  "tickets.change.sent": "Your request went. The team answers you in “Your project”.",
+  "tickets.log.defect": "made {key}, a {defect, select, blocking {blocking acceptance defect} other {minor acceptance defect}}, in sprint {sprint}",
+  "tickets.error.defectStarted": "{key} was started: its kind no longer changes.",
+  "tickets.error.noSprints": "v{version} has no sprint to hold the defect.",
+  "tickets.card.defect": "Acceptance defect",
+  "tickets.waiting.defect": "Blocking acceptance defect"
 }

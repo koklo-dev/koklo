@@ -20459,7 +20459,7 @@
         {"name": "back button", "x": 329, "y": 187, "width": 40, "height": 40, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
         {"name": "title Essai de Marie and when she played it", "x": 383, "y": 176, "width": 560, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
         {"name": "her answer, her avatar and her words", "x": 329, "y": 259, "width": 960, "height": 74, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
-        {"name": "the class's banner", "x": 329, "y": 349, "width": 960, "height": 70, "status": "drift", "ticket": "KO-1007", "reason": "the banner names the class only (\"Anomalie bloquante\" and why it blocks): its ticket, who fixes it and the reason Koklo proposed come with the classification (KO-1007)"},
+        {"name": "the class's banner, its ticket, who fixes it and Koklo's reason", "x": 329, "y": 349, "width": 960, "height": 70, "status": "compared", "tolerance": 0.02, "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
         {"name": "Ce qui doit se passer and its lines", "x": 329, "y": 436, "width": 600, "height": 86, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
       ]
     },
@@ -20470,10 +20470,24 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): Koklo proposes a class for Marie's return and the team classifies it (KO-1007).",
       "ticket": "KO-1007",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "acceptanceClassify",
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb, badge and the app", "x": 20, "y": 16, "width": 670, "height": 44, "status": "compared"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Recette: Campagne R-1, Vue d’ensemble and its six groups, Pour finir, Retours current", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"},
+        {"name": "window trail Retours › E-05", "x": 305, "y": 96, "width": 160, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "back button", "x": 329, "y": 187, "width": 40, "height": 40, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title Essai de Marie and when she played it", "x": 383, "y": 176, "width": 560, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "her answer, her avatar and her words", "x": 329, "y": 259, "width": 960, "height": 74, "status": "compared", "shift": {"x": -20, "y": 1}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands, a pixel lower (her words sit on a taller line than the board draws)"},
+        {"name": "Koklo's proposal, its reason, the three classes and Mettre dans v0.2.0", "x": 329, "y": 350, "width": 960, "height": 160, "status": "compared", "tolerance": 0.02, "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands. The card adds the round button that opens the word for Marie (KO-1007), which the board does not draw"},
+        {"name": "Ce qui doit se passer and its lines", "x": 329, "y": 528, "width": 600, "height": 86, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
+      ]
     },
     "FinRecetteRetours": {
       "title": "Recette · retours",
@@ -20482,10 +20496,24 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): the campaign's returns, their class and what follows (KO-1007).",
       "ticket": "KO-1007",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "acceptanceReturns",
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb, badge and the app", "x": 20, "y": 16, "width": 670, "height": 44, "status": "compared"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Recette: Campagne R-1, Vue d’ensemble and its six groups, Pour finir, Retours current", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"},
+        {"name": "window title Retours", "x": 305, "y": 96, "width": 160, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title Retours and what a defect and a change request become", "x": 329, "y": 176, "width": 700, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "search", "x": 1103, "y": 187, "width": 276, "height": 40, "status": "compared", "shift": {"x": 0}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"},
+        {"name": "the returns' table, its rows and their class", "x": 329, "y": 255, "width": 990, "height": 210, "status": "compared", "tolerance": 0.02, "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the rows' chevrons against the right edge", "x": 1319, "y": 255, "width": 60, "height": 210, "status": "compared", "shift": {"x": 0}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"},
+        {"name": "pager 1–3 sur 3", "x": 329, "y": 478, "width": 120, "height": 22, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
+      ]
     },
     "FinRecetteNotes": {
       "title": "Recette · notes de version",
