@@ -176,9 +176,10 @@ describe("the Agents window (KO-909)", () => {
       "KarimCodex",
       "AwaClaude Code",
     ]);
-    expect(
-      screen.getByRole("button", { name: /Ce qu’ils ont fait/ }).getAttribute("aria-disabled"),
-    ).toBe("true");
+    await user.click(screen.getByRole("button", { name: /Ce qu’ils ont fait/ }));
+    expect(navigate).toHaveBeenCalledWith("/actions");
+    await user.click(screen.getByRole("button", { name: /Droits/ }));
+    expect(navigate).toHaveBeenCalledWith("/rights");
     await user.click(people[1] as HTMLElement);
     expect(navigate).toHaveBeenCalledWith(`/agent/${KARIM}`);
     await user.click(within(rows[0] as HTMLElement).getByRole("button"));
@@ -244,7 +245,7 @@ describe("the Agents window (KO-909)", () => {
   });
 
   it("shows Moussa's agent at work, its rights and latest actions, without pausing for Karim (FinAgentsFiche)", async () => {
-    const { user, view } = open({ path: `/agent/${MOUSSA}` });
+    const { navigate, user, view } = open({ path: `/agent/${MOUSSA}` });
     expect(await screen.findByRole("heading", { level: 1, name: "Claude Code" })).toBeTruthy();
     expect(
       screen.getByText("Moussa Keita · MacBook Pro de Moussa · branché le 10 févr."),
@@ -277,6 +278,9 @@ describe("the Agents window (KO-909)", () => {
     expect(screen.queryByRole("button", { name: "Débrancher…" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Ouvrir le ticket" }));
     expect(shell.openApp).toHaveBeenCalledWith("tickets", "/ticket/TK-110");
+    // `Tout voir`: what Moussa's agents did (KO-911).
+    await user.click(screen.getByRole("button", { name: /Tout voir/ }));
+    expect(navigate).toHaveBeenCalledWith("/actions/person/moussa");
     await a11y(view.container);
   });
 

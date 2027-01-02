@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type ActivityRead,
   type AgentsRead,
+  actionsRoute,
   agentRoute,
   CONNECT_ROUTE,
   clientKey,
@@ -21,10 +22,13 @@ import {
   LIST_ROUTE,
   type Page,
   pageOf,
+  RIGHTS_ROUTE,
 } from "../../domain/agents.ts";
 import { agentsMessages } from "../../messages.ts";
 import { ConnectPage } from "./connect.tsx";
 import { AgentsList } from "./list.tsx";
+import { ActionsPage } from "./log.tsx";
+import { RightsPage } from "./rights.tsx";
 import { AgentSheet } from "./sheet.tsx";
 import { ALERT, CENTER, NOTICE_TITLE, PAGE } from "./styles.ts";
 
@@ -84,9 +88,9 @@ function useAgents() {
 }
 
 /**
- * The sidebar (boards FinAgents*): `Agents` with their count, `Ce qu’ils ont fait` and `Droits` (their pages come with
- * KO-911: shown, opening nothing yet), `Brancher un agent` (KO-910), then `Par personne` with each person's first name
- * and her agent's product, which opens its sheet.
+ * The sidebar (boards FinAgents*): `Agents` with their count, `Ce qu’ils ont fait` and `Droits` (KO-911), `Brancher un
+ * agent` (KO-910), then `Par personne` with each person's first name and her agent's product, which opens its sheet, or
+ * keeps that person's agents' actions while the log is open (KO-911).
  */
 function AgentsSidebar({
   data,
@@ -117,15 +121,15 @@ function AgentsSidebar({
             id: "actions",
             label: m["agents.sidebar.actions"](),
             icon: "history",
-            disabled: true,
-            onSelect: () => undefined,
+            current: page.kind === "actions" && page.person === null,
+            onSelect: () => onNavigate(actionsRoute()),
           },
           {
             id: "rights",
             label: m["agents.sidebar.rights"](),
             icon: "shield_person",
-            disabled: true,
-            onSelect: () => undefined,
+            current: page.kind === "rights",
+            onSelect: () => onNavigate(RIGHTS_ROUTE),
           },
           {
             id: "connect",
@@ -143,8 +147,13 @@ function AgentsSidebar({
             id: `agent-${agent.id}`,
             label: firstNameOf(agent.person.name),
             count: m["agents.word.client"]({ client: clientKey(agent.client) }),
-            current: page.kind === "agent" && page.id === agent.id,
-            onSelect: () => onNavigate(agentRoute(agent.id)),
+            current:
+              (page.kind === "agent" && page.id === agent.id) ||
+              (page.kind === "actions" && page.person === agent.person.id),
+            onSelect: () =>
+              onNavigate(
+                page.kind === "actions" ? actionsRoute(agent.person.id) : agentRoute(agent.id),
+              ),
           }))}
         />
       ) : null}
@@ -180,7 +189,8 @@ function Waiting({
 /**
  * The Agents window (KO-909, boards FinAgents, FinAgentsLea, FinAgentsFiche, FinAgentsPause): the team's agents, and
  * an agent's sheet where it is paused, resumed or unplugged; connecting an agent (KO-910, boards FinAgentsBrancher,
- * FinAgentsAutoriser, FinAgentsBranche). Never a token.
+ * FinAgentsAutoriser, FinAgentsBranche); what they did and their rights (KO-911, boards FinAgentsActions and
+ * FinAgentsDroits). Never a token.
  */
 export default function AgentsScreen({ path, navigate }: AppWindowProps) {
   const { locale } = useFormat();
@@ -214,16 +224,29 @@ export default function AgentsScreen({ path, navigate }: AppWindowProps) {
                   ]
                 : []),
             ]
-          : connecting(page)
+          : page.kind === "actions" || page.kind === "rights"
             ? [
                 {
                   id: "agents",
                   label: m["agents.trail.agents"](),
                   onSelect: () => navigate(LIST_ROUTE),
                 },
-                { id: "connect", label: m["agents.connect.title"]() },
+                {
+                  id: page.kind,
+                  label:
+                    page.kind === "rights" ? m["agents.rights.title"]() : m["agents.log.title"](),
+                },
               ]
-            : [{ id: "agents", label: m["agents.trail.agents"]() }]
+            : connecting(page)
+              ? [
+                  {
+                    id: "agents",
+                    label: m["agents.trail.agents"](),
+                    onSelect: () => navigate(LIST_ROUTE),
+                  },
+                  { id: "connect", label: m["agents.connect.title"]() },
+                ]
+              : [{ id: "agents", label: m["agents.trail.agents"]() }]
       }
     />
   );
@@ -248,9 +271,23 @@ export default function AgentsScreen({ path, navigate }: AppWindowProps) {
             agentId={page.id}
             activity={state.activities.find((line) => line.agentId === page.id) ?? null}
             onBack={() => navigate(LIST_ROUTE)}
+            onAll={(person) => navigate(actionsRoute(person))}
             onChanged={reload}
             m={m}
           />
+        ) : page.kind === "actions" ? (
+          <ActionsPage
+            key={page.person ?? "all"}
+            person={page.person}
+            personName={
+              state.data.agents.find((agent) => agent.person.id === page.person)?.person.name ??
+              null
+            }
+            onAll={() => navigate(actionsRoute())}
+            m={m}
+          />
+        ) : page.kind === "rights" ? (
+          <RightsPage m={m} />
         ) : page.kind === "list" ? (
           <AgentsList
             data={state.data}
