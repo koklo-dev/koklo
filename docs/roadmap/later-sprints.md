@@ -2235,6 +2235,31 @@ keeps ADR 0005's rule: signing (irreversible) waits for the person's card, while
 - Given Awa asks Koklo to freeze the Functional spec, then what happens is the one the decision chose, and a test says
   it.
 
+### KO-1300 · Finish Marie's Avancement: its addresses, its stage after a new version, its drifts
+
+**Module** `tickets`, `apps/web`, `core/kit` · **Size** S · **Status** To do · **Depends on** KO-912
+
+**Screens**: `FinMarieAvancement`, `FinMarieAvancementGroupe`, `FinMarieAvancementFonctionnalite`.
+
+**Why**: found while building KO-912. A client view does not put its window path in the address (no `pathInUrl`), so a
+group or a feature of Avancement cannot be linked or reopened, and the demo states click down to them. The client's
+stage comes from her current version: once she signed v0.1.0 and the team frames v0.2.0, Avancement goes back to its
+coming-up screen although v0.1.0 is being built. A few parts of the boards are drifts.
+
+**To build**
+
+- Client views keep their window path in the address, as the team's apps do; the demo states open a group and a
+  feature by address.
+- The client's Avancement follows the latest signed version under construction, whatever version is being framed.
+- The overview's and the group's table lines (head and rows), the range, the feature's position line and its buttons
+  row match the boards; remove their KO-1300 drifts from `docs/screens/index.json`.
+
+**Acceptance criteria**
+
+- Given Marie on a feature of Avancement, when she reloads, then the same feature is open.
+- Given v0.1.0 signed and broken down and v0.2.0 in framing, then her Avancement shows v0.1.0's construction.
+- Given the three boards, then their regions are compared with no KO-1300 drift.
+
 ---
 
 ## Spaces on screen

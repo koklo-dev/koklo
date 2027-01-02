@@ -960,7 +960,7 @@ the matrix's labels at 2 % for half a pixel).
 
 ### KO-912 · Let Marie follow the construction in "Avancement"
 
-**Module** `tickets` (client app), `functional` · **Size** L · **Status** To do · **Depends on** KO-904
+**Module** `tickets` (client app), `functional` · **Size** L · **Status** In review · **Depends on** KO-904
 
 **Screens**: `FinMarieAvancement`, `FinMarieAvancementGroupe`, `FinMarieAvancementFonctionnalite`,
 `FinMarieAvancementSombre`.
@@ -1004,6 +1004,21 @@ loading, error, dark, phone.
 **Data**: none new.
 
 **Out of scope**: her tests (Acceptance, sprint 10), going live (Delivery, sprint 11).
+
+**Built** (in review): the tickets module gives a client view (`client` in its app, permission `tickets.clientRead`,
+stage `construction`): before the construction stage her tile keeps the coming-up screen it had, and a version not
+broken down yet reads that the construction has not started. The Kit's client view takes `dynamicSidebar`, so the
+screen gives "Ce que fera votre site" with its groups. `tickets.progress` reads her followed version
+(`ctx.spec.versions()`), its groups and features through the new `functional.signedSpec` (a signed version's spec,
+never its review notes), the tickets carrying each feature and the sprints: a feature is ready when every ticket
+carrying it is done, building when one started, else coming; the steps come from the idea, the version's submission
+and signature, the last sprint's end, trials the day after and going live a week later, said as early, mid or late
+month. It never returns a ticket, a person or an agent; team members are refused by `clientOnly`, since no client
+preview exists in the code. "Demander un changement" calls `functional.requestChange`, which now accepts her signed
+version and records the request for a later version. The client desktop lets a client run `clientRead` operations.
+The four boards are compared in the `/dev/shell` demo (`?who=marie&stage=construction&open=tickets`); the table lines,
+the range, the position line and the buttons row are KO-1300 drifts, the right part of the group's table a full-width
+drift. Follow-up: KO-1300 (addresses of client views, Avancement hidden while a next version is framed, the drifts).
 
 ---
 
