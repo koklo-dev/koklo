@@ -2262,6 +2262,49 @@ coming-up screen although v0.1.0 is being built. A few parts of the boards are d
 
 ---
 
+### KO-1313 · The agents' rights on a phone: a scrolling body nothing can focus
+
+**Module** `agents`, `core/shell` · **Size** XS · **Status** To do · **Depends on** KO-913
+
+**Screens**: `FinAgentsDroits`.
+
+**Why**: found while building KO-913. On a phone, the Droits matrix is wider than the window, whose body scrolls with
+nothing focusable in it: axe reports `scrollable-region-focusable`, so a keyboard user cannot scroll it. The phone
+audit (`e2e/a11y/dark.spec.ts`) leaves `agentsRights` out until this ticket.
+
+**To build**
+
+- On a phone, the matrix either folds into one card per role or its scrolling region takes the focus (`tabIndex=0`,
+  a label); the shell's window body does not scroll sideways.
+- Add `agentsRights` to the phone list of `e2e/a11y/dark.spec.ts`.
+
+**Acceptance criteria**
+
+- Given the Droits window at 390 px, then axe reports no violation and every right can be read and changed with the
+  keyboard.
+
+---
+
+### KO-1314 · An agent's held tickets of a later sprint in `tickets.mine`
+
+**Module** `tickets` · **Size** XS · **Status** To do · **Depends on** KO-913
+
+**Why**: found while building KO-913. `tickets.mine` (MCP `tickets_mine`) reads only the current sprint, so an agent
+that took a ticket of the next sprint (the journey takes TK-108 of sprint 2 while sprint 1 runs) does not see it, nor
+the correction a person asked on it; the journey reads it through `tickets_brief` instead.
+
+**To build**
+
+- `tickets.mine` also lists the tickets the caller holds in the version's other sprints, after the current sprint's,
+  with the pending correction of each.
+
+**Acceptance criteria**
+
+- Given an agent holding TK-108 of sprint 2 while sprint 1 runs, when it calls `tickets_mine`, then TK-108 is listed
+  with the correction asked on it.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before

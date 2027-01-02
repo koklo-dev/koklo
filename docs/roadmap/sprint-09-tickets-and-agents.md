@@ -1024,7 +1024,7 @@ drift. Follow-up: KO-1300 (addresses of client views, Avancement hidden while a 
 
 ### KO-913 · Finish the sprint: dark mode, phone, board comparison, the tickets journey and the agents' guide
 
-**Module** `tickets`, `agents`, `e2e`, docs · **Size** S · **Status** To do · **Depends on** KO-901 to KO-912
+**Module** `tickets`, `agents`, `e2e`, docs · **Size** S · **Status** In review · **Depends on** KO-901 to KO-912
 
 **Screens**: all the sprint's boards (`FinTickets*`, `FinAgents*`, `FinMarieAvancement*`).
 
@@ -1058,3 +1058,23 @@ drift. Follow-up: KO-1300 (addresses of client views, Avancement hidden while a 
 **Data**: none new.
 
 **Out of scope**: Acceptance (sprint 10), Delivery and the Activity log app (sprint 11).
+
+**Built** (in review): the 25 boards are compared in `pnpm e2e:screens` (27 tests with the setup, all passing), and
+every screen of both apps and Marie's is audited in dark (their `…Dark` twins) and at 390 px in
+`e2e/a11y/dark.spec.ts`; `Droits` on a phone waits for KO-1313 (its window body scrolls with nothing focusable). The
+Tickets "Agents" command and the connection code now wrap instead of scrolling. The CI flake of `FinAgents` and
+`FinAgentsLea` (the dock at 1.22 % in CI, 0 % locally) came from the `/dev/shell` demo: the stand-in Agents app stayed
+in the dock's catalog until the real one loaded, so the dock re-laid out and Chromium kept a stale subpixel raster of
+its icons (reproduced with 8x CPU throttling); the stand-in is hidden while Agents opens and the demo states wait for
+the settled dock. The journey, eighth of `test:journey` (`e2e/journey/tickets.spec.ts`), goes from Awa's breakdown of
+the signed v0.1.0 to Marie's Avancement, within the default rate limits (Awa reads about 230 calls in her busiest
+minute); it picks the first ticket of sprint 2 carrying a screen and features (TK-108 in the simulated spec, as TK-110
+carries no feature there), runs the real `koklo mcp` device grant with Moussa's consent, the agent's MCP calls, signed
+GitHub webhooks and two real `koklo tickets screen push` runs. Built along the way: the organization desktop lets a
+module take the place of its coming-up app (the consent address with no project opened "Bientôt"); the CLI finds
+Playwright in the repository; client spaces enable `tickets` (migration 0041 for the existing ones), and
+`tickets.progress` reads the project's tickets across spaces, since Marie's spaces do not include the project's (she
+was refused, then read nothing). The CI e2e job may take 40 minutes. `docs/guides/agents-over-mcp.md` is the agents'
+guide. Both modules stay previewed until v0.4.0 is complete (sprints 10 and 11): the versions and design apps they
+build on are still previewed, and Acceptance and Delivery will need them hidden together. Follow-ups: KO-1313 (Droits
+on a phone), KO-1314 (an agent's held tickets of a later sprint in `tickets.mine`).
