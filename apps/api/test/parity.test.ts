@@ -375,6 +375,17 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.mcpTools).toContain("tickets_overview");
     expect(inventory.agentTools).toContain("tickets_overview");
     expect(inventory.rpcRoutes).toContain("/rpc/tickets/overview");
+    // A sprint's board (KO-904): read it, move, give, flag and clear a ticket on every door.
+    for (const tool of [
+      "tickets_sprint",
+      "tickets_move",
+      "tickets_assign",
+      "tickets_block",
+      "tickets_unblock",
+    ]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design"],
