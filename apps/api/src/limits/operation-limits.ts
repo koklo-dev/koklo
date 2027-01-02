@@ -29,10 +29,13 @@ export function secondsToNextMonth(now: Date): number {
 /**
  * Rate limits on every operation call, through every door (KO-026): the caller's own limit first (agent token or
  * person), then the organization's. A call refused by its own limit is not counted against the organization, so a
- * looping agent stops at its token's limit and the other people of the organization keep their pace.
+ * looping agent stops at its token's limit and the other people of the organization keep their pace. Only the door's
+ * call counts: the operations it calls in turn (`ctx.call`) do not.
  */
 export function operationRateLimits(store: RateLimitStore, limits: Limits): OperationMiddleware {
-  return async ({ session }, next) => {
+  return async ({ session, nested }, next) => {
+    // An operation another one calls (`ctx.call`) is part of the call the door counted already (KO-1280).
+    if (nested) return next();
     const [key, rule] = ownLimitOf(session, limits);
     const own = await store.hit(key, rule);
     if (!own.allowed) {
