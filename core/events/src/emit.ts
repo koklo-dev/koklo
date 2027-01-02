@@ -15,6 +15,8 @@ export interface EventNotice {
   readonly type: "module.event";
   readonly eventId: string;
   readonly name: string;
+  /** The module that emitted it (`tickets` for `tickets.changed`): a screen reads again that module's data only. */
+  readonly module: string;
   readonly organizationId: string;
   readonly spaceId: string | null;
   readonly projectId: string | null;
@@ -48,6 +50,7 @@ export function createEmit(
       type: "module.event",
       eventId: row.id,
       name,
+      module: emitterModuleId,
       organizationId: scope.organizationId,
       spaceId: scope.spaceId,
       projectId: scope.projectId,
