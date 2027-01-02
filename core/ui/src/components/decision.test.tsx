@@ -8,10 +8,17 @@ import { ReasonDialog } from "./reason-dialog.tsx";
 
 afterEach(cleanup);
 
-function Asking({ onConfirm }: { onConfirm(reason: string): Promise<void> }) {
+function Asking({
+  onConfirm,
+  maxLength,
+}: {
+  onConfirm(reason: string): Promise<void>;
+  maxLength?: number;
+}) {
   const [open, setOpen] = useState(true);
   return (
     <ReasonDialog
+      {...(maxLength === undefined ? {} : { maxLength })}
       open={open}
       onOpenChange={setOpen}
       title="Set aside?"
@@ -38,6 +45,14 @@ describe("ReasonDialog", () => {
     expect(onConfirm).toHaveBeenLastCalledWith("Not needed");
     await user.click(confirm);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("takes 200 characters by default, or the length it is given", () => {
+    render(<Asking onConfirm={vi.fn()} />);
+    expect(screen.getByLabelText("Why").getAttribute("maxlength")).toBe("200");
+    cleanup();
+    render(<Asking onConfirm={vi.fn()} maxLength={120} />);
+    expect(screen.getByLabelText("Why").getAttribute("maxlength")).toBe("120");
   });
 });
 

@@ -308,6 +308,10 @@
 }
 
 /* The taller choice of a list's header ("Prévu pour", FinCadrageGroupe). */
+/* A view switch beside a page's search (a sprint's "Colonnes" / "Liste"): its choices stand 2 px apart. */
+.ko-segmented--spaced {
+  gap: 2px;
+}
 .ko-segmented--large {
   gap: 2px;
   border-radius: var(--ko-radius-pill);
