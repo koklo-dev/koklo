@@ -1,3 +1,5 @@
+import type { CheckRunRequest } from "@koklo/kit";
+
 /**
  * pg-boss queue of synchronization. `stately` policy with the project key: at most one waiting job and one
  * running job per project. The writes of a burst land on the same waiting job, which leaves
@@ -27,4 +29,26 @@ export const VERSION_TAG_QUEUE_OPTIONS = {
   retryDelay: 30,
   retryBackoff: true,
   retryDelayMax: 3600,
+} as const;
+
+/**
+ * pg-boss queue of the check runs Koklo publishes on a project's commits (KO-1011): a module asks with `ctx.checks`
+ * once its write committed, and the worker's generic `check-run` job publishes the run through the project's git port
+ * (`gitFor`, as the `version-tag` job), its title and summary written in the project's content language. Acceptance's
+ * `koklo/version` uses it; KO-1287's `koklo/screen` only queues it too.
+ */
+export const CHECK_RUN_QUEUE = "check-run";
+export type CheckRunJob = {
+  readonly projectId: string;
+} & CheckRunRequest;
+
+/**
+ * Ten tries over about two hours (15 s, 30 s, 1 min, … up to 30 min each) cover a GitHub that is down for a while. No
+ * singleton: a newer state of the same check (green after running) must never be dropped behind a waiting one.
+ */
+export const CHECK_RUN_QUEUE_OPTIONS = {
+  retryLimit: 10,
+  retryDelay: 15,
+  retryBackoff: true,
+  retryDelayMax: 1800,
 } as const;

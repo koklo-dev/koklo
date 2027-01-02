@@ -2,7 +2,13 @@ import { createKitDatabase, type Database, type Executor, projects } from "@kokl
 import type { NormalizedWebhook } from "@koklo/domain";
 import { createEmit, type EventCatalog } from "@koklo/events";
 import { InvalidWebhookPayloadError, normalizeWebhook } from "@koklo/github";
-import { createFormatter, type OperationContext, type Translator } from "@koklo/kit";
+import {
+  createFormatter,
+  type KitChecks,
+  type KitPeople,
+  type OperationContext,
+  type Translator,
+} from "@koklo/kit";
 import { applyGithubEvent, type GithubEvent } from "@koklo/tickets";
 import { and, eq, or, sql } from "drizzle-orm";
 import { kitLoggerOf, logger } from "./logger.ts";
@@ -66,14 +72,17 @@ const unavailable = (port: string) => () =>
 
 /**
  * The context GitHub's events run in: the platform (`system`) acting in the project's organization, space and project,
- * with `ctx.emit` bound to the transaction (the open windows read again). No person acts, so no call to another
- * operation, no people, no spec: the tickets module reads and writes its own tables only.
+ * with `ctx.emit` bound to the transaction (the open windows read again) for `module`. No person acts, so no call to
+ * another operation, no spec: the module reads and writes its own tables only; the people's names and the check runs
+ * only when the caller gives them (the acceptance's `koklo/version`, KO-1011).
  */
-function githubContext(
+export function githubContext(
   tx: Executor,
   catalog: EventCatalog,
   translator: Translator,
   project: { id: string; organizationId: string; spaceId: string },
+  module = "tickets",
+  ports: { readonly checks?: KitChecks; readonly names?: KitPeople["names"] } = {},
 ): OperationContext {
   const actor = { kind: "system" } as const;
   const scope = {
@@ -99,7 +108,7 @@ function githubContext(
       spaces: "organization",
     }),
     call: unavailable("call"),
-    emit: createEmit(tx, catalog, scope, "tickets"),
+    emit: createEmit(tx, catalog, scope, module),
     jobs: { enqueue: unavailable("jobs.enqueue") },
     storage: {
       put: unavailable("storage"),
@@ -124,11 +133,12 @@ function githubContext(
     },
     mail: { send: unavailable("mail") },
     people: {
-      names: unavailable("people"),
+      names: ports.names ?? unavailable("people"),
       organizationName: unavailable("people"),
       notify: unavailable("people"),
     },
     log: kitLoggerOf(logger),
+    ...(ports.checks ? { checks: ports.checks } : {}),
   };
 }
 

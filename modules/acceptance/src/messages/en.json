@@ -452,5 +452,12 @@
   "acceptance.sign.close": "Close",
   "acceptance.report.resultAll": "All {passed} checks pass, {client}'s {trials} trials included",
   "acceptance.report.fixedAlone": "{count, plural, one {# problem fixed} other {# problems fixed}}",
-  "acceptance.report.changesIn": "{count, plural, one {# request kept} other {# requests kept}} for version {version}"
+  "acceptance.report.changesIn": "{count, plural, one {# request kept} other {# requests kept}} for version {version}",
+  "acceptance.check.signedTitle": "Koklo · acceptance signed",
+  "acceptance.check.signed": "Acceptance report signed{named, select, yes { by {signer}} other {}} on {date} for v{version}.",
+  "acceptance.check.runningTitle": "Koklo · acceptance in progress",
+  "acceptance.check.running": "Acceptance in progress: campaign {campaign} tries this commit for v{version}.",
+  "acceptance.check.missingTitle": "Koklo · no signed acceptance",
+  "acceptance.check.missing": "This commit has no signed acceptance report{accepted, select, yes { (acceptance signed on {commit})} other {}}.",
+  "acceptance.report.footNoCheck": "For the team: the signature is tied to commit {commit}. The repository is not linked to Koklo’s GitHub App: the koklo/version check cannot be published."
 }

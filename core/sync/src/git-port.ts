@@ -40,6 +40,20 @@ export interface SpecGit {
     readonly name: string;
     readonly body: string;
   }): Promise<void>;
+  /**
+   * A check run on commit `sha` of `repository` (`owner/name`, the followed repository when absent), a repository of the
+   * same installation (KO-1011). GitHub keeps the latest run of a name on a commit. A host without check runs
+   * (`GIT_MODE=local`) does nothing.
+   */
+  publishCheck(request: {
+    readonly repository?: string;
+    readonly sha: string;
+    readonly name: string;
+    readonly status: "in_progress" | "completed";
+    readonly conclusion?: "success" | "failure";
+    readonly title: string;
+    readonly summary: string;
+  }): Promise<void>;
 }
 
 /** A tag of that name already exists: Koklo never moves it. */

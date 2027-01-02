@@ -1976,8 +1976,9 @@ KO-907 stores the pull request's head commit and shows the `Écran conforme` row
 
 **To build**
 
-- A `tickets-check-run` job (queued after a write commits: a pull request opened or moved to a new head commit, a screen
-  pushed) that publishes `Koklo · écran conforme` (`koklo/screen`) on the head commit through `publishCheck`:
+- The worker's generic `check-run` job exists since KO-1011: the tickets module only queues its run with
+  `ctx.checks.publish` (after a write commits: a pull request opened or moved to a new head commit, a screen pushed), which
+  publishes `Koklo · écran conforme` (`koklo/screen`) on the head commit through `publishCheck`:
   `in_progress` until a screen is pushed, `success` or `failure` with the largest drift and the threshold.
 - The guide says how to require it, and a human review, in the repository's branch protection.
 
@@ -2460,6 +2461,26 @@ Koklo.
 **Acceptance criteria**
 
 - Given Marie's signature with two reserves, then the email copy lists the report's rows and her two reserves.
+
+### KO-1058 · `koklo/version` on a short commit, and in order
+
+**Module** `apps/worker`, `acceptance` · **Size** S · **Status** To do · **Depends on** KO-1011
+
+**Why**: found in KO-1011. GitHub takes a check run on a full commit only, and a campaign may be opened or reported with
+a short one (`a3f9c21`): the check is then published only when the release pull request's next event gives the full
+commit. And the `check-run` queue keeps no singleton (a newer state must never be dropped behind a waiting one), so a
+try retried after GitHub came back may land after a newer state of the same check.
+
+**To build**
+
+- The `check-run` job resolves a short commit through the git port (the repository's commits) before publishing.
+- Each queued run carries when it was asked; the job skips a run older than the last one published for the same
+  repository, commit and check (kept in the job's queue data or a small table).
+
+**Acceptance criteria**
+
+- Given Marie signing a report on `a3f9c21`, then `koklo/version` is green on its full commit without waiting for a push.
+- Given `in_progress` retried after `success` was published on the same commit, then the check stays green.
 
 ## Spaces on screen
 

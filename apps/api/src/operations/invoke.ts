@@ -7,6 +7,7 @@ import {
   Forbidden,
   isProposalOperation,
   type KitAgent,
+  type KitChecks,
   NESTED_AGENT,
   NotFound,
   parseOperationInput,
@@ -17,6 +18,7 @@ import { kitMailOf, type MailJobData, type MailQueue } from "@koklo/mail";
 import type { SpecWrites } from "@koklo/sync";
 import { and, eq } from "drizzle-orm";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
+import { type CheckQueue, kitChecksOf } from "../checks.ts";
 import { isNestedAgentOperation } from "../koklo-agent/operations.ts";
 import { logger } from "../logger.ts";
 import { isRole } from "../roles.ts";
@@ -162,6 +164,20 @@ export interface OperationInvokerOptions {
   readonly agent?: (scope: CallScope) => KitAgent;
   /** What `ctx.spec.write` goes through: the spec codecs and the git sync request (ADR 0001). */
   readonly specWrites?: SpecWrites;
+  /** Where `ctx.checks.publish` queues check runs for the worker (KO-1011); without it, modules publish none. */
+  readonly checks?: CheckQueue;
+}
+
+/** `ctx.checks` when the API queues check runs and the call is about a project (KO-1011). */
+function checksPort(
+  options: OperationInvokerOptions,
+  projectId: string | null,
+  defer: (work: () => Promise<unknown>) => void,
+): { checks?: KitChecks } {
+  const checks = options.checks
+    ? kitChecksOf(options.db, options.checks, projectId, defer)
+    : undefined;
+  return checks ? { checks } : {};
 }
 
 /** What the call is about: the input's `projectId`, else its `spaceId`, else the active organization. */
@@ -582,6 +598,7 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
               }
             : {}),
           afterCommit: (work: () => Promise<unknown>) => void later.push(work),
+          ...checksPort(options, scope.projectId, (work) => later.push(work)),
           peopleOf: (executor: Executor) => peopleOf(executor, scope, access, resource),
           // An operation that lets Koklo write (KO-702) gets the agent too, except on Koklo's own door: the conversation
           // is a model run already, so it gets the agent that refuses to nest one (`kit.error.agentNested`).

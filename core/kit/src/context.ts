@@ -376,6 +376,39 @@ export interface KitPeople {
   notify(notice: PeopleNotice): Promise<number>;
 }
 
+/** What a check run says on its commit: running, or completed green or red (KO-1011). */
+export const CHECK_RUN_STATES = ["in_progress", "success", "failure"] as const;
+export type CheckRunState = (typeof CHECK_RUN_STATES)[number];
+
+/**
+ * A check run Koklo publishes on a commit of a repository of the call's project (KO-1011): its name (what a branch
+ * protection requires, `koklo/version`), its state, and its title and summary as message keys of the module's catalog,
+ * rendered in the project's content language when it is published. `dates` names parameters holding an ISO instant that
+ * are written as a day ("3 mars") in that language.
+ */
+export interface CheckRunRequest {
+  /** `owner/name`, a repository of the project's GitHub installation. */
+  readonly repository: string;
+  /** The commit, its full 40 hexadecimal characters (GitHub refuses a short one). */
+  readonly sha: string;
+  readonly name: string;
+  readonly state: CheckRunState;
+  readonly title: MessageRef;
+  readonly summary: MessageRef;
+  readonly dates?: readonly string[];
+}
+
+/**
+ * Check runs on the project's commits (KO-1011). `publish` only queues the run: the worker's `check-run` job publishes it
+ * through the project's GitHub installation once the write committed, and retries while GitHub is down, so an operation
+ * never waits for, or fails because of, GitHub. `available` says whether the project's repository is linked to the
+ * GitHub App at all (without it, nothing is published).
+ */
+export interface KitChecks {
+  publish(run: CheckRunRequest): Promise<void>;
+  available(): Promise<boolean>;
+}
+
 /** Technical log (English, for operators), not the activity log shown to people. */
 export interface KitLogger {
   debug(message: string, data?: Readonly<Record<string, unknown>>): void;
@@ -546,4 +579,6 @@ export interface OperationContext {
   readonly mail: KitMail;
   readonly people: KitPeople;
   readonly log: KitLogger;
+  /** Check runs on the project's commits (KO-1011); absent where the platform publishes none (tests, scripts). */
+  readonly checks?: KitChecks;
 }

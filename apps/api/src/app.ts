@@ -26,6 +26,7 @@ import { agentSessionOf } from "./agents/tokens.ts";
 import type { CodeKind } from "./auth.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
+import { deliverToAcceptance, type GithubAcceptanceDeps } from "./github-acceptance.ts";
 import { createStateSigner } from "./github-app.ts";
 import { deliverToTickets, type GithubTicketsDeps } from "./github-tickets.ts";
 import { invitationPageRoutes } from "./invitation-page.ts";
@@ -240,6 +241,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
       requestSync: (projectId) => deps.requestSync(projectId),
     },
     ...(deps.mailQueue ? { mail: deps.mailQueue } : {}),
+    ...(deps.checkQueue ? { checks: deps.checkQueue } : {}),
     // `<module>.propose` (KO-208): the organization's key and provider, within its monthly AI budget.
     agent: (scope) =>
       proposalAgentOf(
@@ -283,8 +285,20 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   )
     ? { db: deps.db, catalog: eventCatalogOf(registry.modules), translator }
     : null;
+  // A release pull request's `koklo/version` (KO-1011), when the Acceptance module is on and check runs can be queued.
+  const githubAcceptance: GithubAcceptanceDeps | null =
+    deps.checkQueue && modules.modules.some((module) => module.id === "acceptance")
+      ? {
+          db: deps.db,
+          catalog: eventCatalogOf(registry.modules),
+          translator,
+          access,
+          checks: deps.checkQueue,
+        }
+      : null;
   return {
     githubTickets,
+    githubAcceptance,
     registry,
     access,
     router,
@@ -661,6 +675,20 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
         logger.warn(
           { event: eventName, error: error instanceof Error ? error.message : String(error) },
           "A GitHub event could not be applied to the tickets",
+        );
+      });
+    }
+    // A pull request towards the default branch gets `koklo/version` on its head commit (KO-1011).
+    if (operations.githubAcceptance) {
+      await deliverToAcceptance(
+        operations.githubAcceptance,
+        eventName,
+        c.req.header("x-github-delivery") ?? "",
+        payload,
+      ).catch((error: unknown) => {
+        logger.warn(
+          { event: eventName, error: error instanceof Error ? error.message : String(error) },
+          "A GitHub event could not be applied to the acceptance",
         );
       });
     }

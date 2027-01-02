@@ -5,6 +5,7 @@ import type { TokenCipher } from "@koklo/github";
 import type { AiKeyCheck, AiKeyCheckInput, KokloLanguageModel } from "@koklo/llm";
 import type { MailQueue } from "@koklo/mail";
 import type { CodecRegistry, VersionTagJob } from "@koklo/sync";
+import type { CheckQueue } from "./checks.ts";
 import type { EventHub } from "./event-hub.ts";
 import type { GithubAccess } from "./github-app.ts";
 import type { ProposalQueue } from "./operations/functional.ts";
@@ -80,4 +81,9 @@ export type ApiDeps = {
    * look at it, the version page then says the tag is pending.
    */
   readonly tagQueue?: { send(job: VersionTagJob): Promise<void> };
+  /**
+   * Where check runs go to be published on a project's commits (KO-1011): the worker's `check-run` job. Absent, modules
+   * publish none (`ctx.checks` is left out) and say so.
+   */
+  readonly checkQueue?: CheckQueue;
 };

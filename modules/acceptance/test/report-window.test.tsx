@@ -86,6 +86,7 @@ const NOT_READY: ReportRead = {
   sent: null,
   signature: null,
   newerCommit: null,
+  checkPublished: true,
   canManage: true,
 };
 

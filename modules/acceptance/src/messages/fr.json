@@ -452,5 +452,12 @@
   "acceptance.sign.close": "Fermer",
   "acceptance.report.resultAll": "Les {passed} vérifications passent, dont les {trials} essais de {client}",
   "acceptance.report.fixedAlone": "{count, plural, one {# problème corrigé} other {# problèmes corrigés}}",
-  "acceptance.report.changesIn": "{count, plural, one {# demande gardée} other {# demandes gardées}} pour la version {version}"
+  "acceptance.report.changesIn": "{count, plural, one {# demande gardée} other {# demandes gardées}} pour la version {version}",
+  "acceptance.check.signedTitle": "Koklo · recette signée",
+  "acceptance.check.signed": "Procès-verbal signé{named, select, yes { par {signer}} other {}} le {date} pour v{version}.",
+  "acceptance.check.runningTitle": "Koklo · recette en cours",
+  "acceptance.check.running": "Recette en cours : la campagne {campaign} essaie ce commit pour v{version}.",
+  "acceptance.check.missingTitle": "Koklo · pas de recette signée",
+  "acceptance.check.missing": "Ce commit n’a pas de procès-verbal signé{accepted, select, yes { (recette signée sur {commit})} other {}}.",
+  "acceptance.report.footNoCheck": "Pour l’équipe : la signature est liée au commit {commit}. Le dépôt n’est pas relié à l’application GitHub de Koklo : le contrôle koklo/version ne peut pas être publié."
 }

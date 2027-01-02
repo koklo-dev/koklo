@@ -124,3 +124,36 @@ describe("the GitHub App's synchronization port (KO-105)", () => {
     expect(onAuthExpired).not.toHaveBeenCalled();
   });
 });
+
+describe("the check runs of the GitHub App's port (KO-1011)", () => {
+  const token = { kind: "installation", token: "t", expiresAt: "2999-01-01T00:00:00Z" };
+  const portOn = (publishCheck: ReturnType<typeof vi.fn>) =>
+    githubSpecGit({
+      provider: {
+        authenticate: vi.fn().mockResolvedValue(token),
+        publishCheck,
+      } as unknown as GitProvider,
+      installation: { id: "42", owner },
+      repo: { owner, name: "spec" },
+      branch: "main",
+    });
+
+  it("publishes on the repository named, of the same installation, else on the followed one", async () => {
+    const publishCheck = vi.fn().mockResolvedValue({});
+    const git = portOn(publishCheck);
+    const check = { sha: "a".repeat(40), name: "koklo/version", status: "completed" as const };
+    await git.publishCheck({ ...check, repository: "acme/portail", title: "T", summary: "S" });
+    await git.publishCheck({ ...check, conclusion: "failure", title: "T", summary: "S" });
+    expect(publishCheck.mock.calls.map(([request]) => request.repo)).toEqual([
+      { owner, name: "portail" },
+      { owner, name: "spec" },
+    ]);
+    expect(publishCheck.mock.calls[1]?.[0].check).toEqual({
+      name: "koklo/version",
+      status: "completed",
+      conclusion: "failure",
+      title: "T",
+      summary: "S",
+    });
+  });
+});

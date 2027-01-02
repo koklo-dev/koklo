@@ -893,8 +893,8 @@ KO-1012's. Follow-ups: KO-1056, KO-1057.
 
 ### KO-1011 · Turn the release pull request's `koklo/version` check green on the commit Marie accepted
 
-**Module** `acceptance`, `apps/worker`, `apps/api` (webhooks), `connectors/github` · **Size** M · **Status** To do ·
-**Depends on** KO-1010
+**Module** `acceptance`, `apps/worker`, `apps/api` (webhooks), `connectors/github` · **Size** M · **Status** In review
+· **Depends on** KO-1010
 
 **Screens**: none (GitHub's checks of the pull request); the footnote of `FinRecettePVPasPret` and `FinRecetteSigne`.
 
@@ -931,6 +931,27 @@ unreachable, campaign refused (no green).
 **Data**: the job's queue (pg-boss), no table.
 
 **Out of scope**: deployment tracking and `delivered` (Delivery, sprint 11), GitLab.
+
+**Built** (in review): a Kit port `ctx.checks` (`publish`, `available`; optional on the context) that a module uses to
+ask for a check run on a commit of its project: the API queues it once the write committed (`later`, as the emails) on
+the new `check-run` pg-boss queue (`core/sync`, ten tries with backoff, no singleton so that a newer state is never
+dropped), and the worker's generic `check-run` job publishes it through the project's git port (`SpecGit.publishCheck`,
+new: the GitHub App's provider on a repository of the same installation, nothing with `GIT_MODE=local`), its title and
+summary rendered in the project's content language and its dates as a day in UTC; a lasting refusal (no installation,
+access removed) or a short commit skips it, a GitHub that does not answer throws so that pg-boss retries. KO-1287 only
+queues it (its ticket says so now). The acceptance's rules (`domain/version-check.ts`): green on the accepted commit
+("Procès-verbal signé par Marie Lefèvre le 3 mars pour v0.1.0"), running on the commit an open or sent campaign tries,
+red on any other head ("Ce commit n’a pas de procès-verbal signé (recette signée sur a3f9c21)"), nothing for a
+repository that never had a campaign; a refusal (R-2 open) never turns green. Queued on signing (accepted or with
+reserves), on opening, when a run moves the campaign's commit, and on the `pull_request` webhooks (`opened`,
+`synchronize`, `reopened`) towards the repository's default branch, which the API's `/webhooks/github` hands to the module
+(`deliverToAcceptance`, the default branch read from the payload, the signer's name through the project's people). The
+report page's footnote says when the repository is not linked to the GitHub App (`checkPublished`). The guide
+(`agents-over-mcp.md`) says how to require `koklo/version` and why Koklo never tags; a test over the registry and the
+module's sources checks it never tags, merges nor deploys. Differences from the plan: the check run's **name** is
+`koklo/version` (what a branch protection requires, the same in every language) and `Koklo · recette signée` its title;
+a check is published on a full commit only (GitHub refuses a short one): a campaign reported with a short SHA gets its
+check on the pull request's next event (KO-1058). Follow-ups: KO-1058.
 
 ---
 

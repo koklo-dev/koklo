@@ -152,4 +152,7 @@ export class LocalGit implements SpecGit {
 
   /** A bare repository has no releases: the tag is all there is. */
   async createRelease() {}
+
+  /** A bare repository has no check runs (KO-1011): nobody reads them there. */
+  async publishCheck() {}
 }

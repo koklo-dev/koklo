@@ -59,6 +59,14 @@ export {
   tagsOfScenario,
   toReplay,
 } from "./src/domain/results.ts";
+export {
+  isFullSha,
+  sameCommit,
+  VERSION_CHECK,
+  type VersionCheck,
+  type VersionCheckFacts,
+  versionCheckOn,
+} from "./src/domain/version-check.ts";
 export { acceptanceMessages } from "./src/messages.ts";
 export type { ClientNotesRead } from "./src/operations/client-notes.ts";
 export type { TrialsRead } from "./src/operations/client-trials.ts";
@@ -73,6 +81,7 @@ export type {
   ReturnRead,
   ReturnsRead,
 } from "./src/operations/returns-list.ts";
+export { applyPullRequest, type PullRequestEvent } from "./src/operations/version-check.ts";
 
 /** The app's id: the Tickets app and Koklo open it once the version is built. */
 export const ACCEPTANCE_APP = "acceptance";

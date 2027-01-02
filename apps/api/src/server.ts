@@ -11,6 +11,8 @@ import {
 } from "@koklo/llm";
 import { createMailQueue, mailTransportFromEnv, pgBossMailQueue } from "@koklo/mail";
 import {
+  CHECK_RUN_QUEUE,
+  CHECK_RUN_QUEUE_OPTIONS,
   CREATION_QUEUE,
   defaultCodecs,
   SYNC_DEBOUNCE_SECONDS,
@@ -69,6 +71,8 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   await boss.createQueue(CREATION_QUEUE, { policy: "stately" }).catch(() => undefined);
   // The tag of a signed version (KO-606): the worker sets it once the sync committed the signature.
   await boss.createQueue(VERSION_TAG_QUEUE, VERSION_TAG_QUEUE_OPTIONS).catch(() => undefined);
+  // Check runs on a project's commits (KO-1011): the worker publishes them on GitHub.
+  await boss.createQueue(CHECK_RUN_QUEUE, CHECK_RUN_QUEUE_OPTIONS).catch(() => undefined);
   // Koklo's proposal runs (KO-405): the worker writes them.
   await boss.createQueue(PROPOSAL_QUEUE, PROPOSAL_QUEUE_OPTIONS).catch(() => undefined);
   // GDPR requests (KO-027): a request waits for its operation's commit, so a run that does not see it yet retries.
@@ -152,6 +156,12 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
         // One waiting job per version: the worker's sync asks again after each commit while the tag is still to set.
         send: async (job) => {
           await boss.send(VERSION_TAG_QUEUE, job, { singletonKey: job.versionId });
+        },
+      },
+      checkQueue: {
+        // No singleton: a newer state of the same check (green after running) must never wait behind an older one.
+        send: async (job) => {
+          await boss.send(CHECK_RUN_QUEUE, job);
         },
       },
       privacyQueue: {

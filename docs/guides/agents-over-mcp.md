@@ -109,12 +109,35 @@ fails when one does not (a return waits to be classified), and is left to the te
 acceptance report is sent, the campaign stays on its commit: a newer run is kept and shown, not taken. A run of another
 repository than the campaign's is refused. It exits 2 when a scenario fails.
 
+### The release pull request's `koklo/version` check
+
+Koklo publishes a check run named `koklo/version` (titled `Koklo · recette signée`) through the GitHub App, on the
+repository the campaign tries:
+
+- **running** on the campaign's commit while it runs (the campaign opens, or a run moves it to a new commit);
+- **green** on the commit the client accepted once she signed the acceptance report, with or without reserves
+  ("Procès-verbal signé par Marie Lefèvre le 3 mars pour v0.1.0");
+- **red** on the head commit of any other open pull request towards the repository's default branch ("Ce commit n’a
+  pas de procès-verbal signé (recette signée sur a3f9c21)"), each time it is opened, pushed to or reopened. A refused
+  report never turns it green.
+
+Its words follow the project's content language; its name never changes. Require `koklo/version` in the production
+branch's protection (Settings › Branches › the default branch › Require status checks to pass › `koklo/version`), so
+that the release pull request cannot merge a commit the client did not accept. Report the run with the full commit
+(`--sha "$GITHUB_SHA"`): GitHub takes a check run on a full commit only, so a short one waits for the pull request's
+next event. Without the GitHub App on the repository, the acceptance report page says the check cannot be published.
+
+Koklo never tags, merges nor deploys for the acceptance: its only tags are the signed versions' `spec-vX.Y.Z`;
+release-please tags `vX.Y.Z` when the release pull request merges on `main`, and Delivery (sprint 11) follows the
+deployment read-only.
+
 ### Branch protection
 
 Koklo never merges and has no operation for it; it cannot stop an agent that holds its own GitHub credentials from
 merging. The repository's branch protection can: on the default branch, require a pull request with at least one
 approving review, require the status checks your CI runs (the screen push among them), and do not allow bypassing
-them. Once Koklo publishes its own check run `Koklo · écran conforme` (`koklo/screen`, KO-1287), require it too.
+them. Require Koklo's `koklo/version` on the production branch (above) and, once Koklo publishes it, its
+`Koklo · écran conforme` (`koklo/screen`, KO-1287) too.
 
 ## What an agent never does
 

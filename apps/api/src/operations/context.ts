@@ -4,6 +4,7 @@ import {
   createFormatter,
   type KitAgent,
   type KitCall,
+  type KitChecks,
   type KitMail,
   type KitPeople,
   type OperationContext,
@@ -129,6 +130,8 @@ export interface ContextPorts {
   readonly agent?: KitAgent;
   /** `afterCommit` of a platform operation. */
   readonly afterCommit?: (work: () => Promise<unknown>) => void;
+  /** `ctx.checks`: check runs on the project's commits, queued once the write committed (KO-1011). */
+  readonly checks?: KitChecks;
 }
 
 /** The operation's context on an executor; `emit` is replaced by the event runtime (KO-007). */
@@ -236,6 +239,7 @@ export function operationContext(
     },
     // Technical log for operators, in English: structured, with the trace ids (KO-017).
     log: kitLoggerOf(logger.child({ operation: operationId })),
+    ...(ports.checks ? { checks: ports.checks } : {}),
   };
   return ports.agent ? withAgent(context, ports.agent) : context;
 }
