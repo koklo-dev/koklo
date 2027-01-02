@@ -136,7 +136,12 @@ export const openCampaign = defineOperation({
       commit: input.commit,
       startsOn,
       endsOn: input.endsOn,
-      groups: groups.map(({ id, title, description }) => ({ id, title, description })),
+      groups: groups.map(({ id, title, description, features }) => ({
+        id,
+        title,
+        description,
+        features: features.map((feature) => ({ id: feature.id, title: feature.title })),
+      })),
       openedBy: actorId(ctx),
       openedAt: new Date(),
     });

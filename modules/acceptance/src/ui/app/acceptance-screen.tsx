@@ -13,7 +13,11 @@ import { landingOf } from "../../domain/campaign.ts";
 import { acceptanceMessages } from "../../messages.ts";
 import type { OverviewRead } from "../../operations/overview.ts";
 import { CampaignPage } from "./campaign.tsx";
+import { FeaturePage } from "./feature.tsx";
+import { GroupPage } from "./group.tsx";
 import { ProposalPage } from "./proposal.tsx";
+import { CAMPAIGN_ROUTE, featureRoute, groupRoute, type Page, PROPOSAL_ROUTE } from "./routes.ts";
+import { AcceptanceSidebar } from "./sidebar.tsx";
 import { ALERT, CENTER, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
 
 export type Messages = ReturnType<typeof bindMessages<typeof acceptanceMessages>>;
@@ -22,12 +26,7 @@ export type Messages = ReturnType<typeof bindMessages<typeof acceptanceMessages>
 const VERSIONS_APP = "versions";
 const TICKETS_APP = "tickets";
 
-/** The window's pages: the campaign's overview (KO-1004) and the campaign Koklo proposes (KO-1002). */
-export const CAMPAIGN_ROUTE = "/campaign";
-export const PROPOSAL_ROUTE = "/proposal";
-
-/** The page shown, or why there is none: no signed version, or a version not built yet. */
-export type Page = "noVersion" | "notBuilt" | "proposal" | "campaign";
+export { CAMPAIGN_ROUTE, featureRoute, groupRoute, type Page, PROPOSAL_ROUTE } from "./routes.ts";
 
 type Read =
   | { readonly kind: "loading" }
@@ -77,100 +76,14 @@ export function pageOf(path: string, data: OverviewRead): Page {
   const landing = landingOf(data);
   if (landing === "noVersion" || landing === "notBuilt") return landing;
   if (asked === PROPOSAL_ROUTE && !data.campaign) return "proposal";
-  if (asked === CAMPAIGN_ROUTE && data.campaign) return "campaign";
-  return landing;
-}
-
-/**
- * The sidebar (boards FinRecette, FinRecettePret): `Campagne R-1` with `Vue d’ensemble` and one line per group with its
- * checks passed out of all, then `Pour finir`: `Retours` with those open, `Notes de version`, `Procès-verbal` with where
- * it stands. Before a campaign exists, only `Campagne proposée`. The groups, the returns, the notes and the report open
- * their pages with their tickets (KO-1004, KO-1007 to KO-1009): until then they are shown, not clickable.
- */
-function AcceptanceSidebar({
-  data,
-  page,
-  onNavigate,
-  m,
-}: {
-  data: OverviewRead;
-  page: Page;
-  onNavigate(path: string): void;
-  m: Messages;
-}) {
-  const campaign = data.campaign;
-  if (!campaign) {
-    return (
-      <WindowSidebarSection
-        label={m["acceptance.sidebar.proposal"]()}
-        hideLabel
-        entries={[
-          {
-            id: "proposal",
-            label: m["acceptance.sidebar.proposal"](),
-            icon: "auto_awesome",
-            current: page === "proposal",
-            onSelect: () => onNavigate(PROPOSAL_ROUTE),
-          },
-        ]}
-      />
-    );
+  if (data.campaign) {
+    const group = /^\/group\/([^/]+)$/.exec(asked)?.[1];
+    if (group) return { group: decodeURIComponent(group) };
+    const feature = /^\/feature\/(F-\d{1,6})$/i.exec(asked)?.[1];
+    if (feature) return { feature: feature.toUpperCase() };
+    if (asked === CAMPAIGN_ROUTE) return "campaign";
   }
-  const later = () => undefined;
-  return (
-    <>
-      <WindowSidebarSection
-        label={m["acceptance.sidebar.campaign"]({ key: campaign.key })}
-        entries={[
-          {
-            id: "overview",
-            label: m["acceptance.sidebar.overview"](),
-            icon: "dashboard",
-            current: page === "campaign",
-            onSelect: () => onNavigate(CAMPAIGN_ROUTE),
-            children: data.groups.map((group) => ({
-              id: `group-${group.id}`,
-              label: group.title,
-              count: m["acceptance.sidebar.groupCount"]({
-                passed: group.passed,
-                total: group.total,
-              }),
-              disabled: true,
-              onSelect: later,
-            })),
-          },
-        ]}
-      />
-      <WindowSidebarSection
-        label={m["acceptance.sidebar.finish"]()}
-        entries={[
-          {
-            id: "returns",
-            label: m["acceptance.sidebar.returns"](),
-            icon: "feedback",
-            count: m["acceptance.sidebar.openReturns"]({ count: data.returns.open }),
-            disabled: true,
-            onSelect: later,
-          },
-          {
-            id: "notes",
-            label: m["acceptance.sidebar.notes"](),
-            icon: "description",
-            disabled: true,
-            onSelect: later,
-          },
-          {
-            id: "report",
-            label: m["acceptance.sidebar.report"](),
-            icon: "signature",
-            count: m["acceptance.sidebar.reportState"]({ state: data.report }),
-            disabled: true,
-            onSelect: later,
-          },
-        ]}
-      />
-    </>
-  );
+  return landing;
 }
 
 /** A page with nothing to show yet, or that could not be read: what it waits for and the action that moves it on. */
@@ -226,22 +139,30 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
   const m = useMemo(() => bindMessages(acceptanceMessages, locale), [locale]);
   const { openApp, hasApp } = useShell();
   const { state, reload } = useOverview();
+  // The group of the feature shown, once its page read it: its line stays current in the sidebar.
+  const [featureGroup, setFeatureGroup] = useState<string | null>(null);
   const data = state.kind === "read" ? state.data : undefined;
   const page = data ? pageOf(path, data) : undefined;
+  const campaignLabel = data?.campaign
+    ? m["acceptance.sidebar.campaign"]({ key: data.campaign.key })
+    : "";
+  const groupShown = page && typeof page === "object" && "group" in page ? page.group : null;
+  const groupTitle = data?.groups.find((group) => group.id === groupShown)?.title ?? groupShown;
+  const toCampaign = () => navigate(CAMPAIGN_ROUTE);
   const trail = (
     <WindowBreadcrumb
       label={m["acceptance.trail.label"]()}
       items={
         data?.campaign && page === "campaign"
-          ? [
-              {
-                id: "campaign",
-                label: m["acceptance.sidebar.campaign"]({ key: data.campaign.key }),
-              },
-            ]
-          : page === "proposal"
-            ? [{ id: "proposal", label: m["acceptance.trail.proposal"]() }]
-            : []
+          ? [{ id: "campaign", label: campaignLabel }]
+          : data?.campaign && groupShown
+            ? [
+                { id: "campaign", label: campaignLabel, onSelect: toCampaign },
+                { id: "group", label: groupTitle ?? "" },
+              ]
+            : page === "proposal"
+              ? [{ id: "proposal", label: m["acceptance.trail.proposal"]() }]
+              : []
       }
     />
   );
@@ -292,16 +213,41 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
       </>
     );
   }
+  const feature = typeof page === "object" && "feature" in page ? page.feature : null;
   return (
     <>
-      {trail}
-      <AcceptanceSidebar data={state.data} page={page} onNavigate={navigate} m={m} />
+      {feature ? null : trail}
+      <AcceptanceSidebar
+        data={state.data}
+        page={page}
+        groupShown={groupShown ?? (feature ? featureGroup : null)}
+        onNavigate={navigate}
+        m={m}
+      />
       <div style={PAGE}>
-        {page === "campaign" && state.data.campaign ? (
+        {groupShown ? (
+          <GroupPage
+            key={groupShown}
+            group={groupShown}
+            onBack={toCampaign}
+            onFeature={(id) => navigate(featureRoute(id))}
+            m={m}
+          />
+        ) : feature ? (
+          <FeaturePage
+            key={feature}
+            feature={feature}
+            campaignLabel={campaignLabel}
+            onCampaign={toCampaign}
+            onGroup={(id) => navigate(groupRoute(id))}
+            onRead={setFeatureGroup}
+            m={m}
+          />
+        ) : page === "campaign" && state.data.campaign ? (
           <CampaignPage
             version={version.number}
-            campaign={state.data.campaign}
-            canManage={state.data.canManage}
+            data={state.data}
+            onGroup={(id) => navigate(groupRoute(id))}
             m={m}
           />
         ) : (

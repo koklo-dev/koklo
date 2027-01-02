@@ -439,6 +439,9 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "acceptance_removeTrial",
       "acceptance_reportRun",
       "acceptance_recordResult",
+      "acceptance_group",
+      "acceptance_feature",
+      "acceptance_search",
       "versions_markAcceptance",
     ]) {
       expect(inventory.mcpTools).toContain(tool);

@@ -101,3 +101,17 @@ export async function nextCampaignNumber(ctx: OperationContext, projectId: strin
   });
   return (highest?.number ?? 0) + 1;
 }
+
+/** The campaign of the version the app follows, refused before one is opened (`acceptance.error.noCampaign`). */
+export async function campaignOf(ctx: OperationContext, projectId: string, versionId?: string) {
+  const followed = await signedVersion(ctx, projectId, versionId);
+  const campaign = await latestCampaign(ctx, projectId, followed.number);
+  if (!campaign) {
+    throw new Invalid({
+      key: "acceptance.error.noCampaign",
+      params: { version: followed.number },
+      message: `No acceptance campaign is open for v${followed.number}.`,
+    });
+  }
+  return campaign;
+}

@@ -44,6 +44,17 @@ repository is refused; a whole run emits one `acceptance.changed`. `acceptance.r
 plays: passed, or failed with a note (200 characters), which opens a return; a scenario a test carried in the latest run
 is the CI's. The returns live in `acceptance_returns` (origin `trial`, `scenario` or `review`; classified in KO-1007).
 
+The pages (KO-1004). The overview (`/campaign`, boards `FinRecette`, `FinRecettePret`) says what is left before the
+report (the client's trials to play and the blocking defects open, with `Voir les retours`; once every check passed and
+nothing blocks, `Envoyer le procès-verbal à Marie`: both wait for KO-1007 and KO-1009), the checks passed out of all
+(`90 vérifications passées sur 96 · 1 échoue · 5 à jouer`, a check being a scenario or a trial) with their bar, and
+`Parcours`, one row per group with its checks, who plays them and its state. `acceptance.overview` gives it all in its
+one read (totals, trials to play, blocking defects, the client's first name). A group (`/group/<id>`,
+`acceptance.group`, board `FinRecetteParcours`) lists its features with their scenarios and the client's trials, searched
+on the page; a feature (`/feature/F-016`, `acceptance.feature`, board `FinRecetteScenarios`) lists its scenarios with
+the criteria as signed, and `Passé` / `Échoué` on those the team plays. `acceptance.search` finds groups, features,
+scenarios and trials for search ⌘K. The pages read again on `acceptance.changed` only.
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A

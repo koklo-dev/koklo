@@ -1952,6 +1952,48 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await page.mouse.move(2, size.height / 2, { steps: 4 });
     },
   },
+  /**
+   * FinRecette: campaign R-1 open on a3f9c21, 90 checks passed out of 96, 5 trials of Marie to play and 1 blocking
+   * defect, its six journeys (KO-1004).
+   */
+  acceptanceCampaign: {
+    path: "/dev/shell?open=acceptance&acceptance=open",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Recette de v0.1.0" }).waitFor();
+      await page.getByText("90 vérifications passées sur 96 · 1 échoue · 5 à jouer").waitFor();
+      await page.getByText("1–6 sur 6").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinRecettePret: everything played and nothing blocking, the report may go to Marie (KO-1004). */
+  acceptanceReady: {
+    path: "/dev/shell?open=acceptance&acceptance=ready",
+    ready: async (page) => {
+      await page
+        .getByRole("heading", { name: "Tout est joué, aucune anomalie bloquante" })
+        .waitFor();
+      await page.getByText("96 vérifications passées sur 96").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinRecetteParcours: Rappels, its three features passed and two trials of Marie, one failing with TK-115 (KO-1004). */
+  acceptanceGroup: {
+    path: "/dev/shell?open=acceptance&acceptance=group",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Rappels", exact: true }).waitFor();
+      await page.getByText("1–5 sur 5").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinRecetteScenarios: F-016's six scenarios, played by the CI on a3f9c21 (KO-1004). */
+  acceptanceFeature: {
+    path: "/dev/shell?open=acceptance&acceptance=feature",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Payer un acompte" }).waitFor();
+      await page.getByText("TS-016-6").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** A project whose idea is not published yet: Acceptance opens on its coming-up screen (KO-012). */
   "acceptance-coming-up": {
     path: "/dev/shell?stage=idee",

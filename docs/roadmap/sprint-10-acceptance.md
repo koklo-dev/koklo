@@ -367,7 +367,7 @@ fails.
 
 ### KO-1004 · Follow the campaign: overview, journeys by group, a group's checks, a feature's scenarios
 
-**Module** `acceptance` · **Size** L · **Status** To do · **Depends on** KO-1003
+**Module** `acceptance` · **Size** L · **Status** In review · **Depends on** KO-1003
 
 **Screens**: `FinRecette`, `FinRecettePret` (the ready card), `FinRecetteParcours`, `FinRecetteScenarios`.
 
@@ -414,6 +414,22 @@ fails.
 **Data**: none new.
 
 **Out of scope**: history of earlier runs (the latest per commit only), charts.
+
+**Built** (in review): `acceptance.group`, `acceptance.feature` and `acceptance.search` (groups, features, scenarios and
+trials, also in ⌘K) on the three doors; the overview page (title, campaign line, the card of what is left or the ready
+card, the checks' line and bar, `Parcours`), a group's page (`/group/$group`, with `Rechercher` and `/`) and a feature's
+scenarios (`/feature/$feature`, `Passé` / `Échoué` for the team, a reason asked for `Échoué`), the sidebar's groups
+opening their page; `/dev/shell` demos `?open=acceptance&acceptance=open|ready|group|feature`; the four boards
+compared and passing. Differences from the plan: `acceptance.overview` now also gives `totals` (passed, failed, to play over every
+check, trials included), `allPlayed`, the open and blocking returns (read from `acceptance_returns`, created in
+KO-1003) and the client's name; the campaign keeps each group's features (`CampaignGroup.features`, in the campaign's
+json, no migration) at opening so a group's page lists them without reading the tickets again. "Voir les retours" and
+"Envoyer le procès-verbal à Marie" show disabled until their pages (KO-1007, KO-1009: drifts declared on the boards),
+and the ready card's lead ("Koklo a préparé le procès-verbal et les notes de version.") is the board's words though the
+notes are KO-1008's. A trial's row opens nothing until the trial's page (KO-1006), and its result reads "Échoue" without
+`· TK-115` until returns carry their ticket (KO-1006, KO-1007). A group's pager shows even on one page, as on its board;
+the overview shows `1–6 sur 6` alone until past 10. The feature's table spans the window where the board draws it 960 px
+wide (reported). "À jouer" is muted, as on `FinRecetteParcours`.
 
 ---
 

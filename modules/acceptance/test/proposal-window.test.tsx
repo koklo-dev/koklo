@@ -27,8 +27,12 @@ const OVERVIEW: OverviewRead = {
   proposal: { scenarios: 7, trials: 2 },
   campaign: null,
   groups: [],
+  totals: { passed: 0, failed: 0, toPlay: 0, total: 0 },
+  trials: { toDo: 0 },
+  allPlayed: false,
+  client: null,
   run: null,
-  returns: { open: 0 },
+  returns: { open: 0, blocking: 0 },
   report: "not_ready",
   canManage: true,
 };

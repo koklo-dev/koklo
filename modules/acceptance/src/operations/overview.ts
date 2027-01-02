@@ -8,6 +8,7 @@ import {
   acceptanceTrials,
 } from "../db/tables.ts";
 import {
+  allPlayed,
   CAMPAIGN_STATES,
   type CheckFact,
   campaignKey,
@@ -18,8 +19,10 @@ import {
   REPORT_STATES,
   reportStateOf,
   type TicketCount,
+  totalsOf,
   type VersionFact,
 } from "../domain/campaign.ts";
+import { clientOf } from "./client.ts";
 
 /** A version of the project (`0.2.0`, or `v0.2.0`). */
 export const VersionNumber = z
@@ -61,10 +64,24 @@ export const OverviewOut = z.object({
       id: z.string(),
       title: z.string(),
       passed: z.number().int(),
+      failed: z.number().int(),
       total: z.number().int(),
       playedBy: z.array(z.enum(PLAYERS)),
     }),
   ),
+  /** The campaign's checks (its scenarios and the client's trials) passed, failed and left to play (KO-1004). */
+  totals: z.object({
+    passed: z.number().int(),
+    failed: z.number().int(),
+    toPlay: z.number().int(),
+    total: z.number().int(),
+  }),
+  /** The client's trials left to play (to do, or to replay after a fix). */
+  trials: z.object({ toDo: z.number().int() }),
+  /** Every check passed and no blocking defect is open (`Tout est joué, aucune anomalie bloquante`). */
+  allPlayed: z.boolean(),
+  /** The client's first name (`Marie`) once a campaign is open; null when it is not known to the reader. */
+  client: z.string().nullable(),
   /**
    * The campaign's latest run reported by the CI (KO-1003): its commit (a newer one than the campaign's once the report
    * was sent), when, its tests and those passing; null before any (`La CI n’a encore rien rejoué…`).
@@ -77,8 +94,8 @@ export const OverviewOut = z.object({
       passed: z.number().int(),
     })
     .nullable(),
-  /** The returns still open (`2 ouverts`). */
-  returns: z.object({ open: z.number().int() }),
+  /** The returns still open (`2 ouverts`), and the blocking defects among them. */
+  returns: z.object({ open: z.number().int(), blocking: z.number().int() }),
   /** Where the acceptance report stands (`pas prêt`, `prêt`, `signé`). */
   report: z.enum(REPORT_STATES),
   /** Whether the person opens the campaign and records its results (`acceptance.manage`): a Designer reads only. */
@@ -98,6 +115,8 @@ async function campaignFacts(
 ): Promise<{
   checks: CheckFact[];
   openReturns: number;
+  blocking: number;
+  trialsToDo: number;
   run: { commit: string; at: string; total: number; passed: number } | null;
   proposal: { scenarios: number; trials: number } | null;
 }> {
@@ -113,6 +132,8 @@ async function campaignFacts(
     return {
       checks: [],
       openReturns: 0,
+      blocking: 0,
+      trialsToDo: 0,
       run: null,
       proposal: waiting ? { scenarios: waiting.scenarios, trials: trials.length } : null,
     };
@@ -133,14 +154,19 @@ async function campaignFacts(
         group: scenario.groupId,
         playedBy: scenario.playedBy === "team" ? ("team" as const) : ("ci" as const),
         passed: scenario.result === "passed",
+        failed: scenario.result === "failed",
       })),
       ...trials.map((trial) => ({
         group: trial.groupId,
         playedBy: "client" as const,
         passed: trial.state === "works",
+        failed: trial.state === "returned",
       })),
     ],
     openReturns: open.length,
+    blocking: open.filter((row) => row.class === "blocking").length,
+    trialsToDo: trials.filter((trial) => trial.state === "to_do" || trial.state === "to_replay")
+      .length,
     run: run
       ? {
           commit: run.commit,
@@ -201,14 +227,22 @@ export const readOverview = defineOperation({
         proposal: null,
         campaign: null,
         groups: [],
+        totals: { passed: 0, failed: 0, toPlay: 0, total: 0 },
+        trials: { toDo: 0 },
+        allPlayed: false,
+        client: null,
         run: null,
-        returns: { open: 0 },
+        returns: { open: 0, blocking: 0 },
         report: "not_ready" as const,
         canManage,
       };
     }
     const campaign = await latestCampaign(ctx, input.projectId, followed.number);
-    const facts = await campaignFacts(ctx, input.projectId, followed.number, campaign?.id ?? null);
+    const [facts, client] = await Promise.all([
+      campaignFacts(ctx, input.projectId, followed.number, campaign?.id ?? null),
+      campaign ? clientOf(ctx, input.projectId) : null,
+    ]);
+    const totals = totalsOf(facts.checks);
     return {
       version: { number: followed.number, state: followed.state },
       tickets: followed.tickets,
@@ -227,8 +261,12 @@ export const readOverview = defineOperation({
           }
         : null,
       groups: campaign ? groupCounts(campaign.groups, facts.checks) : [],
+      totals,
+      trials: { toDo: facts.trialsToDo },
+      allPlayed: campaign ? allPlayed(totals, facts.blocking) : false,
+      client,
       run: facts.run,
-      returns: { open: facts.openReturns },
+      returns: { open: facts.openReturns, blocking: facts.blocking },
       report: reportStateOf(campaign ?? null),
       canManage,
     };
