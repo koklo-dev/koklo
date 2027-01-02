@@ -1,4 +1,5 @@
 import type { ModuleHost } from "@koklo/shell";
+import { notesOf } from "./shell-demo-acceptance-notes.ts";
 import {
   classificationOf,
   depositTrialOf,
@@ -16,7 +17,8 @@ import {
  * `&acceptance=group` on Rappels' checks (FinRecetteParcours); `&acceptance=feature` on F-016's scenarios
  * (FinRecetteScenarios); `&acceptance=trial` on Marie's trial E-07, her return and its class (FinRecetteAnomalie,
  * KO-1006); `&acceptance=returns` on the campaign's returns (FinRecetteRetours, KO-1007); `&acceptance=classify` on
- * Marie's trial E-05 reached from them, Koklo proposing a change request (FinRecetteClasser); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
+ * Marie's trial E-05 reached from them, Koklo proposing a change request (FinRecetteClasser); `&acceptance=notes` on
+ * the release notes Koklo wrote (FinRecetteNotes, KO-1008); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
  * signed; `loading` never answers; `failed` cannot read.
  */
 export type AcceptanceDemo =
@@ -28,6 +30,7 @@ export type AcceptanceDemo =
   | "trial"
   | "returns"
   | "classify"
+  | "notes"
   | "notbuilt"
   | "none"
   | "loading"
@@ -41,6 +44,7 @@ const DEMOS: readonly AcceptanceDemo[] = [
   "trial",
   "returns",
   "classify",
+  "notes",
   "notbuilt",
   "none",
   "loading",
@@ -57,6 +61,7 @@ export function acceptanceDemoAt(demo: AcceptanceDemo): string | undefined {
   if (demo === "trial") return "/trial/E-07";
   if (demo === "returns") return "/returns";
   if (demo === "classify") return "/trial/E-05?from=returns";
+  if (demo === "notes") return "/notes";
   return undefined;
 }
 
@@ -308,6 +313,7 @@ export function withDemoAcceptance(host: ModuleHost, demo: AcceptanceDemo): Modu
       return Promise.resolve((deposit ? depositTrialOf() : reminderTrialOf()) as Output);
     }
     if (operation === "acceptance.returns") return Promise.resolve(returnsOf() as Output);
+    if (operation === "acceptance.notes") return Promise.resolve(notesOf() as Output);
     const id = String((input as { return?: unknown }).return ?? "");
     if (operation === "acceptance.return") return Promise.resolve(returnOf(id) as Output);
     // Koklo's proposal is already there: asking again answers the same.

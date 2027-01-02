@@ -4,6 +4,7 @@ import {
   CAMPAIGN_ROUTE,
   groupRoute,
   type Messages,
+  NOTES_ROUTE,
   type Page,
   PROPOSAL_ROUTE,
   RETURNS_ROUTE,
@@ -13,8 +14,8 @@ import {
  * The sidebar (boards FinRecette, FinRecettePret): `Campagne R-1` with `Vue d’ensemble` and one line per group with its
  * checks passed out of all, then `Pour finir`: `Retours` with those open, `Notes de version`, `Procès-verbal` with where
  * it stands. Before a campaign exists, only `Campagne proposée`. A group's line opens its checks (KO-1004); the returns,
- * `Retours` opens the returns (KO-1007); the notes and the report open their pages with their tickets (KO-1008, KO-1009):
- * until then they are shown, not clickable.
+ * `Retours` opens the returns (KO-1007), `Notes de version` the release notes (KO-1008); the report opens its page with
+ * KO-1009: until then it is shown, not clickable.
  */
 export function AcceptanceSidebar({
   data,
@@ -94,8 +95,8 @@ export function AcceptanceSidebar({
             id: "notes",
             label: m["acceptance.sidebar.notes"](),
             icon: "description",
-            disabled: true,
-            onSelect: later,
+            current: page === "notes",
+            onSelect: () => onNavigate(NOTES_ROUTE),
           },
           {
             id: "report",

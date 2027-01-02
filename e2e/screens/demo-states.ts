@@ -2070,6 +2070,15 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** The release notes Koklo wrote for Marie and the salon's team, one sentence per group (KO-1008). */
+  acceptanceNotes: {
+    path: "/dev/shell?open=acceptance&acceptance=notes",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Notes de version 0.1.0" }).waitFor();
+      await page.getByText("Pour la suite").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** A project whose idea is not published yet: Acceptance opens on its coming-up screen (KO-012). */
   "acceptance-coming-up": {
     path: "/dev/shell?stage=idee",

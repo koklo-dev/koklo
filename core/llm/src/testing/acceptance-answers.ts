@@ -1,11 +1,13 @@
 /**
  * The simulated answers of the Acceptance module (sprint 10) for the salon: the client's trials (KO-1002), computed
- * from the signed groups it lists, and the class Koklo proposes for a return (KO-1007), read from the client's words.
+ * from the signed groups it lists, the class Koklo proposes for a return (KO-1007), read from the client's words, and
+ * the release notes (KO-1008), one plain sentence per group.
  */
 
 /** Words of the Acceptance module's instructions, by proposal. */
 export const TRIALS_INSTRUCTIONS_MARK = "You write the few trials the client plays";
 export const CLASS_INSTRUCTIONS_MARK = "You propose the class of a return";
+export const NOTES_INSTRUCTIONS_MARK = "You write the release notes of a version";
 
 /** Every JSON value a prompt's text holds: the envelope of the framed data and each source it frames. */
 function valuesOf(text: string): unknown[] {
@@ -36,7 +38,13 @@ function valuesOf(text: string): unknown[] {
 interface GroupFact {
   readonly group: string;
   readonly title: string;
-  readonly features: readonly { id: string; title: string; criteria?: readonly string[] }[];
+  readonly description?: string;
+  readonly features: readonly {
+    id: string;
+    title: string;
+    summary?: string;
+    criteria?: readonly string[];
+  }[];
 }
 
 const isGroups = (value: unknown): value is GroupFact[] =>
@@ -103,5 +111,27 @@ export function classAnswer(text: string): unknown {
     class: "minor",
     reason:
       "Ça marche, mais moins bien que prévu. Aucun critère validé n’échoue : la correction ne bloque pas la mise en ligne.",
+  };
+}
+
+const isClient = (value: unknown): value is { client: string | null } =>
+  value !== null &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  Object.keys(value).length === 1 &&
+  "client" in value;
+
+/** One sentence per group, from its description (else what its features let her do), for the client and her team. */
+export function notesAnswer(text: string): unknown {
+  const values = valuesOf(text);
+  const groups = values.find(isGroups) ?? [];
+  const client = values.find(isClient)?.client ?? null;
+  return {
+    audience: client ? `${client} et son équipe` : "vous et votre équipe",
+    lines: groups.map((group) => {
+      const titles = group.features.map((feature) => feature.title.toLowerCase());
+      const said = group.description?.trim() || `Vous pouvez maintenant : ${titles.join(", ")}.`;
+      return { group: group.group, text: said.slice(0, 200) };
+    }),
   };
 }

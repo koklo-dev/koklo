@@ -36,6 +36,13 @@
       "when": 1798904504036,
       "tag": "0004_classified-returns",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798906147469,
+      "tag": "0005_release-notes",
+      "breakpoints": true
     }
   ]
 }
