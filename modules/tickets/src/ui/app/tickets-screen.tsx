@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ticketsMessages } from "../../messages.ts";
 import type { OverviewRead } from "../../operations/overview.ts";
 import { BreakdownPage } from "./breakdown.tsx";
+import { SprintPage } from "./sprint.tsx";
 import { SprintsPage } from "./sprints.tsx";
 import { ALERT, CENTER, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
 
@@ -21,10 +22,14 @@ type Messages = ReturnType<typeof bindMessages<typeof ticketsMessages>>;
 const VERSIONS_APP = "versions";
 const AGENTS_APP = "agents";
 
-/** The window's pages: its sprints (KO-903), the breakdown (KO-902), or `/`, which picks one of them. */
+/**
+ * The window's pages: its sprints (KO-903), one sprint's board (KO-904), the breakdown (KO-902), or `/`, which picks
+ * the sprints or the breakdown.
+ */
 export const SPRINTS_ROUTE = "/sprints";
 export const BREAKDOWN_ROUTE = "/breakdown";
-type Page = "sprints" | "breakdown";
+export const sprintRoute = (number: number) => `/sprint/${number}`;
+type Page = "sprints" | "breakdown" | { readonly sprint: number };
 
 type Read =
   | { readonly kind: "loading" }
@@ -66,8 +71,10 @@ function useOverview() {
 
 /** The page shown: the one asked, else the sprints once the version has tickets, else the breakdown. */
 export function pageOf(path: string, data: OverviewRead): Page {
-  const asked = path.split("?")[0];
+  const asked = path.split("?")[0] ?? "";
   if (asked === SPRINTS_ROUTE) return "sprints";
+  const sprint = /^\/sprint\/(\d{1,4})$/.exec(asked)?.[1];
+  if (sprint && Number(sprint) > 0) return { sprint: Number(sprint) };
   if (asked === BREAKDOWN_ROUTE) return "breakdown";
   return data.brokenDown ? "sprints" : "breakdown";
 }
@@ -75,8 +82,8 @@ export function pageOf(path: string, data: OverviewRead): Page {
 /**
  * The sidebar (boards FinTickets, FinTicketsDecoupage): the version's number, then "Sprints" with their count and one
  * line per sprint with its tickets done out of all, then `Équipe` › `Agents` with those at work; before the version is
- * broken down, only `Découpage proposé` with the tickets Koklo proposed. A sprint's own page comes with KO-904, the
- * Agents app with KO-909: until then their lines open nothing.
+ * broken down, only `Découpage proposé` with the tickets Koklo proposed. A sprint's line opens its board (KO-904); the
+ * Agents app comes with KO-909: until then its line opens nothing.
  */
 function TicketsSidebar({
   data,
@@ -127,8 +134,8 @@ function TicketsSidebar({
               id: `sprint-${sprint.number}`,
               label: m["tickets.sidebar.sprint"]({ number: sprint.number }),
               count: m["tickets.sidebar.sprintCount"]({ done: sprint.done, total: sprint.total }),
-              disabled: true,
-              onSelect: () => undefined,
+              current: typeof page === "object" && page.sprint === sprint.number,
+              onSelect: () => onNavigate(sprintRoute(sprint.number)),
             })),
           },
         ]}
@@ -214,10 +221,12 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
           ? [
               page === "sprints"
                 ? { id: "sprints", label: m["tickets.trail.sprints"]() }
-                : {
-                    id: "breakdown",
-                    label: m["tickets.trail.breakdown"]({ version: version.number }),
-                  },
+                : page === "breakdown"
+                  ? {
+                      id: "breakdown",
+                      label: m["tickets.trail.breakdown"]({ version: version.number }),
+                    }
+                  : { id: "sprint", label: m["tickets.sidebar.sprint"]({ number: page.sprint }) },
             ]
           : []
       }
@@ -258,6 +267,15 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
           <SprintsPage
             version={version.number}
             onBreakdown={() => navigate(BREAKDOWN_ROUTE)}
+            onSprint={(number) => navigate(sprintRoute(number))}
+            m={m}
+          />
+        ) : typeof page === "object" ? (
+          <SprintPage
+            key={page.sprint}
+            version={version.number}
+            number={page.sprint}
+            onBack={() => navigate(SPRINTS_ROUTE)}
             m={m}
           />
         ) : (
