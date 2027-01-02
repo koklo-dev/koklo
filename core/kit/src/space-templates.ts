@@ -47,8 +47,11 @@ export const ORGANIZATION_ROLES = [
 /** A role held inside a space never acts on the organization itself. */
 const INSIDE_SPACE = ["organization.*", "team.manage"] as const;
 
-/** The Designer takes tickets with their agent but neither manages the sprints nor merges code (board FinEquipeRoles). */
-const DESIGNER_NOT_CODE = ["tickets.manage", "versions.merge"] as const;
+/**
+ * The Designer takes tickets with their agent but neither manages the sprints, marks a version as being built (KO-902)
+ * nor merges code (board FinEquipeRoles).
+ */
+const DESIGNER_NOT_CODE = ["tickets.manage", "versions.build", "versions.merge"] as const;
 
 /** Versions are created, renumbered and deleted by the Owner and Admin only (ADR 0003). */
 const OWNER_AND_ADMIN_VERSIONS = ["versions.manage"] as const;
