@@ -1,6 +1,11 @@
 import { defineOperation, Invalid, NotFound, type OperationContext, z } from "@koklo/kit";
 import { calendarDateIn } from "@koklo/kit/time";
-import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "../db/tables.ts";
+import {
+  ticketsBreakdowns,
+  ticketsSessions,
+  ticketsSprints,
+  ticketsTickets,
+} from "../db/tables.ts";
 import {
   BLOCKED_REASON_MAX,
   byPlace,
@@ -124,11 +129,13 @@ export const readSprint = defineOperation({
       state: followed.state as (typeof SIGNED_STATES)[number],
     };
     const where = { projectId: input.projectId, version: version.number };
-    const [sprints, all, titles, team] = await Promise.all([
+    const [sprints, all, titles, team, working] = await Promise.all([
       ctx.db.select(ticketsSprints, { where }),
       ctx.db.select(ticketsTickets, { where }),
       screenTitles(ctx, input.projectId, version.number),
       canManage ? teamOf(ctx) : Promise.resolve([]),
+      // The tickets an agent works on now (their open sessions, KO-906): the robot on their card.
+      ctx.db.select(ticketsSessions, { where: { projectId: input.projectId, state: "working" } }),
     ]);
     const counted = sprintCounts(sprints, all).find((sprint) => sprint.number === input.sprint);
     const numbers = sprints.map((sprint) => sprint.number).sort((a, b) => a - b);
@@ -162,8 +169,8 @@ export const readSprint = defineOperation({
           ? { id: ticket.screenId, title: titles.get(ticket.screenId) ?? null }
           : null,
         features: ticket.featureIds.length,
-        // The agents' sessions, the screen checks and the pull requests come with KO-906 to KO-908.
-        agent: false,
+        agent: working.some((session) => session.ticketId === ticket.id),
+        // The screen checks and the pull requests come with KO-907 and KO-908.
         drift: null,
         pullRequest: null,
       })),
@@ -190,7 +197,7 @@ export async function ticketOf(ctx: OperationContext, projectId: string, number:
 }
 
 /** A ticket as a write gives it back. */
-const Written = z.object({
+export const Written = z.object({
   key: z.string(),
   version: z.string(),
   sprint: z.number().int(),
@@ -200,7 +207,7 @@ const Written = z.object({
   assigneeId: z.string().nullable(),
 });
 
-const writtenOf = (ticket: {
+export const writtenOf = (ticket: {
   number: number;
   version: string;
   sprint: number;
@@ -219,7 +226,7 @@ const writtenOf = (ticket: {
 });
 
 /** Tells the open windows of the project that tickets changed (KO-1280: only the Tickets queries read again). */
-const changed = (ctx: OperationContext, version: string, tickets: number) =>
+export const changed = (ctx: OperationContext, version: string, tickets: number) =>
   ctx.emit("tickets.changed", { version, tickets });
 
 export const moveTicketOperation = defineOperation({

@@ -1,6 +1,11 @@
 import { type OperationContext, runOperation } from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
-import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "../src/db/tables.ts";
+import {
+  ticketsBreakdowns,
+  ticketsSessions,
+  ticketsSprints,
+  ticketsTickets,
+} from "../src/db/tables.ts";
 import {
   compareNumbers,
   FIRST_TICKET_NUMBER,
@@ -26,6 +31,7 @@ const SPRINTS = [
   { number: 1, startsOn: "2027-02-10", endsOn: "2027-02-17" },
 ];
 const TICKETS = Array.from({ length: 14 }, (_, index) => ({
+  id: `t${index}`,
   number: FIRST_TICKET_NUMBER + index,
   sprint: index < 7 ? 1 : 2,
   state: index < 9 ? "done" : "to_do",
@@ -38,6 +44,7 @@ function contextOf(
     tickets?: unknown[];
     sprints?: unknown[];
     breakdowns?: unknown[];
+    sessions?: unknown[];
   } = {},
 ) {
   const permissions = new Set(options.permissions ?? ["tickets.read", "tickets.manage"]);
@@ -49,6 +56,7 @@ function contextOf(
     if (table === ticketsTickets) return options.tickets ?? [];
     if (table === ticketsSprints) return options.sprints ?? [];
     if (table === ticketsBreakdowns) return options.breakdowns ?? [];
+    if (table === ticketsSessions) return options.sessions ?? [];
     throw new Error("Unexpected table");
   });
   const ctx = {
@@ -105,11 +113,19 @@ describe("tickets.overview (KO-901)", () => {
       sprints: SPRINTS,
       breakdowns: [{ proposal: [{}] }],
       permissions: ["tickets.read"],
+      // Two agents at work on TK-110 and TK-112 (KO-906), one session on another version's ticket.
+      sessions: [
+        { ticketId: "t9", agentTokenId: "moussa-claude" },
+        { ticketId: "t11", agentTokenId: "karim-codex" },
+        { ticketId: "t12", agentTokenId: "moussa-claude" },
+        { ticketId: "elsewhere", agentTokenId: "lea-cursor" },
+      ],
     });
     const out = await runOperation(readOverview, { projectId: PROJECT }, ctx);
     expect(out.brokenDown).toBe(true);
     expect(out.proposed).toBeNull();
     expect(out.tickets).toEqual({ total: 14, done: 9 });
+    expect(out.agents).toEqual({ working: 2 });
     expect(out.sprints).toEqual([
       { number: 1, startsOn: "2027-02-10", endsOn: "2027-02-17", total: 7, done: 7 },
       { number: 2, startsOn: "2027-02-18", endsOn: "2027-02-24", total: 7, done: 2 },

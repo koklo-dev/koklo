@@ -1,6 +1,11 @@
 import { type OperationContext, runOperation } from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
-import { ticketsBreakdowns, ticketsTickets } from "../src/db/tables.ts";
+import {
+  ticketsBreakdowns,
+  ticketsSessionSteps,
+  ticketsSessions,
+  ticketsTickets,
+} from "../src/db/tables.ts";
 import {
   branchOf,
   pullRequestSuffix,
@@ -69,10 +74,14 @@ interface Options {
   mockupsFails?: boolean;
   log?: { id: string; operationId: string; key: string; params: Record<string, unknown> }[];
   logPages?: number;
+  /** The ticket's agent sessions (KO-906). */
+  sessions?: Record<string, unknown>[];
+  actor?: Record<string, unknown>;
 }
 
 function contextOf(options: Options = {}) {
   const ticket = options.ticket === undefined ? { ...TK_110 } : options.ticket;
+  const sessions = options.sessions ?? [];
   let logPage = 0;
   const call = vi.fn(async (operation: string, input: Record<string, unknown>) => {
     if (operation === "versions.list") {
@@ -142,6 +151,7 @@ function contextOf(options: Options = {}) {
   });
   const select = vi.fn(async (table: unknown) => {
     if (table === ticketsTickets) return ticket ? [ticket] : [];
+    if (table === ticketsSessions) return sessions;
     if (table === ticketsBreakdowns) {
       return [
         { appliedAt: new Date(), proposal: [{ screen: "S-06", screenTitle: "Paiement (gardé)" }] },
@@ -153,6 +163,11 @@ function contextOf(options: Options = {}) {
     async (ids: readonly string[]) =>
       new Map(ids.filter((id) => id === "moussa").map((id) => [id, "Moussa Keita"])),
   );
+  const insert = vi.fn(async (_table: unknown, values: Record<string, unknown>) => ({
+    id: "step-1",
+    ...values,
+  }));
+  const emit = vi.fn(async () => undefined);
   const t = vi.fn((key: string, params?: Record<string, unknown>) =>
     params ? `${key} ${JSON.stringify(params)}` : key,
   );
@@ -160,14 +175,15 @@ function contextOf(options: Options = {}) {
     organizationId: "org",
     projectId: PROJECT,
     timeZone: "Europe/Paris",
-    actor: { kind: "agent", userId: "moussa" },
+    actor: options.actor ?? { kind: "agent", userId: "moussa", agentId: "koklo" },
     can: async () => true,
     call,
     t,
-    db: { select },
+    emit,
+    db: { select, insert },
     people: { names },
   } as unknown as OperationContext;
-  return { ctx, call };
+  return { ctx, call, insert, emit };
 }
 
 describe("a ticket's rules (KO-905)", () => {
@@ -364,6 +380,67 @@ describe("tickets.brief (KO-905)", () => {
       summary: null,
       criteria: [],
     });
+  });
+});
+
+describe("tickets.brief noted in the agent's session (KO-1285)", () => {
+  const session = {
+    id: "session-1",
+    ticketId: "id-110",
+    agentTokenId: "token-moussa",
+    personId: "moussa",
+    client: "claude-code",
+    state: "working",
+    startedAt: new Date("2027-02-19T08:10:00Z"),
+  };
+
+  it("adds `A lu TK-110…` to the session the reading agent holds, and tells the open windows", async () => {
+    const { ctx, insert, emit } = contextOf({
+      sessions: [session],
+      actor: { kind: "agent", userId: "moussa", agentId: "token-moussa" },
+    });
+    await runOperation(readBrief, { projectId: PROJECT, ticket: "TK-110" }, ctx);
+    expect(insert).toHaveBeenCalledWith(
+      ticketsSessionSteps,
+      expect.objectContaining({
+        sessionId: "session-1",
+        source: "koklo",
+        messageKey: "tickets.step.readBrief",
+        params: { key: "TK-110", features: 3, criteria: 9, screen: "S-06" },
+        words: null,
+      }),
+    );
+    expect(emit).toHaveBeenCalledWith("tickets.changed", { version: "0.1.0", tickets: 1 });
+  });
+
+  it("notes nothing for a person, the Koklo agent, or an agent without the ticket's session", async () => {
+    for (const actor of [
+      { kind: "person", userId: "awa" },
+      { kind: "agent", userId: "moussa", agentId: "koklo" },
+      { kind: "agent", userId: "karim", agentId: "token-karim" },
+    ]) {
+      const { ctx, insert } = contextOf({ sessions: [session], actor });
+      await runOperation(readBrief, { projectId: PROJECT, ticket: "TK-110" }, ctx);
+      expect(insert).not.toHaveBeenCalled();
+    }
+  });
+
+  it("uses what its prepare read, outside the write's transaction", async () => {
+    const { ctx, call } = contextOf();
+    const prepared = await readBrief.prepare?.({
+      input: { projectId: PROJECT, ticket: 110 },
+      ctx,
+    });
+    const reads = call.mock.calls.length;
+    const out = await readBrief.run({ input: { projectId: PROJECT, ticket: 110 }, ctx, prepared });
+    expect(out.key).toBe("TK-110");
+    expect(call.mock.calls.length).toBe(reads);
+  });
+
+  it("names the agent working on the ticket on its page", async () => {
+    const { ctx } = contextOf({ sessions: [{ ...session, state: "ended" }] });
+    const out = await runOperation(readTicket, { projectId: PROJECT, ticket: "TK-110" }, ctx);
+    expect(out.ticket.agent).toEqual({ client: "claude-code" });
   });
 });
 

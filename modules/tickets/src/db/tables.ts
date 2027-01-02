@@ -1,4 +1,5 @@
 import { date, defineTable, integer, json, person, text, timestamp, uuid } from "@koklo/kit";
+import { SESSION_STATES, STEP_SOURCES } from "../domain/session.ts";
 import { TICKET_STATES } from "../domain/tickets.ts";
 
 /**
@@ -84,5 +85,53 @@ export const ticketsTickets = defineTable(
       { columns: ["organizationId", "projectId", "version", "sprint"] },
     ],
     checks: [{ column: "state", oneOf: TICKET_STATES }],
+  },
+);
+
+/**
+ * An agent's session on a ticket (KO-906): opened when the agent takes it (`tickets.take`) with its personal token,
+ * for the token's person, ended when the agent says so (`tickets.endSession`). `client` is the agent's product, read
+ * from the token when the session opens (Claude Code, Codex, Cursor, another). A person or the Koklo agent taking a
+ * ticket opens none.
+ */
+export const ticketsSessions = defineTable(
+  "tickets_sessions",
+  {
+    projectId: uuid(),
+    ticketId: uuid(),
+    /** The personal agent token the agent acts with (`core_agent_tokens`). */
+    agentTokenId: text(),
+    personId: person(),
+    client: text().default("other"),
+    startedAt: timestamp(),
+    endedAt: timestamp().optional(),
+    state: text().default("working"),
+  },
+  {
+    indexes: [
+      { columns: ["organizationId", "ticketId", "state"] },
+      { columns: ["organizationId", "projectId", "state"] },
+    ],
+    checks: [{ column: "state", oneOf: SESSION_STATES }],
+  },
+);
+
+/**
+ * A step of a session (KO-906), in order of `at`: a known step as a message key and its parameters, rendered in each
+ * reader's language, or the agent's own words (200 characters at most); who added it (`agent`, `github`, `koklo`).
+ */
+export const ticketsSessionSteps = defineTable(
+  "tickets_session_steps",
+  {
+    sessionId: uuid(),
+    at: timestamp(),
+    source: text(),
+    messageKey: text().optional(),
+    params: json<Record<string, string | number>>().optional(),
+    words: text().optional(),
+  },
+  {
+    indexes: [{ columns: ["organizationId", "sessionId", "at"] }],
+    checks: [{ column: "source", oneOf: STEP_SOURCES }],
   },
 );
