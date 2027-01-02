@@ -288,6 +288,13 @@
       "when": 1798870496718,
       "tag": "0040_agent-authorizations",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798878436851,
+      "tag": "0041_tickets-in-client-spaces",
+      "breakpoints": true
     }
   ]
 }

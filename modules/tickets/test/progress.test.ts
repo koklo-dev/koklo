@@ -137,7 +137,8 @@ function contextOf(options: { tickets?: unknown[]; versions?: unknown[]; idea?: 
     actor: { kind: "person", userId: "marie" },
     can: async (permission: string) => permission === "functional.comment",
     call,
-    db: { select },
+    // The client's spaces do not include the project's: the operation reads across them (KO-913).
+    db: { unscoped: () => ({ select }) },
     spec: { versions: async () => options.versions ?? VERSIONS },
   } as unknown as OperationContext;
   return { ctx, call, select };
@@ -191,7 +192,7 @@ describe("tickets.progress (KO-912)", () => {
       version: "0.1.0",
     });
     expect(select).toHaveBeenCalledWith(ticketsTickets, {
-      where: { projectId: PROJECT, version: "0.1.0" },
+      where: { organizationId: "org", projectId: PROJECT, version: "0.1.0" },
     });
     // Never a ticket, a person, an agent nor a feature's number.
     const said = JSON.stringify(out);
