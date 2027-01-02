@@ -93,6 +93,19 @@ const idea = defineModule({
       run: async ({ input }) => ({ projectId: input.projectId }),
     }),
     defineOperation({
+      id: "idea.overview",
+      summary: "Reads the idea of a project through idea.read, twice.",
+      permission: "idea.read",
+      input: z.object({ projectId: z.uuid() }),
+      output: z.object({ reads: z.number() }),
+      effect: "read",
+      run: async ({ input, ctx }) => {
+        await ctx.call("idea.read", input);
+        await ctx.call("idea.read", input);
+        return { reads: 2 };
+      },
+    }),
+    defineOperation({
       id: "idea.proposeTitle",
       summary: "Asks Koklo to propose a title for the idea.",
       permission: "idea.read",
@@ -250,6 +263,19 @@ describe("rate limits on the three doors (KO-026)", () => {
       .from(coreRateLimits)
       .where(eq(coreRateLimits.key, "organization:lune"));
     expect(organization?.hits).toBe(1 + 3 + 3);
+  });
+
+  it("counts the door's call only, not the operations it calls in turn (KO-1280)", async () => {
+    await start({ person: { limit: 2, windowSeconds: 60 } });
+    const { site } = await world();
+    expect((await screen("awa", "idea/overview", { projectId: site.id })).status).toBe(200);
+    expect((await screen("awa", "idea/overview", { projectId: site.id })).status).toBe(200);
+    expect((await screen("awa", "idea/overview", { projectId: site.id })).status).toBe(429);
+    const [person] = await db
+      .select()
+      .from(coreRateLimits)
+      .where(eq(coreRateLimits.key, "person:awa"));
+    expect(person?.hits).toBe(3);
   });
 
   it("answers the screen with HTTP 429, Retry-After and a translated message key", async () => {

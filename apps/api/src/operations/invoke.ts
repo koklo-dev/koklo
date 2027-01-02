@@ -114,6 +114,11 @@ export interface Invocation {
   readonly door: Door;
   readonly entry: RegisteredOperation;
   readonly session: OperationSession;
+  /**
+   * Called by another operation (`ctx.call`), not by the door itself: `review.overview` reading each deliverable's
+   * summary. The rate limits count the door's call only (KO-1280).
+   */
+  readonly nested?: boolean;
 }
 
 /**
@@ -503,8 +508,14 @@ function chain(
 export function createOperationInvoker(options: OperationInvokerOptions): OperationInvoker {
   const { registry, access, translator, middlewares = [], confirmations } = options;
   const runtime: EventRuntime = { db: options.db, catalog: eventCatalogOf(registry.modules) };
-  const invoker: OperationInvoker = {
-    async invoke(door, operationId, input, session) {
+  const invoker = {
+    async invoke(
+      door: Door,
+      operationId: string,
+      input: unknown,
+      session: OperationSession | undefined,
+      nested = false,
+    ): Promise<unknown> {
       if (!session) throw new SignedOut(`No session for ${operationId}`);
       const entry = registry.get(operationId);
       if (!entry) throw new NotFound({ message: `Unknown operation ${operationId}` });
@@ -515,7 +526,7 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       ) {
         throw new NotFound({ message: `Unknown operation ${operationId}` });
       }
-      const invocation: Invocation = { door, entry, session };
+      const invocation: Invocation = { door, entry, session, ...(nested ? { nested } : {}) };
       return chain(middlewares, invocation, async () => {
         const checked = await checkCall(options.db, access, translator, invocation, input);
         // Koklo's own calls carry the conversation the server runs them in (KO-505): `koklo.suggest` reads its project.
@@ -545,7 +556,7 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
           },
           // Same actor, same door, same checks. The called operation runs in its own transaction for now.
           call: <T>(id: string, next: unknown) =>
-            invoker.invoke(door, id, next, session) as Promise<T>,
+            invoker.invoke(door, id, next, session, true) as Promise<T>,
           ...(entry.platform
             ? {}
             : {
@@ -654,5 +665,5 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       });
     },
   };
-  return invoker;
+  return invoker satisfies OperationInvoker;
 }
