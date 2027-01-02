@@ -56,6 +56,36 @@ const nothingPending = (): Pending => ({
 });
 
 /**
+ * The modules that require each module, from their manifests' `requires` (KO-1061): `tickets` → `["acceptance"]`.
+ * Transitive, so a module requiring one that requires the emitter reads again too.
+ */
+export function dependentsOf(
+  modules: readonly { readonly id: string; readonly requires?: readonly string[] }[],
+): ReadonlyMap<string, readonly string[]> {
+  const direct = new Map<string, Set<string>>();
+  for (const module of modules) {
+    for (const required of module.requires ?? []) {
+      const set = direct.get(required) ?? new Set<string>();
+      set.add(module.id);
+      direct.set(required, set);
+    }
+  }
+  const result = new Map<string, readonly string[]>();
+  for (const id of direct.keys()) {
+    const seen = new Set<string>();
+    const stack = [...(direct.get(id) ?? [])];
+    while (stack.length > 0) {
+      const next = stack.pop() as string;
+      if (seen.has(next) || next === id) continue;
+      seen.add(next);
+      stack.push(...(direct.get(next) ?? []));
+    }
+    result.set(id, [...seen].sort());
+  }
+  return result;
+}
+
+/**
  * Follows the open project's events; gives the function a window's own change calls (`ModuleHost.changed`), which joins
  * the burst of events that change starts, so the desktop and the windows read again once for both (KO-1280). `badge`:
  * the change moves the project's badge too (a version followed), which `projects.list` gives.
@@ -71,8 +101,16 @@ export function useProjectEvents(
    * stale is fetched, once for all the windows.
    */
   onChanged?: () => void,
+  /**
+   * The modules that require each module (`requires` of their manifests, `dependentsOf`): a module's event reads their
+   * shared reads too, since what they show comes from it (KO-1061: the Acceptance's overview says whether the version
+   * is built from the Tickets).
+   */
+  dependents?: ReadonlyMap<string, readonly string[]>,
 ): (change?: { readonly badge?: boolean }) => void {
   const queryClient = useQueryClient();
+  const requiring = useRef(dependents);
+  requiring.current = dependents;
   const notified = useRef(onNotification);
   notified.current = onNotification;
   const changed = useRef(onChanged);
@@ -193,7 +231,9 @@ export function useProjectEvents(
       if (event.type !== "module.event") return;
       later((burst) => {
         // A server older than KO-1280 sends no `module`: the event's name starts with it.
-        burst.modules.add(event.module || event.name.slice(0, event.name.indexOf(".")));
+        const module = event.module || event.name.slice(0, event.name.indexOf("."));
+        burst.modules.add(module);
+        for (const dependent of requiring.current?.get(module) ?? []) burst.modules.add(dependent);
         burst.tell = true;
       });
     });

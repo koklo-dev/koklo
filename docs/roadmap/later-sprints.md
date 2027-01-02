@@ -2529,7 +2529,7 @@ should be those of what the journey tests.
 
 ### KO-1061 · The Acceptance window sees the version built when someone else finishes its last ticket
 
-**Module** `apps/web` (events), `acceptance` · **Size** S · **Status** To do · **Depends on** KO-1013
+**Module** `apps/web` (events), `acceptance` · **Size** S · **Status** In review · **Depends on** KO-1013
 
 **Why**: found in KO-1013. `acceptance.overview` says whether the version is built from its tickets, but a
 `tickets.changed` event reads again only the Tickets' shared reads (KO-1280). When the last ticket is done elsewhere (a
@@ -2549,7 +2549,7 @@ everything again, so only the others' changes are missed.
 
 ### KO-1062 · The client side mints no agent token
 
-**Module** `apps/api` (agents) · **Size** XS · **Status** To do · **Depends on** KO-909
+**Module** `apps/api` (agents) · **Size** XS · **Status** In review · **Depends on** KO-909
 
 **Why**: found in KO-1013. The device grant never gives the client side a token (`canConnect`: Owner, Admin, Developer,
 Designer), but `agents.createToken` (the platform's own permission, every member on their own rows) lets a Client mint

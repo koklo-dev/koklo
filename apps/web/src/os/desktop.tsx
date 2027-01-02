@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { KokloChat } from "../koklo/koklo-chat.tsx";
 import { callOperation, client, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
-import { useProjectEvents } from "../lib/events.ts";
+import { dependentsOf, useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import { markModuleReadsStale, sharedRead } from "../lib/shared-reads.ts";
@@ -306,7 +306,13 @@ function TeamDesktop({ me }: { me: Me }) {
   }, [listeners]);
   // A module's own event (a drawing's step, KO-804) makes the windows read again too, through the shared reads
   // (KO-1280): only what the events made stale is fetched.
-  const projectChanged = useProjectEvents(projectId, notifications.arrive, tellListeners);
+  const dependents = useMemo(() => dependentsOf(workspace.modules), [workspace.modules]);
+  const projectChanged = useProjectEvents(
+    projectId,
+    notifications.arrive,
+    tellListeners,
+    dependents,
+  );
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
   const firstProject = projects?.[0];

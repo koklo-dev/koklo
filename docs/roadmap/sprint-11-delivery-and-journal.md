@@ -144,7 +144,7 @@ Follow-ups found while building this sprint take the numbers after its own ticke
 
 ### KO-1062 · The client side mints no agent token
 
-**Module** `apps/api` (agents) · **Size** XS · **Status** To do · **Depends on** KO-909
+**Module** `apps/api` (agents) · **Size** XS · **Status** In review · **Depends on** KO-909
 
 **Why**: found in KO-1013 (see [later-sprints.md](later-sprints.md#ko-1062--the-client-side-mints-no-agent-token)):
 `agents.createToken` lets a Client mint a token over `/rpc` although the device grant never gives her one.
@@ -162,7 +162,7 @@ Follow-ups found while building this sprint take the numbers after its own ticke
 
 ### KO-1061 · The Acceptance window sees the version built when someone else finishes its last ticket
 
-**Module** `apps/web` (events), `acceptance` · **Size** S · **Status** To do · **Depends on** KO-1013
+**Module** `apps/web` (events), `acceptance` · **Size** S · **Status** In review · **Depends on** KO-1013
 
 **Why**: found in KO-1013 (see later-sprints.md). A `tickets.changed` event reads again only the Tickets' shared reads,
 so the open Acceptance window keeps "La recette commence quand la version est construite." until a reload when someone
