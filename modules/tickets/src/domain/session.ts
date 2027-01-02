@@ -45,8 +45,8 @@ export interface KnownStepFacts {
 
 /**
  * The message of a known step, or the fact it misses (`branch` without a branch is the ticket's own branch, given by
- * the caller): `A créé la branche tk-110-acompte`, `A écrit 9 tests, un par critère`, `Tous les tests passent sur sa
- * machine`, `A ouvert la pull request #42 et demandé une relecture`.
+ * the caller): the branch created, the tests written (one per criterion), the tests passing on the agent's machine,
+ * and the pull request opened with a review asked.
  */
 export function knownStepMessage(
   step: KnownStep,
