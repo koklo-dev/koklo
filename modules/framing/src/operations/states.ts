@@ -51,6 +51,8 @@ const change = { permission: "framing.manage", effect: "write", output } as cons
 export const freezeSpec = {
   ...change,
   id: "framing.freeze",
+  // Freezing and reopening are human gestures (KO-911): no agent token does them, whatever its person's role.
+  humanOnly: true,
   summary:
     "Freezes a deliverable for a version that is not signed yet: what it holds for that version no longer changes until it is reopened. The Functional spec (`functional`) is refused while a feature is still to review, when no feature is planned for the version, or while Koklo writes. The Design (`design`, with the Design module on, KO-711) is refused until the client validated the design system, the list of screens is validated and every screen planned for the version is validated by the client. The other deliverables have nothing to freeze yet.",
   input,
@@ -60,6 +62,7 @@ export const freezeSpec = {
 export const reopenSpec = {
   ...change,
   id: "framing.reopen",
+  humanOnly: true,
   summary:
     "Reopens a deliverable frozen for a version that is not signed yet, so that it can change.",
   input,
