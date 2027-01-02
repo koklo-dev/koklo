@@ -805,18 +805,18 @@
 }
 
 /* A decision's page (architecture decision records): a bar, a title, the parts and an aside. */
-.ko-decision {
+.ko-adr {
   display: grid;
   gap: 16px;
   padding: 24px 28px 32px;
 }
-.ko-decision__bar {
+.ko-adr__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
-.ko-decision__code {
+.ko-adr__code {
   font-family: var(--ko-font-mono);
   font-size: 12px;
   font-weight: 600;
@@ -824,72 +824,72 @@
   border-radius: 6px;
   background: var(--ko-shim);
 }
-.ko-decision__status {
+.ko-adr__status {
   font-size: 12px;
   font-weight: 600;
   color: var(--ko-green-text);
 }
-.ko-decision__path {
+.ko-adr__path {
   font-family: var(--ko-font-mono);
   font-size: 12px;
   color: var(--ko-muted);
   margin-inline-end: auto;
 }
-.ko-decision__title {
+.ko-adr__title {
   margin: 0;
   font-size: 22px;
   line-height: 1.25;
 }
-.ko-decision__columns {
+.ko-adr__columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
   gap: 28px;
   align-items: start;
 }
 @media (max-width: 900px) {
-  .ko-decision__columns {
+  .ko-adr__columns {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.ko-decision__main,
-.ko-decision__aside {
+.ko-adr__main,
+.ko-adr__aside {
   display: grid;
   gap: 20px;
 }
-.ko-decision__part {
+.ko-adr__part {
   display: grid;
   gap: 6px;
 }
-.ko-decision__heading {
+.ko-adr__heading {
   margin: 0;
   font-size: 14px;
 }
-.ko-decision__small {
+.ko-adr__small {
   margin: 0 0 6px;
   font-size: 12px;
   color: var(--ko-muted);
 }
-.ko-decision__text {
+.ko-adr__text {
   margin: 0;
   line-height: 1.55;
 }
-.ko-decision__point {
+.ko-adr__point {
   display: flex;
   gap: 8px;
   margin: 0;
   line-height: 1.5;
 }
-.ko-decision__point > span {
+.ko-adr__point > span {
   font-weight: 700;
   inline-size: 12px;
 }
-.ko-decision__point--plus > span {
+.ko-adr__point--plus > span {
   color: var(--ko-green-text);
 }
-.ko-decision__point--minus > span {
+.ko-adr__point--minus > span {
   color: var(--ko-danger-text);
 }
-.ko-decision__plain {
+.ko-adr__plain {
   padding: 14px 16px;
   border-radius: 12px;
   background: var(--ko-blue-bg);
