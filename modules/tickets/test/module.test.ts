@@ -1,0 +1,94 @@
+import {
+  CORE_PERMISSIONS,
+  createAccessPolicy,
+  defineModule,
+  manifestIssues,
+  productSpace,
+  SHIPPED_SPACE_TEMPLATES,
+} from "@koklo/kit";
+import { describe, expect, it } from "vitest";
+import { TICKETS_APP, tickets } from "../koklo.module.ts";
+
+const framing = defineModule({
+  id: "framing",
+  name: "Framing",
+  color: "#334155",
+  spaces: ["product"],
+  permissions: ["framing.read"],
+  operations: [],
+});
+const versions = defineModule({
+  id: "versions",
+  name: "Versions",
+  color: "#d9363e",
+  spaces: ["product", "client"],
+  permissions: ["versions.read"],
+  requires: ["framing"],
+  operations: [],
+});
+const design = defineModule({
+  id: "design",
+  name: "Design",
+  color: "#e11d48",
+  spaces: ["product", "client"],
+  permissions: ["design.read"],
+  requires: ["framing"],
+  operations: [],
+});
+
+const options = { corePermissions: CORE_PERMISSIONS, templates: SHIPPED_SPACE_TEMPLATES };
+
+describe("the Tickets module (KO-901)", () => {
+  it("is a valid manifest that needs Versions and the Design", () => {
+    expect(manifestIssues([framing, versions, design, tickets], options)).toEqual([]);
+    expect(
+      manifestIssues([framing, versions, design, tickets], {
+        ...options,
+        enabled: ["framing", "versions", "tickets"],
+      }),
+    ).toContain("Module tickets requires design, which is disabled.");
+  });
+
+  it("opens an orange window with the ticket on the project's journey, its sidebar given by the screen", () => {
+    const [app] = tickets.apps;
+    expect(app).toMatchObject({
+      id: TICKETS_APP,
+      title: "tickets.app.title",
+      subtitle: "tickets.app.subtitle",
+      icon: "confirmation_number",
+      color: "#e8590c",
+      permission: "tickets.read",
+      dynamicSidebar: true,
+      pathInUrl: true,
+      start: "/",
+      desktop: { page: "journey", order: 5 },
+    });
+    expect(app?.sidebar).toEqual([]);
+    expect(app?.routes.map((route) => route.path)).toEqual(["/", "/sprints", "/breakdown"]);
+  });
+
+  it("declares its three tables and tickets.overview, read with tickets.read", () => {
+    expect(tickets.tables?.map((table) => table.name)).toEqual([
+      "tickets_breakdowns",
+      "tickets_sprints",
+      "tickets_tickets",
+    ]);
+    expect(
+      tickets.operations.map((operation) => [operation.id, operation.permission, operation.effect]),
+    ).toEqual([["tickets.overview", "tickets.read", "read"]]);
+  });
+
+  it("keeps tickets.manage from the Designer, and everything but her Avancement from the client", () => {
+    expect(productSpace.defaultModules).toContain("tickets");
+    const policy = createAccessPolicy({ modules: [framing, versions, design, tickets] });
+    const held = (template: string, role: string) =>
+      policy
+        .rolePermissions({ scope: "space", template, role })
+        .filter((permission) => permission.startsWith("tickets."));
+    expect(held("product", "developer")).toEqual(["tickets.read", "tickets.manage"]);
+    expect(held("product", "designer")).toEqual(["tickets.read"]);
+    expect(held("client", "client")).toEqual(["tickets.clientRead"]);
+    expect(held("client", "viewer")).toEqual(["tickets.clientRead"]);
+    expect(tickets.clientOnly).toEqual(["tickets.clientRead"]);
+  });
+});

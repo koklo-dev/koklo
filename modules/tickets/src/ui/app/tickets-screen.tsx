@@ -1,0 +1,275 @@
+import { bindMessages } from "@koklo/kit";
+import {
+  type AppWindowProps,
+  readOf,
+  useModuleHost,
+  useShell,
+  WindowBreadcrumb,
+  WindowSidebarSection,
+} from "@koklo/shell";
+import { Button, SkeletonList, useFormat } from "@koklo/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ticketsMessages } from "../../messages.ts";
+import type { OverviewRead } from "../../operations/overview.ts";
+import { ALERT, CENTER, H1, HEAD, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
+
+type Messages = ReturnType<typeof bindMessages<typeof ticketsMessages>>;
+
+/** The Versions app, where a version is signed (KO-605), and the Agents app, the team's agents (KO-909). */
+const VERSIONS_APP = "versions";
+const AGENTS_APP = "agents";
+
+/** The window's pages: its sprints (KO-903), the breakdown (KO-902), or `/`, which picks one of them. */
+export const SPRINTS_ROUTE = "/sprints";
+export const BREAKDOWN_ROUTE = "/breakdown";
+type Page = "sprints" | "breakdown";
+
+type Read =
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "read"; readonly data: OverviewRead };
+
+/**
+ * `tickets.overview` for the version the desktop follows, shared with the other windows reading it after a change
+ * (KO-1280) and read again when something changed; what was read stays when a later read fails.
+ */
+function useOverview() {
+  const host = useModuleHost();
+  const { projectId, onChanged, errorOf, version } = host;
+  const read = readOf(host);
+  const [state, setState] = useState<Read>({ kind: "loading" });
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    latest.current += 1;
+    const mine = latest.current;
+    read<OverviewRead>("tickets.overview", {
+      projectId,
+      ...(version ? { versionId: version } : {}),
+    }).then(
+      (data) => mine === latest.current && setState({ kind: "read", data }),
+      (error: unknown) => {
+        if (mine !== latest.current) return;
+        const forbidden = errorOf(error)?.key === "kit.error.forbidden";
+        setState((before) =>
+          before.kind === "read" ? before : { kind: forbidden ? "forbidden" : "failed" },
+        );
+      },
+    );
+  }, [read, errorOf, projectId, version]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => onChanged?.(reload), [onChanged, reload]);
+  return { state, reload };
+}
+
+/** The page shown: the one asked, else the sprints once the version has tickets, else the breakdown. */
+export function pageOf(path: string, data: OverviewRead): Page {
+  const asked = path.split("?")[0];
+  if (asked === SPRINTS_ROUTE) return "sprints";
+  if (asked === BREAKDOWN_ROUTE) return "breakdown";
+  return data.brokenDown ? "sprints" : "breakdown";
+}
+
+/**
+ * The sidebar (boards FinTickets, FinTicketsDecoupage): the version's number, then "Sprints" with their count and one
+ * line per sprint with its tickets done out of all, then `Équipe` › `Agents` with those at work; before the version is
+ * broken down, only `Découpage proposé` with the tickets Koklo proposed. A sprint's own page comes with KO-904, the
+ * Agents app with KO-909: until then their lines open nothing.
+ */
+function TicketsSidebar({
+  data,
+  page,
+  onNavigate,
+  m,
+}: {
+  data: OverviewRead;
+  page: Page;
+  onNavigate(path: string): void;
+  m: Messages;
+}) {
+  const { openApp, hasApp } = useShell();
+  const version = data.version;
+  if (!version) return null;
+  const label = m["tickets.sidebar.version"]({ version: version.number });
+  if (!data.brokenDown) {
+    return (
+      <WindowSidebarSection
+        label={label}
+        entries={[
+          {
+            id: "breakdown",
+            label: m["tickets.sidebar.breakdown"](),
+            icon: "call_split",
+            ...(data.proposed === null ? {} : { count: data.proposed }),
+            current: page === "breakdown",
+            onSelect: () => onNavigate(BREAKDOWN_ROUTE),
+          },
+        ]}
+      />
+    );
+  }
+  const agents = hasApp(AGENTS_APP);
+  return (
+    <>
+      <WindowSidebarSection
+        label={label}
+        entries={[
+          {
+            id: "sprints",
+            label: m["tickets.sidebar.sprints"](),
+            icon: "view_column",
+            count: data.sprints.length,
+            current: page === "sprints",
+            onSelect: () => onNavigate(SPRINTS_ROUTE),
+            children: data.sprints.map((sprint) => ({
+              id: `sprint-${sprint.number}`,
+              label: m["tickets.sidebar.sprint"]({ number: sprint.number }),
+              count: m["tickets.sidebar.sprintCount"]({ done: sprint.done, total: sprint.total }),
+              disabled: true,
+              onSelect: () => undefined,
+            })),
+          },
+        ]}
+      />
+      <WindowSidebarSection
+        label={m["tickets.sidebar.team"]()}
+        entries={[
+          {
+            id: "agents",
+            label: m["tickets.sidebar.agents"](),
+            icon: "smart_toy",
+            count: m["tickets.sidebar.working"]({ count: data.agents.working }),
+            ...(agents ? {} : { disabled: true }),
+            onSelect: () => openApp(AGENTS_APP),
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+/** A page with nothing to show yet, or that could not be read: what it waits for and the action that moves it on. */
+function Notice({
+  title,
+  lead,
+  action,
+}: {
+  title: string;
+  lead?: string;
+  action?: { label: string; onSelect(): void } | undefined;
+}) {
+  return (
+    <div style={CENTER}>
+      <h1 style={NOTICE_TITLE}>{title}</h1>
+      {lead ? <p style={{ ...LEAD, maxInlineSize: 420 }}>{lead}</p> : null}
+      {action ? (
+        <Button variant="primary" onClick={action.onSelect}>
+          {action.label}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The overview being read, refused, or failed with "Réessayer". */
+function Waiting({
+  state,
+  onRetry,
+  m,
+}: {
+  state: "loading" | "failed" | "forbidden";
+  onRetry(): void;
+  m: Messages;
+}) {
+  if (state === "loading") return <SkeletonList label={m["tickets.load.loading"]()} />;
+  if (state === "forbidden") return <Notice title={m["tickets.load.forbidden"]()} />;
+  return (
+    <div role="alert" style={ALERT}>
+      <span>{m["tickets.load.failed"]()}</span>
+      <Button onClick={onRetry}>{m["tickets.load.retry"]()}</Button>
+    </div>
+  );
+}
+
+/**
+ * The Tickets window (KO-901, boards FinTickets and FinTicketsDecoupage): the signed version the desktop follows, its
+ * sprints once its tickets exist (filled by KO-903), else the breakdown Koklo proposes (filled by KO-902). Before the
+ * client signed any version it says so and opens Versions.
+ */
+export default function TicketsScreen({ path, navigate }: AppWindowProps) {
+  const { locale } = useFormat();
+  const m = useMemo(() => bindMessages(ticketsMessages, locale), [locale]);
+  const { openApp, hasApp } = useShell();
+  const { state, reload } = useOverview();
+  const data = state.kind === "read" ? state.data : undefined;
+  const version = data?.version ?? null;
+  const page = data ? pageOf(path, data) : undefined;
+  const trail = (
+    <WindowBreadcrumb
+      label={m["tickets.trail.label"]()}
+      items={
+        version && page
+          ? [
+              page === "sprints"
+                ? { id: "sprints", label: m["tickets.trail.sprints"]() }
+                : {
+                    id: "breakdown",
+                    label: m["tickets.trail.breakdown"]({ version: version.number }),
+                  },
+            ]
+          : []
+      }
+    />
+  );
+  if (state.kind !== "read") {
+    return (
+      <>
+        {trail}
+        <div style={PAGE}>
+          <Waiting state={state.kind} onRetry={reload} m={m} />
+        </div>
+      </>
+    );
+  }
+  if (!version || !page) {
+    return (
+      <>
+        {trail}
+        <Notice
+          title={m["tickets.noVersion.title"]()}
+          lead={m["tickets.noVersion.lead"]()}
+          action={
+            hasApp(VERSIONS_APP)
+              ? { label: m["tickets.noVersion.open"](), onSelect: () => openApp(VERSIONS_APP) }
+              : undefined
+          }
+        />
+      </>
+    );
+  }
+  const counts = state.data.tickets;
+  return (
+    <>
+      {trail}
+      <TicketsSidebar data={state.data} page={page} onNavigate={navigate} m={m} />
+      <div style={PAGE}>
+        {page === "sprints" ? (
+          <div style={HEAD}>
+            <h1 style={H1}>{m["tickets.sprints.title"]({ version: version.number })}</h1>
+            <p style={LEAD}>
+              {m["tickets.sprints.lead"]({
+                tickets: counts.total,
+                sprints: state.data.sprints.length,
+                done: counts.done,
+              })}
+            </p>
+          </div>
+        ) : (
+          <div style={HEAD}>
+            <h1 style={H1}>{m["tickets.breakdown.title"]({ version: version.number })}</h1>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
