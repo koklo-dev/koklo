@@ -45,6 +45,7 @@ import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { withDemoReview } from "./shell-demo-review.ts";
 import { demoTeamHost, teamDemoOf } from "./shell-demo-team.ts";
+import { ticketsDemoOf, withDemoTickets } from "./shell-demo-tickets.ts";
 import { deskVersionsOf, versionsDemoOf, withDemoVersions } from "./shell-demo-versions.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
 import "./shell-page.css";
@@ -86,6 +87,7 @@ function useFramingDemo() {
       versions: found.modules.find((module) => module.id === "versions"),
       design: found.modules.find((module) => module.id === "design"),
       mockups: found.modules.find((module) => module.id === "mockups"),
+      tickets: found.modules.find((module) => module.id === "tickets"),
       // The engine's deliverables (KO-1312): Data, Technical and Architecture, for `?deliverables=`.
       deliverables: found.modules.filter((module) => DELIVERABLE_MODULES.includes(module.id)),
       all: found.modules,
@@ -126,6 +128,7 @@ function TeamShellPage() {
         "versions",
         "design",
         "mockups",
+        "tickets",
         ...DELIVERABLE_MODULES,
       ].includes(open)
       ? {
@@ -153,6 +156,9 @@ function TeamShellPage() {
   // `?open=mockups` opens the Mockups app on board FinMaquettesADessiner, `&mockups=nolist` before the list (KO-801),
   // `&mockups=drawn` on S-05 drawn (FinMaquettes, KO-802).
   const mockupsDemo = mockupsDemoOf(query().get("mockups"));
+  // `?open=tickets` opens the Tickets app on board FinTicketsDecoupage, `&tickets=sprints` on FinTickets (KO-901).
+  const ticketsOpen = query().get("open") === "tickets";
+  const ticketsDemo = ticketsDemoOf(query().get("tickets"));
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
   // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another; the same for
@@ -164,36 +170,39 @@ function TeamShellPage() {
   const deliverables = useDeliverablesDemo(deliverablesOn, framing.all, framing.catalogs, "team");
   const host = useMemo(
     () =>
-      withDemoDeliverables(
-        withDemoMockups(
-          withDemoDesign(
-            withDemoVersions(
-              withDemoReview(
-                withDemoFunctional(
-                  withDemoFraming(
-                    ideaOpen
-                      ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-                      : demoTeamHost(teamDemoOf(query().get("team")), {
-                          proposalLabels,
-                          proposalErrorText,
-                        }),
-                    query().get("framing") === "end",
-                    query().get("spec") === "frozen",
-                    writtenOf(query().get("spec")),
+      withDemoTickets(
+        withDemoDeliverables(
+          withDemoMockups(
+            withDemoDesign(
+              withDemoVersions(
+                withDemoReview(
+                  withDemoFunctional(
+                    withDemoFraming(
+                      ideaOpen
+                        ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+                        : demoTeamHost(teamDemoOf(query().get("team")), {
+                            proposalLabels,
+                            proposalErrorText,
+                          }),
+                      query().get("framing") === "end",
+                      query().get("spec") === "frozen",
+                      writtenOf(query().get("spec")),
+                    ),
+                    demoSpecOf(query().get("spec")),
+                    query().get("open") === "functional",
                   ),
-                  demoSpecOf(query().get("spec")),
-                  query().get("open") === "functional",
+                  query().get("review") === "mid",
                 ),
-                query().get("review") === "mid",
+                versionsDemo,
+                { followed, onFollow: setFollowed },
               ),
-              versionsDemo,
-              { followed, onFollow: setFollowed },
+              designDemo,
             ),
-            designDemo,
+            mockupsDemo,
           ),
-          mockupsDemo,
+          deliverables,
         ),
-        deliverables,
+        ticketsDemo,
       ),
     [
       ideaOpen,
@@ -204,6 +213,7 @@ function TeamShellPage() {
       designDemo,
       mockupsDemo,
       deliverables,
+      ticketsDemo,
     ],
   );
   const np = query().get("np");
@@ -278,6 +288,11 @@ function TeamShellPage() {
               if (demo.id === "review") return framing.review ?? demo;
               // So does the Mockups module (KO-801), with no tile: it opens from the Design sheet.
               if (demo.id === "mockups") return framing.mockups ?? demo;
+              // The Tickets module (KO-901) takes the stand-in's place where its window or the signed version's card
+              // shows; elsewhere the desktop keeps the stand-in's coming-up tile the boards draw.
+              if (demo.id === "tickets" && (ticketsOpen || versionsDemo === "signed")) {
+                return framing.tickets ?? demo;
+              }
               if (versionsDemo && demo.id === "versions") return framing.versions ?? demo;
               if (framingOver && demo.id === "versions") {
                 return {
@@ -306,11 +321,13 @@ function TeamShellPage() {
       framing.versions,
       framing.design,
       framing.mockups,
+      framing.tickets,
       framing.deliverables,
       deliverables,
       framingOver,
       versionsDemo,
       desk,
+      ticketsOpen,
     ],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
@@ -320,7 +337,10 @@ function TeamShellPage() {
       ? ("idea" as const)
       : versionsDemo === "sent"
         ? ("validation" as const)
-        : versionsDemo === "all" || query().get("spec") === "versions" || deliverablesOn
+        : versionsDemo === "all" ||
+            query().get("spec") === "versions" ||
+            deliverablesOn ||
+            ticketsOpen
           ? ("construction" as const)
           : ("framing" as const);
   const deskList = useMemo(() => (desk ? deskVersionsOf(followed) : undefined), [desk, followed]);
