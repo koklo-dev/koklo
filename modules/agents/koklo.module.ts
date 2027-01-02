@@ -16,8 +16,9 @@ const screen = () => import("./src/ui/app/agents-screen.tsx");
 /**
  * The Agents module (sprint 9, KO-909): the team's coding agents plugged in by MCP, who each acts for, on which machine
  * and what it does now, an agent's sheet with what its person's role lets it do and what it never will, pausing and
- * unplugging it. It declares no operation: an agent is a personal agent token, the platform's own data, so `agents.*`
- * (`agents.list`, `agents.get`, `agents.pause`, `agents.resume`, `agents.revokeToken`) are the platform's
+ * unplugging it, and connecting one without copying a token (KO-910). It declares no operation: an agent is a personal
+ * agent token, the platform's own data, so `agents.*` (`agents.list`, `agents.get`, `agents.pause`, `agents.resume`,
+ * `agents.revokeToken`, `agents.authorizations`, `agents.authorize`, `agents.refuse`) are the platform's
  * (`apps/api/src/agents/`); `En ce moment` is the Tickets module's `tickets.agentActivity` where it is on. A preview
  * module, off unless `KOKLO_PREVIEW_MODULES` lists it.
  */
@@ -44,6 +45,11 @@ export const agents = defineModule({
         { path: "/", load: screen },
         // An agent's sheet (KO-909).
         { path: "/agent/$agent", load: screen },
+        // Connecting an agent (KO-910): the page, the consent an agent's browser lands on, a device's code.
+        { path: "/connect", load: screen },
+        { path: "/authorize/$request", load: screen },
+        { path: "/device", load: screen },
+        { path: "/device/$code", load: screen },
       ],
       start: "/",
       // The agents, the actions and the rights are content the screen gives, with each person and her agent.

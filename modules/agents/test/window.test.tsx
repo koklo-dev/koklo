@@ -63,7 +63,12 @@ const TEAM: AgentsRead = {
       canManage: true,
     }),
   ],
-  you: { role: "owner", hasAgent: true, rights: ["readSpec"], reach: "build" },
+  people: [
+    { id: "awa", name: "Awa Diallo", role: "owner" },
+    { id: "moussa", name: "Moussa Keita", role: "dev" },
+  ],
+  mcpUrl: "https://mcp.koklo.atelier-lumiere.fr",
+  you: { role: "owner", hasAgent: true, rights: ["readSpec"], reach: "build", canConnect: true },
 };
 
 const ACTIVITY: ActivityRead[] = [
@@ -183,12 +188,14 @@ describe("the Agents window (KO-909)", () => {
 
   it("tells Léa without agent what hers could do with her rights (FinAgentsLea)", async () => {
     const lea: AgentsRead = {
+      ...TEAM,
       agents: TEAM.agents.map((line) => ({ ...line, mine: false, canManage: false })),
       you: {
         role: "designer",
         hasAgent: false,
         rights: ["readSpec", "editMockup"],
         reach: "design",
+        canConnect: true,
       },
     };
     const { view } = open({ list: async () => lea });
@@ -224,8 +231,9 @@ describe("the Agents window (KO-909)", () => {
   it("says when no agent is plugged in", async () => {
     open({
       list: async () => ({
+        ...TEAM,
         agents: [],
-        you: { role: "owner", hasAgent: false, rights: [], reach: "read" },
+        you: { role: "owner", hasAgent: false, rights: [], reach: "read", canConnect: true },
       }),
     });
     expect(await screen.findByRole("heading", { name: "Aucun agent branché" })).toBeTruthy();
