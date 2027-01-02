@@ -1,4 +1,6 @@
 import type { ModuleHost } from "@koklo/shell";
+import builtCapture from "./shell-demo-tickets-s04-built.png";
+import { PULL_REQUEST_112, screenCheck112, TICKET_112 } from "./shell-demo-tickets-screen.ts";
 
 /**
  * The Tickets module's read for /dev/shell (KO-901): `?open=tickets` opens its window on board FinTicketsDecoupage,
@@ -8,6 +10,8 @@ import type { ModuleHost } from "@koklo/shell";
  * 2's board (boards FinTicketsSprint, FinTicketsListe and FinTicketsSombre, `tickets.sprint`, KO-904); `&tickets=ticket` on
  * TK-110's page (board FinTicketsTicket, `tickets.ticket` and `tickets.history`, KO-905; its `Session` tab, board
  * FinTicketsSession, `tickets.session`, KO-906; its `Pull request` tab, board FinTicketsPR, `tickets.pullRequest`, KO-907);
+ * `&tickets=ecart` on TK-112's page, its pull request blocked by the screen check (board FinTicketsEcart, KO-908), and
+ * `&tickets=comparer` on its comparison with the validated screen (board FinTicketsComparer, `tickets.screenCheck`);
  * `&tickets=none` before any
  * version is signed; `loading` never answers; `failed` cannot read. The signed version's card in Versions
  * (`?versions=signed`, board FinVersionsSignee) reads the same, so it offers `Générer les tickets`.
@@ -17,21 +21,42 @@ export type TicketsDemo =
   | "sprints"
   | "sprint"
   | "ticket"
+  | "ecart"
+  | "comparer"
   | "none"
   | "loading"
   | "failed";
 
-const DEMOS: readonly TicketsDemo[] = ["sprints", "sprint", "ticket", "none", "loading", "failed"];
+const DEMOS: readonly TicketsDemo[] = [
+  "sprints",
+  "sprint",
+  "ticket",
+  "ecart",
+  "comparer",
+  "none",
+  "loading",
+  "failed",
+];
 
 /** The demos where v0.1.0's tickets exist. */
-const built = (demo: TicketsDemo) => demo === "sprints" || demo === "sprint" || demo === "ticket";
+const built = (demo: TicketsDemo) =>
+  demo === "sprints" ||
+  demo === "sprint" ||
+  demo === "ticket" ||
+  demo === "ecart" ||
+  demo === "comparer";
 
 export const ticketsDemoOf = (value: string | null): TicketsDemo =>
   DEMOS.find((demo) => demo === value) ?? "decoupage";
 
 /** The page the window opens on: sprint 2's board, TK-110's page, else the app's start. */
 export const ticketsDemoAt = (demo: TicketsDemo): string | undefined =>
-  demo === "sprint" ? "/sprint/2" : demo === "ticket" ? "/ticket/TK-110" : undefined;
+  ({
+    sprint: "/sprint/2",
+    ticket: "/ticket/TK-110",
+    ecart: "/ticket/TK-112",
+    comparer: "/ticket/TK-112/compare",
+  })[demo as string];
 
 /** `tickets.overview` as the module answers it for the board's project. */
 function overviewOf(demo: TicketsDemo) {
@@ -358,7 +383,7 @@ const SESSION = {
 
 /**
  * `tickets.pullRequest` of TK-110 (board FinTicketsPR): #42 opened by Moussa's agent at 10:42, four checks as the board
- * draws them; the screen's waits for KO-908's push, so it reads `Pas encore d’écran construit.`.
+ * draws them, the built S-06 pushed 1 px off (KO-908).
  */
 const PULL_REQUEST = {
   key: "TK-110",
@@ -377,7 +402,7 @@ const PULL_REQUEST = {
     checks: [
       ["tests", "passed", "48 sur 48 passent"],
       ["scenarios", "passed", "9 sur 9 : @TS-016, @TS-017, @TS-011"],
-      ["screen", "pending", "Pas encore d’écran construit."],
+      ["screen", "passed", "S-06 · écart maximal 1 px, seuil 4 px"],
       ["version", "passed", "Le ticket fait partie de spec-v0.1.0"],
       ["review", "pending", "Awa ou Karim, sur GitHub"],
     ].map(([id, state, detail]) => ({ id, state, detail })),
@@ -396,10 +421,18 @@ export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost
     if (operation === "tickets.sprints") return Promise.resolve(sprintsOf() as Output);
     if (operation === "tickets.search") return Promise.resolve(searchOf(input) as Output);
     if (operation === "tickets.sprint") return Promise.resolve(sprintOf(input) as Output);
-    if (operation === "tickets.ticket") return Promise.resolve(ticketOf() as Output);
+    const ticket = (input as { ticket?: string } | undefined)?.ticket?.toUpperCase();
+    if (operation === "tickets.ticket") {
+      return Promise.resolve((ticket === "TK-112" ? TICKET_112 : ticketOf()) as Output);
+    }
+    if (operation === "tickets.screenCheck") {
+      return Promise.resolve(screenCheck112(builtCapture) as Output);
+    }
     if (operation === "tickets.history") return Promise.resolve(HISTORY as Output);
     if (operation === "tickets.session") return Promise.resolve(SESSION as Output);
-    if (operation === "tickets.pullRequest") return Promise.resolve(PULL_REQUEST as Output);
+    if (operation === "tickets.pullRequest") {
+      return Promise.resolve((ticket === "TK-112" ? PULL_REQUEST_112 : PULL_REQUEST) as Output);
+    }
     // Creating or moving the tickets is not played in the demo: the board's state stays as it is.
     return Promise.reject(new Error("The demo changes no tickets."));
   };
