@@ -31,25 +31,11 @@ import {
   toReplay,
 } from "../domain/results.ts";
 import { message } from "../messages.ts";
-import { latestCampaign, VersionNumber } from "./overview.ts";
-import { actorId, signedVersion } from "./shared.ts";
+import { VersionNumber } from "./overview.ts";
+import { actorId, campaignOf } from "./shared.ts";
 
 type Campaign = RowOf<typeof acceptanceCampaigns>;
 type Scenario = RowOf<typeof acceptanceScenarios>;
-
-/** The campaign of the version the app follows, refused before one is opened (`acceptance.error.noCampaign`). */
-async function campaignOf(ctx: OperationContext, projectId: string, versionId?: string) {
-  const followed = await signedVersion(ctx, projectId, versionId);
-  const campaign = await latestCampaign(ctx, projectId, followed.number);
-  if (!campaign) {
-    throw new Invalid({
-      key: "acceptance.error.noCampaign",
-      params: { version: followed.number },
-      message: `No acceptance campaign is open for v${followed.number}.`,
-    });
-  }
-  return campaign;
-}
 
 /**
  * A failed scenario's return, `À classer` until a person classifies it (KO-1007): one open return a scenario, so a run

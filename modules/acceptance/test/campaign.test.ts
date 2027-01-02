@@ -78,14 +78,28 @@ describe("the Acceptance app's rules (KO-1001)", () => {
       { id: "agenda", title: "Agenda du salon" },
     ];
     const checks = [
-      { group: "rappels", playedBy: "client" as const, passed: false },
-      { group: "rappels", playedBy: "ci" as const, passed: true },
-      { group: "prestations", playedBy: "team" as const, passed: true },
+      { group: "rappels", playedBy: "client" as const, passed: false, failed: true },
+      { group: "rappels", playedBy: "ci" as const, passed: true, failed: false },
+      { group: "prestations", playedBy: "team" as const, passed: true, failed: false },
     ];
     expect(groupCounts(groups, checks)).toEqual([
-      { id: "prestations", title: "Prestations", passed: 1, total: 1, playedBy: ["team"] },
-      { id: "rappels", title: "Rappels", passed: 1, total: 2, playedBy: ["ci", "client"] },
-      { id: "agenda", title: "Agenda du salon", passed: 0, total: 0, playedBy: [] },
+      {
+        id: "prestations",
+        title: "Prestations",
+        passed: 1,
+        failed: 0,
+        total: 1,
+        playedBy: ["team"],
+      },
+      {
+        id: "rappels",
+        title: "Rappels",
+        passed: 1,
+        failed: 1,
+        total: 2,
+        playedBy: ["ci", "client"],
+      },
+      { id: "agenda", title: "Agenda du salon", passed: 0, failed: 0, total: 0, playedBy: [] },
     ]);
   });
 

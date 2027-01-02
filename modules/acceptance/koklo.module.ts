@@ -9,9 +9,11 @@ import {
 } from "./src/db/tables.ts";
 import { openCampaign } from "./src/operations/open.ts";
 import { readOverview } from "./src/operations/overview.ts";
+import { readFeature, readGroup } from "./src/operations/pages.ts";
 import { proposeCampaign } from "./src/operations/proposal.ts";
 import { readProposal } from "./src/operations/read-proposal.ts";
 import { recordResult, reportRun } from "./src/operations/results.ts";
+import { searchAcceptance } from "./src/operations/search.ts";
 import { addTrial, editTrial, removeTrial } from "./src/operations/trials.ts";
 import { privacy } from "./src/privacy.ts";
 
@@ -46,6 +48,7 @@ export {
 } from "./src/domain/results.ts";
 export { acceptanceMessages } from "./src/messages.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
+export type { FeatureRead, GroupRead } from "./src/operations/pages.ts";
 export type { ProposalRead } from "./src/operations/read-proposal.ts";
 
 /** The app's id: the Tickets app and Koklo open it once the version is built. */
@@ -95,6 +98,9 @@ export const acceptance = defineModule({
     removeTrial,
     reportRun,
     recordResult,
+    readGroup,
+    readFeature,
+    searchAcceptance,
   ],
   events: {
     // Something of the acceptance changed (one event per write, one for a whole CI run): only the Acceptance queries
@@ -124,6 +130,9 @@ export const acceptance = defineModule({
         { path: "/", load: screen },
         { path: "/proposal", load: screen },
         { path: "/campaign", load: screen },
+        // A group (journey) and its checks, a feature and its scenarios (KO-1004).
+        { path: "/group/$group", load: screen },
+        { path: "/feature/$feature", load: screen },
       ],
       start: "/",
       // The campaign, its groups and what is left to finish are content the screen gives.

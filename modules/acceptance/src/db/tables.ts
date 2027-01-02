@@ -3,11 +3,15 @@ import { CAMPAIGN_STATES } from "../domain/campaign.ts";
 import { TRIAL_AUTHORS } from "../domain/proposal.ts";
 import type { TagCounts } from "../domain/results.ts";
 
-/** A group of the signed version as the campaign took it: its folder, title and description, in the spec's order. */
+/**
+ * A group of the signed version as the campaign took it: its folder, title and description, in the spec's order, and
+ * its features' ids and titles in order (KO-1004; absent from a campaign opened before).
+ */
 export interface CampaignGroup {
   readonly id: string;
   readonly title: string;
   readonly description: string;
+  readonly features?: readonly { readonly id: string; readonly title: string }[];
 }
 
 /**

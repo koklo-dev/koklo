@@ -20338,10 +20338,28 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the window and its sidebar exist (KO-1001); the overview's card, checks and journeys come with KO-1004, which compares the board",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): the frame and sidebar by KO-1001, the overview by KO-1004.",
       "ticket": "KO-1004",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "acceptanceCampaign",
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb, badge and the app", "x": 20, "y": 16, "width": 670, "height": 44, "status": "compared"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Recette: Campagne R-1, Vue d’ensemble and its six groups, Pour finir", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"},
+        {"name": "window trail Campagne R-1", "x": 305, "y": 96, "width": 130, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title Recette de v0.1.0 and the campaign's line", "x": 329, "y": 176, "width": 600, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "card 5 essais de Marie à faire, 1 anomalie bloquante ouverte: its two lines", "x": 349, "y": 276, "width": 560, "height": 58, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "button Voir les retours", "x": 1219, "y": 284, "width": 139, "height": 40, "status": "drift", "ticket": "KO-1007", "reason": "the returns' page comes with KO-1007: until then the button is shown, disabled"},
+        {"name": "the line 90 vérifications passées sur 96 · 1 échoue · 5 à jouer", "x": 329, "y": 366, "width": 420, "height": 24, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the checks' bar", "x": 329, "y": 394, "width": 1050, "height": 10, "status": "drift", "ticket": "full-width-rule", "reason": "rule \"full width\" (docs/guides/ux-rules.md): the content takes the window's whole width, 20 px more than the board draws, so what stretches across it is longer"},
+        {"name": "Parcours", "x": 329, "y": 418, "width": 120, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the journeys' table: groups, checks, who plays them and their state", "x": 329, "y": 454, "width": 990, "height": 300, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the journeys' chevrons", "x": 1320, "y": 495, "width": 59, "height": 258, "status": "compared", "shift": {"x": 0}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"},
+        {"name": "the range 1–6 sur 6", "x": 329, "y": 762, "width": 80, "height": 22, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
+      ]
     },
     "FinRecetteParcours": {
       "title": "Recette · un parcours et ses vérifications",
@@ -20350,10 +20368,26 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): a group's checks by KO-1004.",
       "ticket": "KO-1004",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "acceptanceGroup",
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb, badge and the app", "x": 20, "y": 16, "width": 670, "height": 44, "status": "compared"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Recette: Campagne R-1, Vue d’ensemble and its six groups, Pour finir, Rappels current", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"},
+        {"name": "window trail Campagne R-1 › Rappels", "x": 305, "y": 96, "width": 220, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "back button", "x": 329, "y": 187, "width": 40, "height": 40, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title Rappels, its checks passed and its description", "x": 383, "y": 176, "width": 420, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "search", "x": 1103, "y": 187, "width": 276, "height": 40, "status": "compared", "shift": {"x": 0}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"},
+        {"name": "the checks' table: features, trials, who plays them, version and result", "x": 329, "y": 255, "width": 990, "height": 236, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the checks' chevrons", "x": 1320, "y": 296, "width": 59, "height": 194, "status": "compared", "shift": {"x": 0}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"},
+        {"name": "the range 1–5 sur 5", "x": 329, "y": 512, "width": 80, "height": 22, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the pager", "x": 1250, "y": 504, "width": 129, "height": 38, "status": "compared", "shift": {"x": 0}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"}
+      ]
     },
     "FinRecetteScenarios": {
       "title": "Recette · les scénarios d’une fonctionnalité",
@@ -20362,10 +20396,24 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): a feature's scenarios by KO-1004, their results by KO-1003.",
       "ticket": "KO-1004",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "acceptanceFeature",
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb, badge and the app", "x": 20, "y": 16, "width": 670, "height": 44, "status": "compared"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Recette: Campagne R-1, Vue d’ensemble and its six groups, Pour finir, Paiement de l’acompte current", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"},
+        {"name": "window trail Campagne R-1 › Paiement de l’acompte › F-016", "x": 305, "y": 96, "width": 380, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "back button", "x": 329, "y": 187, "width": 40, "height": 40, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title Payer un acompte and where its results come from", "x": 383, "y": 176, "width": 560, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the scenarios' numbers and what they check", "x": 329, "y": 257, "width": 820, "height": 314, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the scenarios' table, drawn 960 px wide on the board", "x": 1150, "y": 257, "width": 230, "height": 314, "status": "drift", "ticket": "full-width-rule", "reason": "rule \"full width\" (docs/guides/ux-rules.md): the content takes the window's whole width, 20 px more than the board draws, so what stretches across it is longer"},
+        {"name": "the footnote", "x": 329, "y": 586, "width": 860, "height": 22, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
+      ]
     },
     "FinRecetteAnomalie": {
       "title": "Recette · essai de Marie en échec, anomalie bloquante",
@@ -20434,10 +20482,28 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): the overview once everything is played by KO-1004; sending the report is KO-1009's.",
       "ticket": "KO-1004",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "acceptanceReady",
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb, badge and the app", "x": 20, "y": 16, "width": 670, "height": 44, "status": "compared"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Recette: Campagne R-1, Vue d’ensemble and its six groups, Pour finir (prêt)", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"},
+        {"name": "window trail Campagne R-1", "x": 305, "y": 96, "width": 130, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title Recette de v0.1.0 and the campaign's line", "x": 329, "y": 176, "width": 600, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "card Tout est joué, aucune anomalie bloquante: its two lines", "x": 349, "y": 276, "width": 560, "height": 58, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "button Envoyer le procès-verbal à Marie", "x": 1098, "y": 284, "width": 260, "height": 40, "status": "drift", "ticket": "KO-1009", "reason": "sending the acceptance report comes with KO-1009: until then the button is shown, disabled"},
+        {"name": "the line 96 vérifications passées sur 96", "x": 329, "y": 366, "width": 420, "height": 24, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the checks' bar", "x": 329, "y": 394, "width": 1050, "height": 10, "status": "drift", "ticket": "full-width-rule", "reason": "rule \"full width\" (docs/guides/ux-rules.md): the content takes the window's whole width, 20 px more than the board draws, so what stretches across it is longer"},
+        {"name": "Parcours", "x": 329, "y": 418, "width": 120, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the journeys' table: groups, checks, who plays them and their state", "x": 329, "y": 454, "width": 990, "height": 300, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the journeys' chevrons", "x": 1320, "y": 495, "width": 59, "height": 258, "status": "compared", "shift": {"x": 0}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"},
+        {"name": "the range 1–6 sur 6", "x": 329, "y": 762, "width": 80, "height": 22, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
+      ]
     },
     "FinRecetteSigne": {
       "title": "Recette · procès-verbal signé",

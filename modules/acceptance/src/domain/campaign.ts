@@ -97,11 +97,13 @@ export function landingOf(facts: {
   return facts.built ? "proposal" : "notBuilt";
 }
 
-/** A check of the campaign, as far as the counts read it: its group, who plays it and whether it passed. */
+/** A check of the campaign, as far as the counts read it: its group, who plays it, whether it passed or failed. */
 export interface CheckFact {
   readonly group: string;
   readonly playedBy: Player;
   readonly passed: boolean;
+  /** A scenario failed, or the client returned her trial; neither passed nor failed: still to play. */
+  readonly failed: boolean;
 }
 
 /** A group of the signed version, in the spec's order. */
@@ -111,8 +113,9 @@ export interface GroupFact {
 }
 
 export interface GroupCount extends GroupFact {
-  /** Its checks passed (`39 sur 40`). */
+  /** Its checks passed (`39 sur 40`), and those that failed. */
   readonly passed: number;
+  readonly failed: number;
   readonly total: number;
   /** Who plays its checks, in the order `ci`, `team`, `client` (`Automatique et Marie`). */
   readonly playedBy: Player[];
@@ -129,6 +132,7 @@ export function groupCounts(
       id: group.id,
       title: group.title,
       passed: own.filter((check) => check.passed).length,
+      failed: own.filter((check) => check.failed).length,
       total: own.length,
       playedBy: PLAYERS.filter((player) => own.some((check) => check.playedBy === player)),
     };
@@ -138,4 +142,86 @@ export function groupCounts(
 /** The report's state for the sidebar: signed once the client signed it; readiness itself comes with KO-1009. */
 export function reportStateOf(campaign: { readonly state: string } | null): ReportState {
   return campaign?.state === "signed" ? "signed" : "not_ready";
+}
+
+/** A group's state in `Parcours`: `Passé` once every check passed, `Échec` while one fails, else `En cours`. */
+export type GroupState = "passed" | "failed" | "running";
+
+export function groupStateOf(count: {
+  readonly passed: number;
+  readonly failed: number;
+  readonly total: number;
+}): GroupState {
+  if (count.failed > 0) return "failed";
+  return count.total > 0 && count.passed === count.total ? "passed" : "running";
+}
+
+/** The campaign's checks in all (`90 vérifications passées sur 96 · 1 échoue · 5 à jouer`). */
+export interface CheckTotals {
+  readonly passed: number;
+  readonly failed: number;
+  readonly toPlay: number;
+  readonly total: number;
+}
+
+export function totalsOf(checks: readonly CheckFact[]): CheckTotals {
+  const passed = checks.filter((check) => check.passed).length;
+  const failed = checks.filter((check) => check.failed).length;
+  return { passed, failed, toPlay: checks.length - passed - failed, total: checks.length };
+}
+
+/**
+ * Everything is played and nothing blocks (board FinRecettePret: `Tout est joué, aucune anomalie bloquante`): every check
+ * passed and no blocking defect is open. The report's own readiness adds the release notes (KO-1009).
+ */
+export function allPlayed(totals: CheckTotals, blockingOpen: number): boolean {
+  return totals.total > 0 && totals.passed === totals.total && blockingOpen === 0;
+}
+
+/** A feature's scenarios in a group's page: how many, passed, failed and left, and who plays them. */
+export interface FeatureCount {
+  readonly id: string;
+  readonly title: string;
+  readonly scenarios: number;
+  readonly passed: number;
+  readonly failed: number;
+  readonly toPlay: number;
+  readonly playedBy: Array<"ci" | "team">;
+}
+
+/**
+ * A group's features in the signed version's order (the features the campaign kept, else the scenarios' order), each
+ * with its scenarios counted; a feature with no scenario is left out.
+ */
+export function featureCounts(
+  features: readonly { readonly id: string; readonly title: string }[],
+  scenarios: readonly {
+    readonly featureId: string;
+    readonly playedBy: string;
+    readonly result: string;
+  }[],
+): FeatureCount[] {
+  const order = [
+    ...features.map((feature) => feature.id),
+    ...scenarios.map((scenario) => scenario.featureId),
+  ].filter((id, index, all) => all.indexOf(id) === index);
+  return order.flatMap((id) => {
+    const own = scenarios.filter((scenario) => scenario.featureId === id);
+    if (own.length === 0) return [];
+    const passed = own.filter((scenario) => scenario.result === "passed").length;
+    const failed = own.filter((scenario) => scenario.result === "failed").length;
+    return [
+      {
+        id,
+        title: features.find((feature) => feature.id === id)?.title ?? id,
+        scenarios: own.length,
+        passed,
+        failed,
+        toPlay: own.length - passed - failed,
+        playedBy: (["ci", "team"] as const).filter((player) =>
+          own.some((scenario) => scenario.playedBy === player),
+        ),
+      },
+    ];
+  });
 }

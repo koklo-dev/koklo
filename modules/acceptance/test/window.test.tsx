@@ -33,8 +33,12 @@ const BUILT: OverviewRead = {
   proposal: null,
   campaign: null,
   groups: [],
+  totals: { passed: 0, failed: 0, toPlay: 0, total: 0 },
+  trials: { toDo: 0 },
+  allPlayed: false,
+  client: null,
   run: null,
-  returns: { open: 0 },
+  returns: { open: 0, blocking: 0 },
   report: "not_ready",
   canManage: true,
 };
@@ -54,17 +58,25 @@ const OPEN: OverviewRead = {
     commit: "a3f9c21d0e4b",
   },
   groups: [
-    { id: "prestations", title: "Prestations", passed: 9, total: 9, playedBy: ["ci", "client"] },
+    {
+      id: "prestations",
+      title: "Prestations",
+      passed: 9,
+      failed: 0,
+      total: 9,
+      playedBy: ["ci", "client"],
+    },
     {
       id: "reservation",
       title: "Réservation d’un créneau",
       passed: 39,
+      failed: 0,
       total: 40,
       playedBy: ["ci", "client"],
     },
   ],
   run: null,
-  returns: { open: 2 },
+  returns: { open: 2, blocking: 1 },
 };
 
 function open(read: () => Promise<OverviewRead>, path = "/") {

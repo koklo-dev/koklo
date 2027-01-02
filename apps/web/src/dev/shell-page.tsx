@@ -26,7 +26,7 @@ import {
   demoOrganizationModules,
   deskWidgets,
 } from "./shell-demo.ts";
-import { acceptanceDemoOf, withDemoAcceptance } from "./shell-demo-acceptance.ts";
+import { acceptanceDemoAt, acceptanceDemoOf, withDemoAcceptance } from "./shell-demo-acceptance.ts";
 import { agentsDemoAt, agentsDemoOf, withDemoAgents } from "./shell-demo-agents.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
 import {
@@ -157,6 +157,10 @@ function TeamShellPage() {
           ...(open === "tickets" && ticketsDemoAt(ticketsDemoOf(query().get("tickets")))
             ? { at: ticketsDemoAt(ticketsDemoOf(query().get("tickets"))) ?? "/" }
             : {}),
+          // `&acceptance=group|feature` opens Acceptance on Rappels or F-016 (FinRecetteParcours, FinRecetteScenarios).
+          ...(open === "acceptance" && acceptanceDemoAt(acceptanceDemoOf(query().get("acceptance")))
+            ? { at: acceptanceDemoAt(acceptanceDemoOf(query().get("acceptance"))) ?? "/" }
+            : {}),
           // `&agents=fiche` opens the Agents app on Moussa's agent's sheet (FinAgentsFiche, KO-909).
           ...(open === "agents" && agentsDemoAt(agentsDemoOf(query().get("agents")))
             ? { at: agentsDemoAt(agentsDemoOf(query().get("agents"))) ?? "/" }
@@ -183,7 +187,8 @@ function TeamShellPage() {
   const ticketsDemo = ticketsDemoOf(query().get("tickets"));
   // `?open=agents` opens the Agents app on board FinAgents, `&agents=lea|fiche|pause|sombre` on its other boards (KO-909).
   const agentsOpen = query().get("open") === "agents";
-  // `?open=acceptance` opens the Acceptance app on `Campagne proposée`, `&acceptance=open` on campaign R-1 (KO-1001).
+  // `?open=acceptance` opens the Acceptance app on `Campagne proposée`, `&acceptance=open` on campaign R-1 (KO-1001),
+  // `&acceptance=ready|group|feature` on its other boards (KO-1004).
   const acceptanceOpen = query().get("open") === "acceptance";
   const acceptanceDemo = acceptanceDemoOf(query().get("acceptance"));
   const agentsDemo = agentsOpen ? agentsDemoOf(query().get("agents")) : null;
@@ -387,7 +392,7 @@ function TeamShellPage() {
       ? ("idea" as const)
       : versionsDemo === "sent"
         ? ("validation" as const)
-        : acceptanceOpen && acceptanceDemo === "open"
+        : acceptanceOpen && ["open", "ready", "group", "feature"].includes(acceptanceDemo)
           ? ("acceptance" as const)
           : versionsDemo === "all" ||
               query().get("spec") === "versions" ||

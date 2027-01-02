@@ -254,3 +254,32 @@ describe("the campaign's results over Postgres (KO-1003)", () => {
     });
   });
 });
+
+describe("the campaign's pages over Postgres (KO-1004)", () => {
+  it("reads a group's checks and a feature's scenarios with the criteria as signed, and finds them", async () => {
+    const { ok, call } = instance();
+    await built(ok);
+    await ok("acceptance.proposeCampaign", { versionId: "0.1.0" });
+    await ok("acceptance.open", FORM);
+    const overview = await ok("acceptance.overview", {});
+    const groupId = overview.groups[0].id;
+    const group = await ok("acceptance.group", { group: groupId });
+    expect(group).toMatchObject({
+      campaign: { key: "R-1", version: "0.1.0" },
+      group: { title: "Rappels", passed: 0, total: 4 },
+      features: [
+        { id: "F-001", title: "Recevoir un rappel par SMS", scenarios: 2 },
+        { id: "F-002", title: "Annuler depuis le rappel", scenarios: 1 },
+      ],
+      trials: [{ key: "E-01", state: "to_do" }],
+    });
+    const feature = await ok("acceptance.feature", { feature: "F-001" });
+    expect(feature.scenarios.map((scenario: Json) => [scenario.id, scenario.text])).toEqual([
+      ["TS-001-1", "La veille à 18 h."],
+      ["TS-001-2", "Un message clair."],
+    ]);
+    expect((await call("acceptance.feature", { feature: "F-009" })).status).toBe(404);
+    const found = await ok("acceptance.search", { query: "annuler" });
+    expect(found.items.map((item: Json) => item.path)).toEqual(["/feature/F-002"]);
+  });
+});

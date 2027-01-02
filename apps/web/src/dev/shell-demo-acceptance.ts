@@ -3,27 +3,116 @@ import type { ModuleHost } from "@koklo/shell";
 /**
  * The Acceptance module's read for /dev/shell (KO-1001): `?open=acceptance` opens its window on v0.1.0 built (its 14
  * tickets done) with no campaign yet, on `Campagne proposée` (KO-1002: Koklo's 84 scenarios and 12 trials for Marie,
- * the test version from the Technical deliverable; the demo saves no change and opens nothing); `&acceptance=open` once campaign R-1 is open on the test
- * environment (the sidebar of board FinRecette: its six groups, 2 returns open, the report not ready); `&acceptance=notbuilt`
- * while 3 tickets are still open; `&acceptance=none` before any version is signed; `loading` never answers; `failed`
- * cannot read.
+ * the test version from the Technical deliverable; the demo saves no change and opens nothing); `&acceptance=open` once
+ * campaign R-1 is open on the test environment (board FinRecette: its six groups, 90 checks passed out of 96, 5 trials
+ * of Marie to play and 1 blocking defect, KO-1004); `&acceptance=ready` once everything is played (FinRecettePret);
+ * `&acceptance=group` on Rappels' checks (FinRecetteParcours); `&acceptance=feature` on F-016's scenarios
+ * (FinRecetteScenarios); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
+ * signed; `loading` never answers; `failed` cannot read.
  */
-export type AcceptanceDemo = "proposed" | "open" | "notbuilt" | "none" | "loading" | "failed";
+export type AcceptanceDemo =
+  | "proposed"
+  | "open"
+  | "ready"
+  | "group"
+  | "feature"
+  | "notbuilt"
+  | "none"
+  | "loading"
+  | "failed";
 
-const DEMOS: readonly AcceptanceDemo[] = ["open", "notbuilt", "none", "loading", "failed"];
+const DEMOS: readonly AcceptanceDemo[] = [
+  "open",
+  "ready",
+  "group",
+  "feature",
+  "notbuilt",
+  "none",
+  "loading",
+  "failed",
+];
 
 export const acceptanceDemoOf = (value: string | null): AcceptanceDemo =>
   DEMOS.find((demo) => demo === value) ?? "proposed";
 
-/** The six groups of board FinRecette, with their checks passed out of all. */
+/** Where the window opens for a demo: a group's or a feature's page (boards FinRecetteParcours, FinRecetteScenarios). */
+export function acceptanceDemoAt(demo: AcceptanceDemo): string | undefined {
+  if (demo === "group") return "/group/rappels";
+  if (demo === "feature") return "/feature/F-016";
+  return undefined;
+}
+
+/** The six groups of board FinRecette, with their checks passed, failed, and in all. */
 const GROUPS = [
-  ["prestations", "Prestations", 9, 9],
-  ["reservation", "Réservation d’un créneau", 39, 40],
-  ["acompte", "Paiement de l’acompte", 15, 16],
-  ["rappels", "Rappels", 9, 11],
-  ["agenda", "Agenda du salon", 11, 12],
-  ["connexion", "Connexion de l’équipe du salon", 7, 8],
+  ["prestations", "Prestations", 9, 0, 9],
+  ["reservation", "Réservation d’un créneau", 39, 0, 40],
+  ["acompte", "Paiement de l’acompte", 15, 0, 16],
+  ["rappels", "Rappels", 9, 1, 11],
+  ["agenda", "Agenda du salon", 11, 0, 12],
+  ["connexion", "Connexion de l’équipe du salon", 7, 0, 8],
 ] as const;
+
+const CAMPAIGN = { key: "R-1", version: "0.1.0", state: "open", commit: "a3f9c21e5b7d" };
+
+/** `acceptance.group` for Rappels (board FinRecetteParcours): three features, all passed, and two trials of Marie. */
+function rappelsOf() {
+  const feature = (id: string, title: string, scenarios: number) => ({
+    id,
+    title,
+    scenarios,
+    passed: scenarios,
+    failed: 0,
+    toPlay: 0,
+    playedBy: ["ci"],
+  });
+  return {
+    campaign: CAMPAIGN,
+    group: {
+      id: "rappels",
+      title: "Rappels",
+      description: "Ce qui évite les rendez-vous oubliés.",
+      passed: 9,
+      total: 11,
+    },
+    features: [
+      feature("F-020", "Recevoir un rappel par SMS", 4),
+      feature("F-021", "Recevoir un rappel par e-mail", 2),
+      feature("F-022", "Ne plus recevoir de rappels", 3),
+    ],
+    trials: [
+      { key: "E-07", title: "Recevoir le rappel la veille", state: "returned", ticket: "TK-115" },
+      { key: "E-08", title: "Ne plus recevoir de rappels", state: "to_do", ticket: null },
+    ],
+    client: "Marie",
+  };
+}
+
+/** `acceptance.feature` for F-016 (board FinRecetteScenarios): its six scenarios, played by the CI on a3f9c21. */
+function depositOf() {
+  const texts = [
+    "Le montant de l’acompte s’affiche avant le paiement.",
+    "Le paiement passe par Stripe : aucune carte n’est enregistrée chez nous.",
+    "Sans paiement réussi, le créneau est libéré au bout de 10 minutes.",
+    "La cliente reçoit un reçu par e-mail.",
+    "Annulée plus de 24 h avant, la réservation est remboursée.",
+    "Le parcours marche aussi au clavier.",
+  ];
+  return {
+    campaign: CAMPAIGN,
+    group: { id: "acompte", title: "Paiement de l’acompte" },
+    feature: { id: "F-016", title: "Payer un acompte" },
+    scenarios: texts.map((text, index) => ({
+      id: `TS-016-${index + 1}`,
+      text,
+      playedBy: "ci",
+      result: "passed",
+      note: null,
+      returned: false,
+    })),
+    played: { at: "2027-02-25T09:00:00.000Z", commit: "a3f9c21e5b7d" },
+    canRecord: true,
+  };
+}
 
 /** Marie's twelve trials, two per group, as Koklo proposes them for the board's project. */
 const TRIALS = [
@@ -97,8 +186,12 @@ function overviewOf(demo: AcceptanceDemo) {
     proposal: { scenarios: 84, trials: TRIALS.length },
     campaign: null,
     groups: [],
+    totals: { passed: 0, failed: 0, toPlay: 0, total: 0 },
+    trials: { toDo: 0 },
+    allPlayed: false,
+    client: null,
     run: null,
-    returns: { open: 0 },
+    returns: { open: 0, blocking: 0 },
     report: "not_ready",
     canManage: true,
   };
@@ -106,7 +199,8 @@ function overviewOf(demo: AcceptanceDemo) {
   if (demo === "notbuilt") {
     return { ...base, built: false, proposal: null, tickets: { total: 14, done: 11 } };
   }
-  if (demo !== "open") return base;
+  if (demo === "proposed") return base;
+  const ready = demo === "ready";
   return {
     ...base,
     version: { number: "0.1.0", state: "acceptance" },
@@ -124,15 +218,24 @@ function overviewOf(demo: AcceptanceDemo) {
       repository: "atelier-lumiere/portail",
       commit: "a3f9c21e5b7d",
     },
-    groups: GROUPS.map(([id, title, passed, total]) => ({
+    groups: GROUPS.map(([id, title, passed, failed, total]) => ({
       id,
       title,
-      passed,
+      passed: ready ? total : passed,
+      failed: ready ? 0 : failed,
       total,
       playedBy: ["ci", "client"],
     })),
-    run: null,
-    returns: { open: 2 },
+    totals: ready
+      ? { passed: 96, failed: 0, toPlay: 0, total: 96 }
+      : { passed: 90, failed: 1, toPlay: 5, total: 96 },
+    trials: { toDo: ready ? 0 : 5 },
+    allPlayed: ready,
+    client: "Marie",
+    run: { commit: "a3f9c21e5b7d", at: "2027-02-25T09:00:00.000Z", total: 120, passed: 119 },
+    returns: ready ? { open: 0, blocking: 0 } : { open: 2, blocking: 1 },
+    // The report's readiness comes with KO-1009: the board's sidebar already says `prêt`.
+    report: ready ? "ready" : "not_ready",
   };
 }
 
@@ -143,6 +246,8 @@ export function withDemoAcceptance(host: ModuleHost, demo: AcceptanceDemo): Modu
     if (demo === "failed") return Promise.reject(new Error("The demo cannot read the acceptance."));
     if (operation === "acceptance.overview") return Promise.resolve(overviewOf(demo) as Output);
     if (operation === "acceptance.proposal") return Promise.resolve(proposalOf() as Output);
+    if (operation === "acceptance.group") return Promise.resolve(rappelsOf() as Output);
+    if (operation === "acceptance.feature") return Promise.resolve(depositOf() as Output);
     // Editing the trials and opening the campaign are not played in the demo: the board's state stays as it is.
     return Promise.reject(new Error("The demo changes no campaign."));
   };
