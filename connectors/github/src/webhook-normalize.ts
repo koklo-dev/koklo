@@ -1,19 +1,30 @@
 import {
+  type CheckWebhook,
   INSTALLATION_WEBHOOK_ACTIONS,
   type InstallationWebhook,
   type InstallationWebhookAction,
   type NormalizedWebhook,
   type OtherWebhook,
+  type PullRequestReviewWebhook,
+  type PullRequestWebhook,
   type PushWebhook,
   WEBHOOK_EVENTS,
+  WEBHOOK_REVIEW_STATES,
   type WebhookAccount,
+  type WebhookActor,
   type WebhookEventName,
+  type WebhookRepository,
+  type WebhookReviewState,
 } from "@koklo/domain";
 
 const EVENT_NAME_MAX = 64;
 /** Maximum length of `ref`: it enters the worker's queue key `push:<repository>:<ref>`. */
 const REF_MAX = 255;
 const BRANCH_PREFIX = "refs/heads/";
+/** Longest title, name or login kept from a pull request or a check (GitHub's own limits are lower or close). */
+const TEXT_MAX = 256;
+/** At most this many pull requests linked to one check are kept. */
+const LINKED_PULLS_MAX = 20;
 const SHA_PATTERN = /^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/;
 
 export type InvalidWebhookPayloadReason = "unsupported_event" | "malformed_payload";
@@ -159,9 +170,163 @@ function normalizeOther(event: OtherWebhook["event"], deliveryId: string, body: 
   };
 }
 
+/** A printable text of at most `TEXT_MAX` characters, otherwise `undefined`. */
+function textOf(source: Rec, key: string): string | undefined {
+  const value = field(source, key);
+  return isPrintable(value) && value.length <= TEXT_MAX ? value : undefined;
+}
+
+function envelopeOf(body: Rec) {
+  const action = field(body, "action");
+  return {
+    action: typeof action === "string" ? action.slice(0, EVENT_NAME_MAX) : null,
+    installationId: idOf(field(child(body, "installation") ?? {}, "id")) ?? null,
+  };
+}
+
+function repositoryOf(body: Rec): WebhookRepository | undefined {
+  const repository = child(body, "repository");
+  if (repository === undefined) return undefined;
+  const id = idOf(field(repository, "id"));
+  const fullName = textOf(repository, "full_name");
+  return id === undefined || fullName === undefined || !fullName.includes("/")
+    ? undefined
+    : { id, fullName };
+}
+
+/** A person, or a bot or an app: GitHub types bots `Bot`, and their logins end with `[bot]`. */
+function actorOf(user: Rec | undefined): WebhookActor | undefined {
+  if (user === undefined) return undefined;
+  const login = textOf(user, "login");
+  if (login === undefined) return undefined;
+  return { login, bot: field(user, "type") === "Bot" || login.endsWith("[bot]") };
+}
+
+function positiveOf(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+}
+
+function pullOf(pull: Rec | undefined) {
+  if (pull === undefined) return undefined;
+  const number = positiveOf(field(pull, "number"));
+  const title = textOf(pull, "title");
+  const head = child(pull, "head") ?? {};
+  const headBranch = textOf(head, "ref");
+  const headSha = shaOf(head, "sha");
+  const base = textOf(child(pull, "base") ?? {}, "ref");
+  if (
+    number === undefined ||
+    title === undefined ||
+    headBranch === undefined ||
+    headSha === undefined ||
+    base === undefined
+  ) {
+    return undefined;
+  }
+  return { number, title, headBranch, headSha, base };
+}
+
+function normalizePullRequest(deliveryId: string, body: Rec): PullRequestWebhook | undefined {
+  const repository = repositoryOf(body);
+  const pull = child(body, "pull_request");
+  const facts = pullOf(pull);
+  const state = field(pull ?? {}, "state");
+  if (repository === undefined || facts === undefined || (state !== "open" && state !== "closed")) {
+    return undefined;
+  }
+  return {
+    event: "pull_request",
+    deliveryId,
+    ...envelopeOf(body),
+    repository,
+    pullRequest: {
+      ...facts,
+      state,
+      merged: boolOf(pull ?? {}, "merged") === true,
+      author: actorOf(child(pull ?? {}, "user")) ?? null,
+    },
+  };
+}
+
+function normalizeReview(deliveryId: string, body: Rec): PullRequestReviewWebhook | undefined {
+  const repository = repositoryOf(body);
+  const facts = pullOf(child(body, "pull_request"));
+  const review = child(body, "review");
+  const state =
+    typeof field(review ?? {}, "state") === "string"
+      ? String(field(review ?? {}, "state")).toLowerCase()
+      : undefined;
+  const reviewer = actorOf(child(review ?? {}, "user"));
+  if (
+    repository === undefined ||
+    facts === undefined ||
+    reviewer === undefined ||
+    !(WEBHOOK_REVIEW_STATES as readonly string[]).includes(state ?? "")
+  ) {
+    return undefined;
+  }
+  // A review left through a GitHub App is an app's, whoever installed it.
+  const viaApp = child(review ?? {}, "performed_via_github_app") !== undefined;
+  return {
+    event: "pull_request_review",
+    deliveryId,
+    ...envelopeOf(body),
+    repository,
+    pullRequest: { number: facts.number, title: facts.title, headBranch: facts.headBranch },
+    review: {
+      state: state as WebhookReviewState,
+      reviewer: viaApp ? { ...reviewer, bot: true } : reviewer,
+      commitSha: shaOf(review ?? {}, "commit_id") ?? null,
+    },
+  };
+}
+
+function normalizeCheck(
+  event: CheckWebhook["event"],
+  deliveryId: string,
+  body: Rec,
+): CheckWebhook | undefined {
+  const repository = repositoryOf(body);
+  const check = child(body, event);
+  if (repository === undefined || check === undefined) return undefined;
+  const app = child(check, "app") ?? {};
+  const appName = textOf(app, "slug") ?? textOf(app, "name") ?? null;
+  // A suite has no name of its own: it is its app's.
+  const name = event === "check_run" ? textOf(check, "name") : (textOf(app, "name") ?? appName);
+  const headSha = shaOf(check, "head_sha");
+  const status = textOf(check, "status");
+  const conclusion = field(check, "conclusion");
+  if (name === undefined || name === null || headSha === undefined || status === undefined) {
+    return undefined;
+  }
+  const pulls = field(check, "pull_requests");
+  const pullRequests = Array.isArray(pulls)
+    ? pulls
+        .flatMap((pull: unknown) => {
+          const number = isRecord(pull) ? positiveOf(field(pull, "number")) : undefined;
+          return number === undefined ? [] : [number];
+        })
+        .slice(0, LINKED_PULLS_MAX)
+    : [];
+  return {
+    event,
+    deliveryId,
+    ...envelopeOf(body),
+    repository,
+    check: {
+      name,
+      headSha,
+      status,
+      conclusion: isPrintable(conclusion) && conclusion.length <= TEXT_MAX ? conclusion : null,
+      app: appName,
+    },
+    pullRequests,
+  };
+}
+
 /**
  * Reduces a GitHub webhook payload to the contract's fields (`NormalizedWebhook`), without any
- * personal data. Throws `InvalidWebhookPayloadError` for an unhandled event or an invalid
+ * personal data beyond a GitHub login (the author or reviewer of a pull request, KO-907). Throws `InvalidWebhookPayloadError` for an unhandled event or an invalid
  * shape. The received payload is never modified.
  */
 export function normalizeWebhook(
@@ -179,5 +344,10 @@ export function normalizeWebhook(
   if (deliveryId === "" || !isRecord(payload)) return fail();
   if (name === "push") return normalizePush(deliveryId, payload) ?? fail();
   if (name === "installation") return normalizeInstallation(deliveryId, payload) ?? fail();
+  if (name === "pull_request") return normalizePullRequest(deliveryId, payload) ?? fail();
+  if (name === "pull_request_review") return normalizeReview(deliveryId, payload) ?? fail();
+  if (name === "check_run" || name === "check_suite") {
+    return normalizeCheck(name, deliveryId, payload) ?? fail();
+  }
   return normalizeOther(name, deliveryId, payload);
 }

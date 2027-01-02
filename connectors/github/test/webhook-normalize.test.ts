@@ -2,11 +2,14 @@ import { WEBHOOK_EVENTS } from "@koklo/domain";
 import { describe, expect, it } from "vitest";
 import { InvalidWebhookPayloadError, normalizeWebhook } from "../src/index.ts";
 import {
+  checkPayload,
   DELIVERY_ID,
   installationPayload,
   otherPayload,
   PERSONAL,
+  pullRequestPayload,
   pushPayload,
+  reviewPayload,
   SHA_AFTER,
   SHA_BEFORE,
 } from "./support/webhook-payloads.ts";
@@ -148,11 +151,7 @@ describe("TK-45a installation", () => {
 });
 
 describe("TK-45a other events: minimal envelope without a body", () => {
-  const others = WEBHOOK_EVENTS.filter((e) => e !== "push" && e !== "installation");
-
-  it("covers the six other stored events", () => {
-    expect(others).toHaveLength(6);
-  });
+  const others = ["workflow_run", "deployment_status"] as const;
 
   it.each(others)(
     "%s: { event, deliveryId, action, installationId, repositoryId } only",
@@ -168,14 +167,108 @@ describe("TK-45a other events: minimal envelope without a body", () => {
   );
 
   it("missing action, installation and repository give null", () => {
-    expect(normalize("check_run", { check_run: { id: 1 } })).toEqual({
-      event: "check_run",
+    expect(normalize("deployment_status", { deployment_status: { id: 1 } })).toEqual({
+      event: "deployment_status",
       deliveryId: DELIVERY_ID,
       action: null,
       installationId: null,
       repositoryId: null,
     });
     expect(normalize("workflow_run", otherPayload(null))).toMatchObject({ action: null });
+  });
+});
+
+describe("KO-907 pull requests, reviews and checks", () => {
+  const repository = { id: "9001", fullName: "acme/specs" };
+
+  it("a pull request: number, title, head branch and commit, base, state, merged, author's login", () => {
+    expect(normalize("pull_request", pullRequestPayload())).toEqual({
+      event: "pull_request",
+      deliveryId: DELIVERY_ID,
+      action: "opened",
+      installationId: "4242",
+      repository,
+      pullRequest: {
+        number: 42,
+        title: "Payer l’acompte (TK-110)",
+        headBranch: "tk-110-acompte",
+        headSha: SHA_AFTER,
+        base: "develop",
+        state: "open",
+        merged: false,
+        author: { login: "moussa-k", bot: false },
+      },
+    });
+  });
+
+  it("a merged pull request, and one opened by a bot", () => {
+    const merged = normalize(
+      "pull_request",
+      pullRequestPayload("closed", { state: "closed", merged: true }),
+    );
+    expect(merged).toMatchObject({ pullRequest: { state: "closed", merged: true } });
+    const bot = normalize(
+      "pull_request",
+      pullRequestPayload("opened", { user: { login: "dependabot[bot]", type: "Bot" } }),
+    );
+    expect(bot).toMatchObject({ pullRequest: { author: { login: "dependabot[bot]", bot: true } } });
+  });
+
+  it("a pull request without a head commit or a state is malformed", () => {
+    expect(
+      malformed("pull_request", pullRequestPayload("opened", { head: { ref: "x" } })),
+    ).toBeInstanceOf(InvalidWebhookPayloadError);
+    expect(
+      malformed("pull_request", pullRequestPayload("opened", { state: "draft" })),
+    ).toBeInstanceOf(InvalidWebhookPayloadError);
+    expect(malformed("pull_request", otherPayload())).toBeInstanceOf(InvalidWebhookPayloadError);
+  });
+
+  it("a review: its state in lower case, the reviewer's login, whether a bot or an app left it", () => {
+    expect(normalize("pull_request_review", reviewPayload())).toEqual({
+      event: "pull_request_review",
+      deliveryId: DELIVERY_ID,
+      action: "submitted",
+      installationId: "4242",
+      repository,
+      pullRequest: { number: 42, title: "Payer l’acompte (TK-110)", headBranch: "tk-110-acompte" },
+      review: { state: "approved", reviewer: { login: "awa", bot: false }, commitSha: SHA_AFTER },
+    });
+    const app = normalize(
+      "pull_request_review",
+      reviewPayload({ performed_via_github_app: { slug: "reviewer-app" } }),
+    );
+    expect(app).toMatchObject({ review: { reviewer: { login: "awa", bot: true } } });
+    expect(malformed("pull_request_review", reviewPayload({ state: "weird" }))).toBeInstanceOf(
+      InvalidWebhookPayloadError,
+    );
+  });
+
+  it("a check run and a check suite: name, head commit, status, conclusion, app, linked pull requests", () => {
+    expect(normalize("check_run", checkPayload("check_run"))).toEqual({
+      event: "check_run",
+      deliveryId: DELIVERY_ID,
+      action: "completed",
+      installationId: "4242",
+      repository,
+      check: {
+        name: "test",
+        headSha: SHA_AFTER,
+        status: "completed",
+        conclusion: "success",
+        app: "github-actions",
+      },
+      pullRequests: [42],
+    });
+    expect(
+      normalize("check_suite", checkPayload("check_suite", { conclusion: null })),
+    ).toMatchObject({
+      event: "check_suite",
+      check: { name: "GitHub Actions", conclusion: null },
+    });
+    expect(malformed("check_run", { check_run: { id: 1 } })).toBeInstanceOf(
+      InvalidWebhookPayloadError,
+    );
   });
 });
 
@@ -343,9 +436,22 @@ describe("TK-45a unexpected fields ignored, huge payloads, no personal data", ()
   });
 
   it("no personal field in the other events", () => {
-    const text = JSON.stringify(normalize("pull_request", otherPayload()));
+    const text = JSON.stringify(normalize("workflow_run", otherPayload()));
     for (const value of PERSONAL_VALUES) expect(text).not.toContain(value);
     expect(text).not.toContain("SENTINEL");
+  });
+
+  it("KO-907: no body, email, avatar or commit in pull requests, reviews and checks, only logins", () => {
+    for (const text of [
+      JSON.stringify(normalize("pull_request", pullRequestPayload())),
+      JSON.stringify(normalize("pull_request_review", reviewPayload())),
+      JSON.stringify(normalize("check_run", checkPayload("check_run"))),
+      JSON.stringify(normalize("check_suite", checkPayload("check_suite"))),
+    ]) {
+      for (const value of PERSONAL_VALUES) expect(text).not.toContain(value);
+      expect(text).not.toContain("SENTINEL");
+      expect(text).not.toMatch(/email|avatar|body|message/i);
+    }
   });
 
   it("unknown fields at every level have no effect on the result", () => {

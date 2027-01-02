@@ -105,3 +105,75 @@ export function otherPayload(action: string | null = "opened"): Record<string, u
     installation: { id: 4242 },
   };
 }
+
+/** KO-907: a pull request opened on a ticket's branch, with what GitHub sends besides (body, emails, avatars). */
+export function pullRequestPayload(
+  action = "opened",
+  pull: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    action,
+    number: 42,
+    pull_request: {
+      id: 1,
+      number: 42,
+      state: "open",
+      merged: false,
+      title: "Payer l’acompte (TK-110)",
+      body: "PR body SENTINEL",
+      user: {
+        login: "moussa-k",
+        type: "User",
+        email: PERSONAL.authorEmail,
+        avatar_url: PERSONAL.avatar,
+      },
+      head: { sha: SHA_AFTER, ref: "tk-110-acompte", label: "acme:tk-110-acompte" },
+      base: { sha: SHA_BEFORE, ref: "develop" },
+      ...pull,
+    },
+    repository,
+    sender: { login: PERSONAL.senderLogin, id: 424242 },
+    installation: { id: 4242 },
+  };
+}
+
+/** KO-907: a review of pull request #42. */
+export function reviewPayload(review: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ...pullRequestPayload("submitted"),
+    action: "submitted",
+    review: {
+      id: 7,
+      state: "APPROVED",
+      body: "Looks good SENTINEL",
+      commit_id: SHA_AFTER,
+      user: { login: "awa", type: "User", email: PERSONAL.authorEmail },
+      ...review,
+    },
+  };
+}
+
+/** KO-907: a check run (or suite) on the pull request's head commit. */
+export function checkPayload(
+  event: "check_run" | "check_suite",
+  check: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    action: "completed",
+    [event]: {
+      id: 9,
+      ...(event === "check_run" ? { name: "test" } : {}),
+      head_sha: SHA_AFTER,
+      status: "completed",
+      conclusion: "success",
+      output: { title: "SENTINEL", summary: "SENTINEL" },
+      app: { slug: "github-actions", name: "GitHub Actions" },
+      pull_requests: [{ number: 42, url: "https://github.example.invalid/x" }],
+      head_commit: { message: PERSONAL.message, author: { email: PERSONAL.authorEmail } },
+      ...check,
+    },
+    repository,
+    sender: { login: PERSONAL.senderLogin, id: 424242 },
+    installation: { id: 4242 },
+  };
+}
