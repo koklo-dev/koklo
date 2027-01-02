@@ -805,12 +805,17 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
-  /** FinTicketsDecoupage: v0.1.0 signed, not broken down yet; the sidebar holds only the breakdown (KO-901). */
+  /**
+   * FinTicketsDecoupage: v0.1.0 signed, not broken down yet; the sidebar holds only the breakdown (KO-901), the page
+   * Koklo's 14 tickets in 2 sprints, 10 a page (KO-902).
+   */
   ticketsDecoupage: {
     path: "/dev/shell?open=tickets",
     ready: async (page) => {
       await page.getByRole("heading", { name: "Découper v0.1.0 en tickets" }).waitFor();
       await page.getByRole("button", { name: /Découpage proposé/ }).waitFor();
+      await page.getByRole("button", { name: "Créer les 14 tickets" }).waitFor();
+      await page.getByText("1–10 sur 14").waitFor();
       await parkPointer(page);
     },
   },
