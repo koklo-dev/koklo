@@ -878,6 +878,24 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinTicketsSession: TK-110's page on `Session`, Moussa's Claude Code acting with his rights and its five steps from
+   * reading the brief to the pull request (KO-906).
+   */
+  ticketsSession: {
+    path: "/dev/shell?open=tickets&tickets=ticket",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Payer l’acompte", exact: true }).waitFor();
+    },
+    steps: async (page) => {
+      await page.getByRole("tab", { name: "Session" }).click();
+      await page.getByText("A ouvert la pull request #42 et demandé une relecture").waitFor();
+      await page.getByText("Agent de Moussa · Claude Code, branché par MCP").waitFor();
+      // The board draws the page at rest, not the focus the click left.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
   /** FinParToutes: v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later (KO-601). */
   versionsAll: {
     path: "/dev/shell?open=versions&versions=all",
