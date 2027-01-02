@@ -13,7 +13,7 @@ export const PAGE: CSSProperties = {
 export const HEAD: CSSProperties = { display: "flex", flexDirection: "column", gap: 6 };
 export const H1: CSSProperties = {
   margin: 0,
-  fontSize: 32,
+  fontSize: 28,
   fontWeight: 600,
   letterSpacing: "-0.02em",
 };
