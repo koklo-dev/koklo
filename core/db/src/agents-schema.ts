@@ -14,6 +14,10 @@ import { coreSpaces } from "./access-schema.ts";
 import { organizations, users } from "./auth-schema.ts";
 import { projects } from "./schema.ts";
 
+/** The products an agent token is for (KO-909); `other` for any agent Koklo does not name. */
+export const AGENT_CLIENTS = ["claude-code", "codex", "cursor", "other"] as const;
+export type AgentClient = (typeof AGENT_CLIENTS)[number];
+
 /**
  * Personal agent tokens (KO-004): a local agent (Claude Code, Codex, Cursor) connects to the MCP door with one. A token
  * acts for its person in one organization, with that person's permissions and never more, optionally in one space
@@ -37,11 +41,25 @@ export const coreAgentTokens = pgTable(
     tokenHash: text("token_hash").notNull().unique(),
     /** The first characters of the token, to recognize it in a list without revealing it. */
     tokenPrefix: text("token_prefix").notNull(),
+    /** The agent's product (KO-909): `claude-code`, `codex`, `cursor` or `other`. */
+    client: text("client", { enum: AGENT_CLIENTS }).notNull().default("other"),
+    /** The machine it runs on, as its person names it ("MacBook Pro de Moussa"); null when not told. */
+    machine: text("machine"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Paused (KO-909): the MCP door refuses the token until it is resumed; its rights and history stay. */
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
+    /** Who paused it: its person, or the organization's Owner or Admin. Erasing her keeps the pause, without her. */
+    pausedBy: text("paused_by").references(() => users.id, { onDelete: "set null" }),
   },
-  (t) => [index("core_agent_tokens_org_user_idx").on(t.organizationId, t.userId)],
+  (t) => [
+    index("core_agent_tokens_org_user_idx").on(t.organizationId, t.userId),
+    check(
+      "core_agent_tokens_client_check",
+      sql`${t.client} in ('claude-code', 'codex', 'cursor', 'other')`,
+    ),
+  ],
 );
 
 export const CONFIRMATION_STATUSES = ["pending", "approved", "denied", "done", "failed"] as const;
