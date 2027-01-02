@@ -1,4 +1,7 @@
 /// <reference lib="dom" />
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { answerOf, connect, DesignError, projectOf } from "./design-pull.ts";
 import type { RelayConfig } from "./relay.ts";
@@ -268,17 +271,38 @@ interface PlaywrightPage {
 }
 
 /**
+ * Where Playwright is looked for: the repository the command runs in first (its `node_modules`, as a bare `import`
+ * would resolve from the CLI's own folder, not the person's repository: KO-913), then beside the CLI.
+ */
+export function playwrightCandidates(cwd = process.cwd()): string[] {
+  const fromRepository = createRequire(join(cwd, "package.json"));
+  const candidates: string[] = [];
+  for (const name of ["playwright", "playwright-core", "@playwright/test"]) {
+    try {
+      candidates.push(pathToFileURL(fromRepository.resolve(name)).href);
+    } catch {
+      // Not in the repository.
+    }
+  }
+  return [...candidates, "playwright", "playwright-core", "@playwright/test"];
+}
+
+/**
  * Playwright's Chromium, loaded when the command runs: the CLI does not ship a browser, the repository's CI already
  * has one (`pnpm exec playwright install chromium`).
  */
 export async function playwrightBrowser(): Promise<ScreenBrowser> {
-  const names = ["playwright", "playwright-core", "@playwright/test"];
   let chromium:
     | { launch(): Promise<{ newPage(): Promise<PlaywrightPage>; close(): Promise<void> }> }
     | undefined;
-  for (const name of names) {
+  for (const name of playwrightCandidates()) {
     try {
-      chromium = ((await import(name)) as { chromium: typeof chromium }).chromium;
+      // A CommonJS file imported by its path gives its exports as `default` only.
+      const loaded = (await import(name)) as {
+        chromium?: typeof chromium;
+        default?: { chromium?: typeof chromium };
+      };
+      chromium = loaded.chromium ?? loaded.default?.chromium;
       if (chromium) break;
     } catch {
       // The next one.

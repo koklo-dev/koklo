@@ -1,9 +1,11 @@
+import { fileURLToPath } from "node:url";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DesignError } from "../src/design-pull.ts";
 import {
   CAPTURE_MAX_BYTES,
   type KeyBox,
+  playwrightCandidates,
   pushScreenWith,
   readKeyBoxes,
   type ScreenBrowser,
@@ -173,6 +175,16 @@ describe("koklo tickets screen push", () => {
     expect(
       screenPushReport({ ...PUSHED, passed: true, check: null, supports: [] } as never),
     ).toContain("No open pull request yet");
+  });
+});
+
+describe("where Playwright is looked for (KO-913)", () => {
+  it("in the repository the command runs in first, then beside the command line", () => {
+    const e2e = fileURLToPath(new URL("../../../e2e", import.meta.url));
+    const candidates = playwrightCandidates(e2e);
+    // The e2e folder reaches Playwright: resolved to a file there.
+    expect(candidates[0]).toMatch(/^file:.*playwright/);
+    expect(candidates.slice(-3)).toEqual(["playwright", "playwright-core", "@playwright/test"]);
   });
 });
 
