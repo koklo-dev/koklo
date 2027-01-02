@@ -226,6 +226,19 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
     expect(isModuleEnabled("architecture", ["framing"])).toBe(false);
     expect(isModuleEnabled("architecture", ["framing", "architecture"])).toBe(true);
   });
+
+  it("turns Tickets on with the Versions and the Design it breaks down (KO-901)", () => {
+    expect(previewModulesOf("framing,versions,design,tickets")).toEqual([
+      "framing",
+      "versions",
+      "design",
+      "tickets",
+    ]);
+    expect(() => previewModulesOf("framing,design,tickets")).toThrow(/"tickets" needs "versions"/);
+    expect(() => previewModulesOf("framing,versions,tickets")).toThrow(/"tickets" needs "design"/);
+    expect(isModuleEnabled("tickets", ["framing", "versions", "design"])).toBe(false);
+    expect(isModuleEnabled("tickets", ["framing", "versions", "design", "tickets"])).toBe(true);
+  });
 });
 
 describe("isSignable and nextAbove (KO-605)", () => {
