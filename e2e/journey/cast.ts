@@ -62,3 +62,9 @@ export const MOCKUPS_CAST: Cast = FRAMING_CAST;
 
 /** The cast of the deliverables journey (`deliverables.spec.ts`, KO-1312), which runs on its own database too. */
 export const DELIVERABLES_CAST: Cast = FRAMING_CAST;
+
+/** The cast of the tickets journey (`tickets.spec.ts`, KO-913), which runs on its own database too. */
+export const TICKETS_CAST: Cast = FRAMING_CAST;
+
+/** The developer of the tickets journey, whose coding agent takes a ticket (KO-913). */
+export const MOUSSA = { email: "moussa@atelier-lumiere.test", name: "Moussa Keita" } as const;

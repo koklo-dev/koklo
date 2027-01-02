@@ -21,6 +21,8 @@ const FOLDERS = [
   "modules/mockups/src/messages",
   "modules/data/src/messages",
   "modules/technical/src/messages",
+  "modules/tickets/src/messages",
+  "modules/agents/src/messages",
   "core/shell/src/messages",
   "core/kit/src/messages",
 ];
