@@ -897,8 +897,8 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     },
   },
   /**
-   * FinTicketsPR: TK-110's page on `Pull request`, #42 opened by Moussa's agent and its five checks, the screen's
-   * waiting for KO-908 (KO-907).
+   * FinTicketsPR: TK-110's page on `Pull request`, #42 opened by Moussa's agent and its five checks, the built S-06
+   * 1 px off (KO-907, KO-908).
    */
   ticketsPullRequest: {
     path: "/dev/shell?open=tickets&tickets=ticket",
@@ -911,6 +911,39 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await page.getByText("Awa ou Karim, sur GitHub").waitFor();
       // The board draws the page at rest, not the focus the click left.
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
+  /**
+   * FinTicketsEcart: TK-112's page on `Pull request`, #44 blocked by the built S-04 drifting 6 px, `Comparer avec
+   * l’écran validé` instead of GitHub, the review after the fix (KO-908).
+   */
+  ticketsEcart: {
+    path: "/dev/shell?open=tickets&tickets=ecart",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Choisir son créneau", exact: true }).waitFor();
+    },
+    steps: async (page) => {
+      await page.getByRole("tab", { name: "Pull request" }).click();
+      await page.getByText("#44 · Choisir son créneau (TK-112)").waitFor();
+      await page.getByRole("button", { name: "Comparer avec l’écran validé" }).waitFor();
+      // The board draws the page at rest, not the focus the click left.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
+  /**
+   * FinTicketsComparer: TK-112's comparison, side by side on the desktop, the capture framed red with `6 px` beside
+   * `Continuer`, and the banner asking the fix of the agent (KO-908).
+   */
+  ticketsComparer: {
+    path: "/dev/shell?open=tickets&tickets=comparer",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Comparer avec l’écran validé" }).waitFor();
+      await page.getByText("Écran validé par Marie le 8 févr.").waitFor();
+      await page.locator("iframe[title='Maquette validée, Ordinateur']").waitFor();
+      await page.getByRole("img", { name: "Capture de l’écran construit, Ordinateur" }).waitFor();
+      await page.getByRole("button", { name: "Demander la correction à l’agent" }).waitFor();
       await parkPointer(page);
     },
   },
