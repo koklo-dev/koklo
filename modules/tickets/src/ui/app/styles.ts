@@ -72,3 +72,5 @@ export const ROW: CSSProperties = { display: "block", lineHeight: "18.5px" };
 /** The 14 px cells and the headers sit half a pixel to a pixel higher than their line puts them on the board. */
 export const RAISED: CSSProperties = { position: "relative", insetBlockStart: -0.5 };
 export const HEADER: CSSProperties = { position: "relative", insetBlockStart: -1 };
+/** A section's heading on the Sprints page (board FinTickets): `À regarder maintenant`, `Sprints`. */
+export const SECTION_TITLE: CSSProperties = { margin: 0, fontSize: 17, fontWeight: 600 };

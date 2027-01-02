@@ -3,7 +3,7 @@ import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "../db/tables.
 import { followedVersion, sprintCounts, type VersionFact } from "../domain/tickets.ts";
 
 /** A version of the project (`0.2.0`, or `v0.2.0`). */
-const VersionNumber = z
+export const VersionNumber = z
   .string()
   .regex(/^v?\d+\.\d+\.\d+$/)
   .transform((value) => value.replace(/^v/, ""));

@@ -49,9 +49,22 @@ const BUILT: OverviewRead = {
   canManage: true,
 };
 
+/** `tickets.sprints` of board FinTickets, nothing waiting (KO-903 checks the page itself). */
+const SPRINTS = {
+  version: BUILT.version,
+  signedAt: null,
+  tickets: BUILT.tickets,
+  sprints: BUILT.sprints.map((sprint) => ({ ...sprint, state: "in_progress" })),
+  waiting: [],
+};
+
 function open(read: () => Promise<OverviewRead>, path = "/", shared = true) {
   const call = vi.fn((operation: string) =>
-    operation === "tickets.overview" ? read() : Promise.reject(new Error()),
+    operation === "tickets.overview"
+      ? read()
+      : operation === "tickets.sprints"
+        ? Promise.resolve(SPRINTS)
+        : Promise.reject(new Error()),
   );
   const navigate = vi.fn();
   current = {
@@ -103,7 +116,7 @@ describe("the Tickets window (KO-901)", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Tickets de v0.1.0" }),
     ).toBeTruthy();
-    expect(screen.getByText("14 tickets en 2 sprints · 9 terminés")).toBeTruthy();
+    expect(await screen.findByText("14 tickets en 2 sprints · 9 terminés")).toBeTruthy();
     const version = screen.getByRole("list", { name: "v0.1.0" });
     const sprints = within(version).getByRole("button", { name: /^Sprints/ });
     expect(sprints.textContent).toBe("view_columnSprints2");
@@ -165,7 +178,7 @@ describe("the Tickets window (KO-901)", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Tickets de v0.1.0" }),
     ).toBeTruthy();
-    expect(failed.call).toHaveBeenCalledTimes(2);
+    expect(failed.call.mock.calls.filter(([id]) => id === "tickets.overview")).toHaveLength(2);
     cleanup();
     open(() => Promise.reject({ key: "kit.error.forbidden" }));
     expect(
