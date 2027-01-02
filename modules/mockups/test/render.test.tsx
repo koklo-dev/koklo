@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { addCalendarDays, calendarDateIn, zonedInstant } from "@koklo/kit/time";
 import type { ModuleHost } from "@koklo/shell";
 import { FormatProvider, FRAME_CSP, FRAME_SANDBOX, PROBE_SANDBOX } from "@koklo/ui";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -564,7 +565,8 @@ describe("Marie's pinned words in the Avis tab (KO-809, board FinMaquettesAvis)"
         element: "cta",
         point: null,
         text: "Pourquoi pas « Choisir ce créneau » sur le bouton ?",
-        at: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+        // Yesterday at noon, so the thread reads "hier" whatever the hour the test runs.
+        at: yesterdayNoon(),
         author: "Marie Lefèvre",
         mine: false,
         current: true,
@@ -596,6 +598,15 @@ describe("Marie's pinned words in the Avis tab (KO-809, board FinMaquettesAvis)"
       },
     ],
   });
+
+  function yesterdayNoon(): string {
+    const today = calendarDateIn(new Date(), "Africa/Lome");
+    return zonedInstant(
+      addCalendarDays(today, -1),
+      { hour: 12, minute: 0 },
+      "Africa/Lome",
+    ).toISOString();
+  }
 
   it("numbers pin 1 on the button, selects its thread, answers it and resolves it", async () => {
     const reply = vi.fn(() => ({ id: WORD, at: new Date().toISOString(), screen: "S-05" }));
