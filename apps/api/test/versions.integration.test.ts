@@ -265,6 +265,7 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
       "technical",
       "architecture",
       "tickets",
+      "agents",
     ];
     const shipped = installedModules.filter((m) => !preview.includes(m.id));
     const all = [...shipped, ...preview.map(module)];

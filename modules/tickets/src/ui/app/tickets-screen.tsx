@@ -95,8 +95,8 @@ export function pageOf(path: string, data: OverviewRead): Page {
 /**
  * The sidebar (boards FinTickets, FinTicketsDecoupage): the version's number, then "Sprints" with their count and one
  * line per sprint with its tickets done out of all, then `Équipe` › `Agents` with those at work; before the version is
- * broken down, only `Découpage proposé` with the tickets Koklo proposed. A sprint's line opens its board (KO-904); the
- * Agents app comes with KO-909: until then its line opens nothing.
+ * broken down, only `Découpage proposé` with the tickets Koklo proposed. A sprint's line opens its board (KO-904);
+ * `Agents` opens the Agents app (KO-909) where it is on, else it opens nothing.
  */
 function TicketsSidebar({
   data,
