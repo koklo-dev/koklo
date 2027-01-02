@@ -800,6 +800,26 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
         .click();
       await page.getByRole("heading", { name: "Signée par Marie le 9 févr." }).waitFor();
       await page.getByText("spec-v0.1.0", { exact: true }).waitFor();
+      // The Tickets app is on and v0.1.0 has no tickets yet (KO-901).
+      await page.getByRole("button", { name: "Générer les tickets" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinTicketsDecoupage: v0.1.0 signed, not broken down yet; the sidebar holds only the breakdown (KO-901). */
+  ticketsDecoupage: {
+    path: "/dev/shell?open=tickets",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Découper v0.1.0 en tickets" }).waitFor();
+      await page.getByRole("button", { name: /Découpage proposé/ }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinTickets: v0.1.0's 14 tickets in 2 sprints, 2 agents at work (KO-901; the page's content is KO-903's). */
+  ticketsSprints: {
+    path: "/dev/shell?open=tickets&tickets=sprints",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Tickets de v0.1.0" }).waitFor();
+      await page.getByRole("button", { name: /Agents/ }).waitFor();
       await parkPointer(page);
     },
   },
