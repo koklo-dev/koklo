@@ -489,7 +489,7 @@ the criteria counts, the scenarios' line (it wraps elsewhere) and the side card 
 
 ### KO-906 · Let an agent take a ticket and report its session
 
-**Module** `tickets` · **Size** M · **Status** To do · **Depends on** KO-905
+**Module** `tickets` · **Size** M · **Status** In review · **Depends on** KO-905
 
 **Screens**: `FinTicketsSession`.
 
@@ -526,6 +526,27 @@ the criteria counts, the scenarios' line (it wraps elsewhere) and the side card 
 **Data**: `tickets_sessions`, `tickets_session_steps` (migration).
 
 **Out of scope**: launching the agent from Koklo on a machine (as Mockups does with a drawing, follow-up if asked).
+
+**Built** (in review): an agent is the actor kind `agent` with its personal token's id; the Koklo agent (`koklo`) and
+a person take a ticket without a session. `tickets.take` refuses a ticket another person holds, or where another
+agent's session is open (`tickets.error.taken`, naming the holder); taking again what the agent holds changes nothing;
+it moves the ticket from `À faire` to `En cours` only (a ticket already in review or done keeps its column) and logs
+`a pris TK-110`. The session's product (`claude-code`, `codex`, `cursor`, `other`) is read from the token's name when
+the session opens (`agents.listTokens`), until KO-909 stores it on the token. `tickets.report` takes a known step
+(`branch`, the ticket's own branch by default; `tests_written` with `count`; `tests_passing`; `pull_request` with
+`number`) or the agent's own words (200 characters at most), only from the agent holding the open session
+(`tickets.error.noSession`); a step leaves no line in the project's log (the take and the end do), it is stored as a
+message key and its parameters, rendered in each reader's language. `tickets.mine` reads the sprint being built (else
+the next one not done, else the last). KO-1285 is folded in: `tickets.brief` became a write with a read's permission,
+its reads in `prepare` (outside the transaction), so the agent holding the ticket's session gets `A lu TK-110 : 3
+fonctionnalités, 9 critères et l’écran S-06` (source `koklo`); a person reading it adds nothing and no log line. The
+robot on a card, `2 au travail` and `Moussa et son agent` come from the open sessions (the page names the latest
+session's agent, open or ended). GitHub's steps are ready (`addStep` with source `github`, `ticketOfBranch`) and wait for
+KO-907's webhooks. The `Session` tab reads `tickets.session` when opened and again on `tickets.changed`; it says an
+ended session (`Session terminée à 11:02.`), an agent without a known product, a person whose role cannot be read, and
+no step yet. Erasing a person deletes her agents' sessions and steps. The paused state waits for KO-909. Board
+FinTicketsSession is compared on the agent's card and the five steps (shifted by the one-window rule); the boxes' end
+side is a `full-width-rule` drift and Moussa's avatar an `avatar-tone` drift.
 
 ---
 
