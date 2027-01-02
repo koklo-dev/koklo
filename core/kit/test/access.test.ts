@@ -77,11 +77,11 @@ describe("roles of the shipped templates (ADR 0006)", () => {
   });
 
   it("lets the Client read, comment and validate, and the Viewer only read", () => {
+    // Tickets are how the agency builds (sprint 9): the client side never reads them, whatever `*.read` says.
     expect(policy.rolePermissions(client)).toEqual([
       "team.read",
       "space.read",
       "project.read",
-      "tickets.read",
       "idea.read",
       "idea.comment",
       "versions.validate",
@@ -90,7 +90,6 @@ describe("roles of the shipped templates (ADR 0006)", () => {
       "team.read",
       "space.read",
       "project.read",
-      "tickets.read",
       "idea.read",
     ]);
   });

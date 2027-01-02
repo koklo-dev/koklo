@@ -69,6 +69,12 @@ const AGENCY_REVIEW = ["review.*"] as const;
  */
 const AGENCY_DELIVERABLES = ["data.read", "technical.read", "architecture.read"] as const;
 
+/**
+ * Tickets are how the agency builds (sprint 9): the client follows the construction in her `Avancement`
+ * (`tickets.clientRead`, KO-912), never the tickets, the people or the agents.
+ */
+const AGENCY_TICKETS = ["tickets.read", "tickets.manage"] as const;
+
 /** Freezing a deliverable for a version, or setting it aside, is for the Owner, the Admin and the Developer (KO-402). */
 const DESIGNER_NOT_FRAMING = ["framing.manage"] as const;
 
@@ -145,6 +151,7 @@ export const clientSpace = defineSpaceTemplate({
         ...AGENCY_FRAMING,
         ...AGENCY_REVIEW,
         ...AGENCY_DELIVERABLES,
+        ...AGENCY_TICKETS,
       ],
     },
     {
@@ -157,6 +164,7 @@ export const clientSpace = defineSpaceTemplate({
         ...AGENCY_FRAMING,
         ...AGENCY_REVIEW,
         ...AGENCY_DELIVERABLES,
+        ...AGENCY_TICKETS,
       ],
     },
   ],
