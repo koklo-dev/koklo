@@ -185,6 +185,28 @@ function clientSpec(
   };
 }
 
+/** Sprint 2's board of the Tickets app (KO-904): in columns, or as a list once `Liste` is chosen. */
+function ticketsSprint(options: { list?: boolean; theme?: "dark" } = {}): DemoState {
+  return {
+    path: `/dev/shell?open=tickets&tickets=sprint${options.theme ? `&theme=${options.theme}` : ""}`,
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Sprint 2", exact: true }).waitFor();
+      await page.getByText("Du 18 au 24 févr. · 2 sur 7 terminés").waitFor();
+    },
+    steps: async (page) => {
+      if (options.list) {
+        await page.getByRole("radio", { name: "Liste" }).click();
+        await page.getByText("1–7 sur 7").waitFor();
+        // The board draws the page at rest, not the focus the click left.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      } else {
+        await page.getByText("Bloqué : attend la clé Stripe de test").waitFor();
+      }
+      await parkPointer(page);
+    },
+  };
+}
+
 /**
  * "Votre projet" at her validation, open on `Les écrans` from "À quoi il ressemble" (FinMarieEcrans, KO-710): the charte
  * she validated, board FinDesign's 14 screens by journey, 3 validated and S-04 waiting for her.
@@ -833,6 +855,15 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinTicketsSprint: sprint 2 in columns, 3, 1, 1 and 2 tickets, TK-111 blocked, TK-112 drifting, agents on TK-112 and
+   * TK-110 (KO-904).
+   */
+  ticketsSprint: ticketsSprint(),
+  /** FinTicketsListe: the same sprint as a list, its seven tickets with their state chips (KO-904). */
+  ticketsSprintList: ticketsSprint({ list: true }),
+  /** FinTicketsSombre: sprint 2 in columns, in the dark theme (KO-904). */
+  ticketsSprintDark: ticketsSprint({ theme: "dark" }),
   /** FinParToutes: v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later (KO-601). */
   versionsAll: {
     path: "/dev/shell?open=versions&versions=all",
