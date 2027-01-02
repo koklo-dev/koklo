@@ -819,12 +819,17 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
-  /** FinTickets: v0.1.0's 14 tickets in 2 sprints, 2 agents at work (KO-901; the page's content is KO-903's). */
+  /**
+   * FinTickets: v0.1.0's 14 tickets in 2 sprints, 2 agents at work (KO-901); what waits for a person (TK-110 to review,
+   * TK-111 blocked, TK-112 drifting) and the sprints' table (KO-903).
+   */
   ticketsSprints: {
     path: "/dev/shell?open=tickets&tickets=sprints",
     ready: async (page) => {
       await page.getByRole("heading", { name: "Tickets de v0.1.0" }).waitFor();
       await page.getByRole("button", { name: /Agents/ }).waitFor();
+      await page.getByText("Écart de 6 px avec l’écran validé").waitFor();
+      await page.getByText("1–2 sur 2").waitFor();
       await parkPointer(page);
     },
   },
