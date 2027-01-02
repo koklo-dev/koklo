@@ -11,6 +11,8 @@ export interface ReasonDialogProps {
   confirmLabel: string;
   cancelLabel: string;
   closeLabel: string;
+  /** The longest reason, in characters; 200 when left out. */
+  maxLength?: number;
   /** Rejects when nothing was done: the dialog stays, with what was typed, and says `failed(error)`. */
   onConfirm(reason: string): Promise<void>;
   failed(error: unknown): string;
@@ -24,6 +26,7 @@ export function ReasonDialog({
   onOpenChange,
   title,
   label,
+  maxLength = 200,
   confirmLabel,
   cancelLabel,
   closeLabel,
@@ -70,7 +73,7 @@ export function ReasonDialog({
           id={field}
           className="ko-reason__input"
           required
-          maxLength={200}
+          maxLength={maxLength}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
