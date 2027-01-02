@@ -228,6 +228,12 @@ export interface ClientAppDefinition extends AppView {
   readonly permission?: string;
   /** Message key of the line under its name in the left bar. */
   readonly subtitle?: string;
+  /**
+   * The window's sidebar also holds entries the screen gives while it runs (`WindowSidebarSection` of `@koklo/shell`),
+   * as `AppDefinition.dynamicSidebar` does for the agency's window: her `Avancement` lists the groups of her site and
+   * how many of their features are ready (KO-912).
+   */
+  readonly dynamicSidebar?: boolean;
   /** Position among her apps, lowest first. */
   readonly order?: number;
   /** The stage the project must reach before the app is usable; "idea" (the default) is from the start. */

@@ -179,6 +179,20 @@ describe("clientModulesOf", () => {
     expect(module?.widgets).toBeUndefined();
   });
 
+  it("keeps the sidebar entries a shared view's screen gives (KO-912)", () => {
+    const given = defineModule({
+      ...tickets,
+      apps: [
+        defineApp({
+          ...(tickets.apps?.[0] as object),
+          client: { ...(tickets.apps?.[0]?.client as object), dynamicSidebar: true },
+        } as never),
+      ],
+    });
+    expect(clientModulesOf([given])[0]?.apps?.[0]?.dynamicSidebar).toBe(true);
+    expect(clientModulesOf([tickets])[0]?.apps?.[0]?.dynamicSidebar).toBeUndefined();
+  });
+
   it("makes an app of a later stage wait for that stage on its coming-up screen", () => {
     const [ideaModule, ticketsModule] = clientModulesOf([idea, tickets]);
     expect(ideaModule?.availableWhen).toBeUndefined();

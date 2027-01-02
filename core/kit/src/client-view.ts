@@ -109,6 +109,7 @@ function clientModuleOf(
         ...(client.subtitle === undefined ? {} : { subtitle: client.subtitle }),
         routes: client.routes,
         sidebar: client.sidebar,
+        ...(client.dynamicSidebar === true ? { dynamicSidebar: true } : {}),
         ...(client.sections && client.sections.length > 0 ? { sections: client.sections } : {}),
         ...(client.start === undefined ? {} : { start: client.start }),
         desktop: {
