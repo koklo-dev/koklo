@@ -13,8 +13,9 @@ import { kitMessage } from "../messages.ts";
 import { executorOf } from "../operations/context.ts";
 import { OWN_PERMISSION } from "../operations/registry.ts";
 import { agentActionsOperation, agentRights } from "./agent-log.ts";
-import { authorizeAgent, listAuthorizations, refuseAgent } from "./authorizations.ts";
+import { authorizeAgent, listAuthorizations, refuseAgent, roleOf } from "./authorizations.ts";
 import { CONFIRMATION_TTL_MS } from "./confirmations.ts";
+import { canConnect } from "./oauth.ts";
 import {
   clientOfName,
   getAgentOperation,
@@ -86,6 +87,13 @@ export const createToken = defineOperation({
   humanOnly: true,
   async run({ input, ctx }) {
     const userId = personOf(ctx);
+    // The same roles as the device grant and the Agents window (KO-1062): the client side connects no agent.
+    if (!canConnect(await roleOf(ctx, userId))) {
+      throw new Forbidden({
+        key: "agents.error.roleCannotConnect",
+        message: "The client side connects no agent.",
+      });
+    }
     const { token, hash, prefix } = newToken();
     const [row] = await executorOf(ctx)
       .insert(coreAgentTokens)

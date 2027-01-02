@@ -128,7 +128,8 @@ async function requestsOf(
     .limit(10);
 }
 
-async function roleOf(ctx: OperationContext, userId: string): Promise<string | null> {
+/** The caller's role in the organization: what `canConnect` reads. */
+export async function roleOf(ctx: OperationContext, userId: string): Promise<string | null> {
   const [row] = await executorOf(ctx)
     .select({ role: members.role })
     .from(members)
