@@ -62,6 +62,79 @@ export const coreAgentTokens = pgTable(
   ],
 );
 
+/** How an agent asks to connect (KO-910): the authorization code with PKCE, or the device grant without a browser. */
+export const AGENT_AUTHORIZATION_FLOWS = ["code", "device"] as const;
+export type AgentAuthorizationFlow = (typeof AGENT_AUTHORIZATION_FLOWS)[number];
+
+export const AGENT_AUTHORIZATION_STATES = ["pending", "approved", "refused", "expired"] as const;
+export type AgentAuthorizationState = (typeof AGENT_AUTHORIZATION_STATES)[number];
+
+/**
+ * An agent asking to connect to the MCP door (KO-910), through Koklo's OAuth 2.1 authorization server: the person
+ * answers it in Koklo (`Autoriser` / `Refuser`) within 10 minutes. On `Autoriser`, the agent redeems its authorization
+ * code (with its PKCE verifier) or its device code once, and the token it gets is minted then, as a personal agent token
+ * of the person who answered: the token never shows anywhere, only its hash is kept, in `core_agent_tokens`.
+ */
+export const coreAgentAuthorizations = pgTable(
+  "core_agent_authorizations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The organization the token acts in: known once the person is (her active organization). */
+    organizationId: text("organization_id").references(() => organizations.id, {
+      onDelete: "cascade",
+    }),
+    /** The person it is shown to, then who answered; null for a device request nobody entered the code of yet. */
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+    flow: text("flow", { enum: AGENT_AUTHORIZATION_FLOWS }).notNull(),
+    /** The agent's product, read from the name it gives. */
+    client: text("client", { enum: AGENT_CLIENTS }).notNull().default("other"),
+    /** The name the agent gives itself (`client_name`), e.g. "Claude Code". */
+    clientName: text("client_name").notNull(),
+    /** Its OAuth client id: a registered one (signed, nothing stored) or its metadata document's address. */
+    clientId: text("client_id").notNull(),
+    /** Where the authorization code goes back (flow `code`): a loopback address or the agent's own scheme. */
+    redirectUri: text("redirect_uri"),
+    /** The agent's `state`, given back with the code. */
+    oauthState: text("oauth_state"),
+    /** PKCE (flow `code`): base64url SHA-256 of the agent's verifier (S256 only). */
+    codeChallenge: text("code_challenge"),
+    /** SHA-256 of the authorization code, once the person's browser was sent back with it. */
+    codeHash: text("code_hash").unique(),
+    /** Flow `device`: SHA-256 of the device code the agent polls with, and the code the person types or follows. */
+    deviceCodeHash: text("device_code_hash").unique(),
+    userCode: text("user_code"),
+    /** When the agent last polled (device flow), to tell it to slow down. */
+    polledAt: timestamp("polled_at", { withTimezone: true }),
+    /** The machine's name, when the agent gives it ("MacBook Pro d'Awa"). */
+    machine: text("machine"),
+    /** The system the person's browser runs on (`mac`, `windows`, `linux`), for a machine the agent does not name. */
+    platform: text("platform"),
+    /** The agent's time zone, when it gives it: the place the dialog names ("Paris"), never read from an address. */
+    timeZone: text("time_zone"),
+    state: text("state", { enum: AGENT_AUTHORIZATION_STATES }).notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** 10 minutes after it was asked: unanswered, it lapses; answered, its code must be redeemed before. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    /** The token it issued, once the agent redeemed its code; the request then gives nothing more. */
+    tokenId: uuid("token_id").references(() => coreAgentTokens.id, { onDelete: "set null" }),
+    redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("core_agent_authorizations_person_idx").on(t.userId, t.state),
+    index("core_agent_authorizations_user_code_idx").on(t.userCode),
+    check("core_agent_authorizations_flow_check", sql`${t.flow} in ('code', 'device')`),
+    check(
+      "core_agent_authorizations_state_check",
+      sql`${t.state} in ('pending', 'approved', 'refused', 'expired')`,
+    ),
+    check(
+      "core_agent_authorizations_client_check",
+      sql`${t.client} in ('claude-code', 'codex', 'cursor', 'other')`,
+    ),
+  ],
+);
+
 export const CONFIRMATION_STATUSES = ["pending", "approved", "denied", "done", "failed"] as const;
 export type ConfirmationStatus = (typeof CONFIRMATION_STATUSES)[number];
 
