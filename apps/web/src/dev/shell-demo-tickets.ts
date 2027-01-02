@@ -12,6 +12,7 @@ import { PULL_REQUEST_112, screenCheck112, TICKET_112 } from "./shell-demo-ticke
  * FinTicketsSession, `tickets.session`, KO-906; its `Pull request` tab, board FinTicketsPR, `tickets.pullRequest`, KO-907);
  * `&tickets=ecart` on TK-112's page, its pull request blocked by the screen check (board FinTicketsEcart, KO-908), and
  * `&tickets=comparer` on its comparison with the validated screen (board FinTicketsComparer, `tickets.screenCheck`);
+ * `&tickets=agents` on the team's agents (board FinTicketsAgents, `agents.list` and `tickets.agentActivity`, KO-910);
  * `&tickets=none` before any
  * version is signed; `loading` never answers; `failed` cannot read. The signed version's card in Versions
  * (`?versions=signed`, board FinVersionsSignee) reads the same, so it offers `Générer les tickets`.
@@ -23,6 +24,7 @@ export type TicketsDemo =
   | "ticket"
   | "ecart"
   | "comparer"
+  | "agents"
   | "none"
   | "loading"
   | "failed";
@@ -33,6 +35,7 @@ const DEMOS: readonly TicketsDemo[] = [
   "ticket",
   "ecart",
   "comparer",
+  "agents",
   "none",
   "loading",
   "failed",
@@ -44,7 +47,8 @@ const built = (demo: TicketsDemo) =>
   demo === "sprint" ||
   demo === "ticket" ||
   demo === "ecart" ||
-  demo === "comparer";
+  demo === "comparer" ||
+  demo === "agents";
 
 export const ticketsDemoOf = (value: string | null): TicketsDemo =>
   DEMOS.find((demo) => demo === value) ?? "decoupage";
@@ -56,6 +60,7 @@ export const ticketsDemoAt = (demo: TicketsDemo): string | undefined =>
     ticket: "/ticket/TK-110",
     ecart: "/ticket/TK-112",
     comparer: "/ticket/TK-112/compare",
+    agents: "/agents",
   })[demo as string];
 
 /** `tickets.overview` as the module answers it for the board's project. */
@@ -411,8 +416,72 @@ const PULL_REQUEST = {
   },
 };
 
+const MOUSSA_AGENT = "4f6f1c2a-9b1e-4c1d-8a31-0d5e1a7c0101";
+const KARIM_AGENT = "4f6f1c2a-9b1e-4c1d-8a31-0d5e1a7c0102";
+
+const agentOf = (id: string, name: string, client: string, person: string, personName: string) => ({
+  id,
+  name,
+  client,
+  machine: null,
+  person: { id: person, name: personName, role: "dev" },
+  connectedAt: "2027-02-10T09:12:00.000Z",
+  lastUsedAt: "2027-02-19T10:48:00.000Z",
+  paused: null,
+  mine: false,
+  canManage: true,
+});
+
+/** `agents.list` as board FinTicketsAgents draws the team: Moussa's and Karim's agents, Léa without one. */
+const TEAM_AGENTS = {
+  agents: [
+    agentOf(MOUSSA_AGENT, "Claude Code", "claude-code", "moussa", "Moussa Keita"),
+    agentOf(KARIM_AGENT, "Codex", "codex", "karim", "Karim Haddad"),
+  ],
+  people: [
+    { id: "moussa", name: "Moussa Keita", role: "dev" },
+    { id: "karim", name: "Karim Haddad", role: "dev" },
+    { id: "lea", name: "Léa Martin", role: "designer" },
+  ],
+  mcpUrl: "https://mcp.koklo.atelier-lumiere.fr",
+  you: {
+    role: "owner",
+    hasAgent: false,
+    rights: ["readSpec", "takeTicket", "pullRequest", "propose", "editMockup"],
+    reach: "build",
+    canConnect: true,
+  },
+};
+
+/** `tickets.agentActivity`: Moussa's agent waits for the review of TK-110, a check blocks Karim's on TK-112. */
+const AGENT_ACTIVITY = {
+  agents: [
+    {
+      agentId: MOUSSA_AGENT,
+      key: "TK-110",
+      title: "Rappel par SMS la veille",
+      kind: "review",
+      now: "attend la relecture",
+      detail: "Pull request #42 ouverte, elle attend la relecture de Karim.",
+      startedAt: "2027-02-19T09:58:00.000Z",
+    },
+    {
+      agentId: KARIM_AGENT,
+      key: "TK-112",
+      title: "Choisir un créneau",
+      kind: "fix",
+      now: "un contrôle bloque",
+      detail: "Le contrôle « écran conforme » bloque la pull request #44.",
+      startedAt: "2027-02-19T09:30:00.000Z",
+    },
+  ],
+};
+
 export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost {
   const answer = <Output>(operation: string, input: unknown, next: ModuleHost["call"]) => {
+    if (demo === "agents" && operation === "agents.list") {
+      return Promise.resolve(TEAM_AGENTS as Output);
+    }
     if (!operation.startsWith("tickets.")) return next<Output>(operation, input);
     if (demo === "loading") return new Promise<Output>(() => undefined);
     if (demo === "failed") return Promise.reject(new Error("The demo cannot read the tickets."));
@@ -428,6 +497,7 @@ export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost
     if (operation === "tickets.screenCheck") {
       return Promise.resolve(screenCheck112(builtCapture) as Output);
     }
+    if (operation === "tickets.agentActivity") return Promise.resolve(AGENT_ACTIVITY as Output);
     if (operation === "tickets.history") return Promise.resolve(HISTORY as Output);
     if (operation === "tickets.session") return Promise.resolve(SESSION as Output);
     if (operation === "tickets.pullRequest") {
