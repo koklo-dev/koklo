@@ -799,7 +799,7 @@ KO-909 drifts. The paused state of the Tickets app's Session tab is KO-1292.
 
 ### KO-910 · Connect an agent without copying a token: command, consent, connected
 
-**Module** `agents`, `apps/api` (MCP authorization), `tickets` · **Size** L · **Status** To do · **Depends on** KO-909
+**Module** `agents`, `apps/api` (MCP authorization), `tickets` · **Size** L · **Status** In review · **Depends on** KO-909
 
 **Screens**: `FinAgentsBrancher`, `FinAgentsAutoriser`, `FinAgentsBranche`, `FinTicketsAgents`.
 
@@ -852,6 +852,31 @@ authorization server's endpoints (outside the registry, like sign-in).
 **Data**: `core_agent_authorizations` (migration).
 
 **Out of scope**: agents acting for several organizations with one token, rotating tokens.
+
+**Built** (in review): the MCP authorization follows the specification of 2026-07-28 (checked while building): the
+door's 401 names its protected-resource metadata (RFC 9728, `/.well-known/oauth-protected-resource/mcp`), the
+authorization server's metadata (RFC 8414) offers the authorization code with PKCE S256, the `resource` parameter
+(RFC 8707), `iss` in the answer (RFC 9207), client metadata documents (an `https` client id, fetched once with a public
+address only, no redirect, 5 s and 16 KB at most) and dynamic registration (kept for older clients: a signed
+`kc_` id, nothing stored), and the device grant (RFC 8628) for `koklo mcp`, which now connects itself and keeps its token
+in `~/.config/koklo/tokens/<host>` (0600). Redirects are a loopback address (any port) or a private scheme, never
+`https`. `/api/oauth/authorize` records the request in `core_agent_authorizations` (hashed codes, the machine from the
+browser, the time zone for the place) and sends the browser to the Agents window's `/authorize/<id>`; once answered
+there, `/api/oauth/continue` gives the agent its code, or `access_denied`, only for the person who answered. The
+token endpoint mints the token once, in a transaction, re-checking the membership and the role, named after the
+product and the machine (`… (2)` for a second one); the token is long-lived and never shown. The connect page asks
+`agents.authorizations` every 2 seconds while it is open (the event push is KO-1293): the dialog shows in the window
+the person has open and on the page the agent opened; step 3 follows it to `branché`, `refusé` or `expiré`
+(`Recommencer`). Client and Suivi read `Votre rôle ne branche pas d’agent.` and only `Refuser`. `Autre agent` gives
+`koklo mcp --url <instance>` and a field for the code it shows (the command line is not published yet, nor the Codex
+and Cursor commands tried on a real instance: KO-1294). The Tickets app's `Agents` view lists the team's agents with
+what they do now, then each Developer and Designer without one, and the same command. Boards FinAgentsBrancher,
+FinAgentsBranche and FinTicketsAgents are compared in the `/dev/shell` demo (the one-window rule shifts the content,
+the sidebar and lights drift, the Tickets table's columns drift for the window's width and its avatars for
+`avatar-tone`; the card's command is a KO-1294 drift; two steps pass at 2 % for the buttons' widths, KO-1295);
+FinAgentsAutoriser's dialog is a KO-910 drift: Awa's role gives five rights where the board lists four, so it is
+taller (its head matches the board 22 px higher). FinAgents' and FinAgentsLea's connect buttons now open the page;
+the list's is a KO-1295 drift. Purging old requests is KO-1296.
 
 ---
 

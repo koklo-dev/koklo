@@ -10,6 +10,13 @@ so its operations are the platform's (`apps/api/src/agents/`), on the three door
 the core's `agents.manage` (the Owner and the Admin); anyone pauses or unplugs her own. A paused agent's MCP calls are
 refused with `agents.error.paused`, whose text is in this module's catalogs.
 
+`Brancher un agent` (KO-910) gives the command for Claude Code, Codex, Cursor or another agent with the instance's MCP
+address; the agent's first call gets the MCP authorization flow (protected-resource metadata, OAuth 2.1 with PKCE, a
+client metadata document or dynamic registration, and the device grant for `koklo mcp`, Koklo's command line). The
+request (`core_agent_authorizations`) shows as a dialog in the person's open window and on the page the agent opens:
+`Autoriser` mints the token, which the agent gets from the token endpoint and nobody ever sees. Client and Suivi
+connect no agent; an unanswered request lapses after 10 minutes.
+
 | Operation               | What                                                                                           |
 | ----------------------- | ---------------------------------------------------------------------------------------------- |
 | `agents.list`           | The team's agents, never a token, and what the caller's own agent could do (`team.members`).   |
@@ -17,17 +24,23 @@ refused with `agents.error.paused`, whose text is in this module's catalogs.
 | `agents.pause`          | Pauses an agent: the MCP door refuses its calls until it is resumed (own, or `agents.manage`). |
 | `agents.resume`         | Resumes a paused agent (own, or `agents.manage`).                                              |
 | `agents.revokeToken`    | Unplugs an agent, irreversibly: its token is revoked, its actions stay in the log.             |
+| `agents.authorizations` | The caller's own requests to connect an agent: product, machine, place, state (own).           |
+| `agents.authorize`      | Answers a request yes: the token is minted for the agent, never shown (the person only).       |
+| `agents.refuse`         | Answers a request no: the agent gets no token (the person only).                               |
 | `tickets.agentActivity` | The Tickets module's: what each agent does now on its ticket (`En ce moment`).                 |
 
 | Screen            | Board                                                 | Path                |
 | ----------------- | ----------------------------------------------------- | ------------------- |
 | The team's agents | `FinAgents`, `FinAgentsLea`                           | `/`                 |
 | An agent's sheet  | `FinAgentsFiche`, `FinAgentsPause`, `FinAgentsSombre` | `/agent/<token id>` |
+| Connect an agent  | `FinAgentsBrancher`, `FinAgentsBranche`               | `/connect`          |
+| Its consent       | `FinAgentsAutoriser`                                  | `/authorize/<id>`   |
+| Another agent     | (the device code, no board)                           | `/device/<code>`    |
 
 | Path              | What                                                                    |
 | ----------------- | ----------------------------------------------------------------------- |
 | `koklo.module.ts` | The manifest: the teal app with the robot, opened from the Tickets app. |
 | `src/domain/`     | The reads' shapes and the screens' pure rules.                          |
-| `src/ui/app/`     | The window: the list and an agent's sheet.                              |
+| `src/ui/app/`     | The window: the list, an agent's sheet, the connect page and consent.   |
 | `src/messages/`   | `fr.json` (reference) and `en.json`, keys `agents.area.meaning`.        |
 | `test/`           | Domain, manifest, catalog and window tests.                             |

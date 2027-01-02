@@ -103,6 +103,12 @@ offers `Comparer avec l’écran validé`: the page `/ticket/TK-112/compare` lay
 elements to fix in `tickets.mine` and `tickets.brief` (`fix`) until a push passes. A screen pushed before the pull
 request opens is not counted in its check (KO-1290); GitHub's check run waits for KO-1287.
 
+The sidebar's `Équipe › Agents` opens the team's agents (KO-910, board `FinTicketsAgents`, path `/agents`): every agent
+of the team (`agents.list`, the platform's) with its person, product, role and what it does now
+(`tickets.agentActivity`), then each Developer and Designer without one (`Pas d’agent branché`, with what that role
+does instead), `1–3 sur 3`, and the card `Brancher votre agent` with the same command as the Agents app and `Copier`.
+A line with an agent opens its sheet in the Agents app, where that app is on.
+
 In Versions, the signed version's card shows `Générer les tickets` to those who may create them (`tickets.manage`)
 while the version has no tickets, where the Tickets app is on; it opens the app on the breakdown. Once the tickets
 exist, it reads `Ouvrir les tickets` (board `FinVersionsSignee`).
@@ -183,3 +189,4 @@ reason, not a state.
 | `FinTicketsPR`        | `ticketsPullRequest` | TK-110's pull request #42 and its five checks                                |
 | `FinTicketsEcart`     | `ticketsEcart`       | TK-112's pull request #44 blocked by its screen drifting 6 px                |
 | `FinTicketsComparer`  | `ticketsComparer`    | TK-112's built screen beside the validated one, its drift and the fix to ask |
+| `FinTicketsAgents`    | `ticketsAgents`      | the team's agents, Léa without one, and the command to connect one's own     |
