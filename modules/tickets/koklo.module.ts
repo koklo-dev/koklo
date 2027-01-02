@@ -19,6 +19,7 @@ import {
 } from "./src/operations/board.ts";
 import { createTickets, proposeBreakdown, readBreakdown } from "./src/operations/breakdown.ts";
 import { readOverview } from "./src/operations/overview.ts";
+import { readProgress } from "./src/operations/progress.ts";
 import { linkPullRequest, readPullRequest, reportTests } from "./src/operations/pull-request.ts";
 import { pushScreen, readScreenCheck, requestFix } from "./src/operations/screen.ts";
 import {
@@ -65,6 +66,16 @@ export {
   versionCheck,
   withReview,
 } from "./src/domain/checks.ts";
+export {
+  addDays,
+  featureReadiness,
+  groupReadiness,
+  monthPartOf,
+  READINESS,
+  type Readiness,
+  stepsOf,
+  TRIAL_DAYS,
+} from "./src/domain/progress.ts";
 export {
   BOXES_MAX,
   CAPTURE_MAX_BYTES,
@@ -120,6 +131,7 @@ export {
 export type { BoardTicketRead, SprintRead } from "./src/operations/board.ts";
 export type { BreakdownRead } from "./src/operations/breakdown.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
+export type { ProgressRead } from "./src/operations/progress.ts";
 export {
   applyGithubEvent,
   type GithubEvent,
@@ -140,6 +152,11 @@ export const TICKETS_ICON = "confirmation_number";
 
 /** One screen for every route, so the window keeps what it read from one page to the next. */
 const screen = () => import("./src/ui/app/tickets-screen.tsx");
+/** Her `Avancement`: one screen for its pages too. */
+const clientScreen = () => import("./src/ui/client/progress-screen.tsx");
+
+/** Her `Avancement`'s tile (board FinMarieAvancement): the rising line, in the Tickets' orange. */
+export const PROGRESS_ICON = "trending_up";
 
 /**
  * The Tickets module (sprint 9, KO-901): a version Marie signed becomes the team's work in its own app, next to the
@@ -187,6 +204,7 @@ export const tickets = defineModule({
     readScreenCheck,
     requestFix,
     readAgentActivity,
+    readProgress,
   ],
   events: {
     // A breakdown was proposed, the version's tickets were created (KO-902), or a ticket was moved, given, flagged or
@@ -235,6 +253,33 @@ export const tickets = defineModule({
       pathInUrl: true,
       // The project's journey, after Versions (the dock of boards FinTickets*).
       desktop: { page: "journey", order: 5 },
+      // Her `Avancement` (KO-912, boards FinMarieAvancement*): the construction of the version she signed, feature by
+      // feature, never a ticket, a person or an agent. Its tile waits on the coming-up screen until the project is
+      // built (the version broken down into tickets marks it `construction`, KO-902).
+      client: {
+        title: "tickets.client.title",
+        subtitle: "tickets.client.subtitle",
+        icon: PROGRESS_ICON,
+        color: TICKETS_COLOR,
+        permission: "tickets.clientRead",
+        order: 20,
+        stage: "construction",
+        waiting: {
+          purpose: "tickets.client.purpose",
+          need: "tickets.client.need",
+          stage: "tickets.client.stage",
+        },
+        routes: [
+          { path: "/", load: clientScreen },
+          { path: "/group/$group", load: clientScreen },
+          { path: "/group/$group/$feature", load: clientScreen },
+        ],
+        sidebar: [
+          { id: "overview", label: "tickets.client.overview", icon: PROGRESS_ICON, route: "/" },
+        ],
+        // The groups of her site and their features ready come from the screen.
+        dynamicSidebar: true,
+      },
     }),
   ],
 });
