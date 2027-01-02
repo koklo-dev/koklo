@@ -232,7 +232,7 @@ button is compared.
 
 ### KO-902 · Break a signed version down: Koklo proposes the tickets and their sprints
 
-**Module** `tickets`, `versions` · **Size** L · **Status** To do · **Depends on** KO-901
+**Module** `tickets`, `versions` · **Size** L · **Status** In review · **Depends on** KO-901
 
 **Screens**: `FinTicketsDecoupage`.
 
@@ -281,6 +281,22 @@ insufficient permissions, dark.
 
 **Out of scope**: editing the proposal before creating it (the team moves tickets afterwards, KO-904), a version
 planned after another one's tickets.
+
+**Built** (in review): the breakdown is a pure function of the module's domain (`breakDown`, `nameTickets`), fed
+through the modules that hold the spec: `design.screens` with the version (which now reads a signed version from its
+snapshot, as the client signed it), `design.journeys` and `functional.list`. Sprints of at most 7 are balanced (15
+tickets give 5, 5, 5); a screen giving several tickets names them `(1/2)`, `(2/2)` by the rules; Koklo's names are
+checked one by one and it may reorder only inside a sprint and a journey, so no ticket changes sprint. The Kit reserves
+`<module>.propose` for `defineProposal`, so the operation is `tickets.proposeBreakdown` (write, `asksKoklo`, `names`
+for Koklo's own door and local agents; `naming` says `koklo`, `rules` without AI, or `failed`, which the page says
+with "Rien n’est perdu"). `tickets.breakdown` gives the proposal with the keys its tickets will take; `tickets.create`
+creates them once (an organization lock, then `tickets.error.alreadyBrokenDown`, 409), the first sprint starting the
+day after in the person's time zone (no project time zone exists yet: KO-1283). The version's new state is the
+existing `construction` (already in `versions.yaml`'s format and read by every reader), not a new `building` value;
+`versions.markBuilding` holds a new permission `versions.build` (Owner, Admin, Developer; not the Designer, in
+`DESIGNER_NOT_CODE`), since `versions.manage` is the Owner's and the Admin's only and a Developer creates tickets.
+Board FinTicketsDecoupage is compared on its whole content (what stands against the window's right edge, the button
+and the pages, where the board draws it; the rest shifted by the one-window rule).
 
 ---
 

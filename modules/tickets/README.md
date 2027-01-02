@@ -16,6 +16,19 @@ version has tickets, else on the breakdown; before any version is signed it says
 l’instant.` and opens Versions. It opens from the dock, from Koklo, from search ⌘K and from a link
 (`/p/$projectId/tickets/sprints`).
 
+The breakdown (KO-902, board `FinTicketsDecoupage`) is computed, never invented: from the signed version's validated
+screens (read through `design.screens`, a signed version as the client signed it), its journeys and its features
+(`functional.list`), one ticket per validated screen with the version's features it serves, at most 3 a ticket (a screen
+serving more gives several, a group's features kept together), one ticket per feature served by no screen, in the
+journeys' order, then one-week sprints of at most 7 tickets, as even as possible. Koklo's model only names the tickets
+(and may reorder them inside a journey and a sprint); without AI, or when the model fails, they carry their screen's
+title, and the structure is the same. The window asks for the proposal when it opens on a signed version without one
+(`Koklo découpe la version en tickets…`), then shows `Découper v0.1.0 en tickets`, who signed and what it covers, the
+violet card `Koklo propose 14 tickets en 2 sprints d’une semaine` with `Créer les 14 tickets`, and the tickets 10 a page.
+Creating them numbers them after the project's highest ticket, starts the first sprint the next day (in the person's
+time zone) and moves the version to construction (`versions.markBuilding`, `versions.build`), so Versions and the
+badge say `en construction`.
+
 In Versions, the signed version's card shows `Générer les tickets` to those who may create them (`tickets.manage`)
 while the version has no tickets, where the Tickets app is on; it opens the app on the breakdown. Once the tickets
 exist, it reads `Ouvrir les tickets` (board `FinVersionsSignee`).
@@ -47,14 +60,17 @@ reason, not a state.
 
 ## Operations
 
-| Operation          | Effect | Permission     | What it does                                                                                                       |
-| ------------------ | ------ | -------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `tickets.overview` | read   | `tickets.read` | the version followed, whether it is broken down, the tickets proposed, its sprints with counts, the agents at work |
+| Operation                  | Effect | Permission       | What it does                                                                                                          |
+| -------------------------- | ------ | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `tickets.overview`         | read   | `tickets.read`   | the version followed, whether it is broken down, the tickets proposed, its sprints with counts, the agents at work    |
+| `tickets.proposeBreakdown` | write  | `tickets.manage` | computes the breakdown (one ticket per validated screen, at most 3 features, sprints of 7), Koklo names it, stores it |
+| `tickets.breakdown`        | read   | `tickets.read`   | who signed the version, whether its tickets exist, the proposal waiting with the keys its tickets will take           |
+| `tickets.create`           | write  | `tickets.manage` | creates the sprints and the tickets of the proposal (`TK-101`…), once, and moves the version to construction          |
 
 ## Screens
 
-| Board                 | Demo state         | What                                     |
-| --------------------- | ------------------ | ---------------------------------------- |
-| `FinTicketsDecoupage` | `ticketsDecoupage` | the sidebar before the tickets exist     |
-| `FinTickets`          | `ticketsSprints`   | the sidebar with the sprints and agents  |
-| `FinVersionsSignee`   | `versionsSigned`   | `Générer les tickets` on the signed card |
+| Board                 | Demo state         | What                                                                      |
+| --------------------- | ------------------ | ------------------------------------------------------------------------- |
+| `FinTicketsDecoupage` | `ticketsDecoupage` | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets |
+| `FinTickets`          | `ticketsSprints`   | the sidebar with the sprints and agents                                   |
+| `FinVersionsSignee`   | `versionsSigned`   | `Générer les tickets` on the signed card                                  |

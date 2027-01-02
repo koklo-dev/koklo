@@ -1878,6 +1878,28 @@ journey still loads the page for each Review. A slower machine or one more step 
 
 ---
 
+### KO-1283 · Plan the sprints in the project's time zone
+
+**Module** `platform`, `tickets` · **Size** S · **Status** To do · **Depends on** KO-902
+
+**Screens**: none.
+
+**Why**: found while building KO-902. The sprint 9 decisions put a sprint's days "in the project's time zone", but a
+project has no time zone: `tickets.create` starts the first sprint the day after in the time zone of the person who
+creates the tickets, so two people in different zones would plan different days.
+
+**To build**
+
+- A project's time zone (the organization's default until set), read by the operations through the context.
+- `tickets.create` and the sprints' pages use it.
+
+**Acceptance criteria**
+
+- Given a project in `Africa/Lome` and Awa in `America/Toronto` creating the tickets at 21:00 her time, then the first
+  sprint starts the day after in Lomé.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before
