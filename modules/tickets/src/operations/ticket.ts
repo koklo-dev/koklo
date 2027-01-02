@@ -6,6 +6,7 @@
  */
 import { defineOperation, type OperationContext, z } from "@koklo/kit";
 import { stateOf } from "../domain/board.ts";
+import { AGENT_CLIENTS, readBriefMessage } from "../domain/session.ts";
 import {
   branchOf,
   type LogFact,
@@ -16,6 +17,7 @@ import {
 } from "../domain/ticket.ts";
 import { TICKET_STATES, ticketKey, type VersionFact } from "../domain/tickets.ts";
 import { SIGNED_STATES, screenTitles, TicketKey, ticketOf } from "./board.ts";
+import { addStep, agentOf, heldSession } from "./session.ts";
 
 /** The drift above which a ticket's pull request is blocked, when the Design's sheet cannot say (its `driftLimit`). */
 const DEFAULT_DRIFT_LIMIT = 4;
@@ -24,8 +26,7 @@ const DEFAULT_DRIFT_LIMIT = 4;
 const SUPPORTS = ["phone", "desktop", "tablet"] as const;
 type Support = (typeof SUPPORTS)[number];
 
-/** The product an agent is (KO-909: the agent token's client). */
-export const AGENT_CLIENTS = ["claude-code", "codex", "cursor", "other"] as const;
+export { AGENT_CLIENTS } from "../domain/session.ts";
 
 const Person = z.object({ id: z.string(), name: z.string().nullable() });
 
@@ -228,7 +229,7 @@ export const readTicket = defineOperation({
   async run({ input, ctx }) {
     const ticket = await ticketOf(ctx, input.projectId, input.ticket);
     const screenId = ticket.screenId ?? null;
-    const [version, canManage, listed, brief, validated, titles, names] = await Promise.all([
+    const [version, canManage, listed, brief, validated, titles, names, agent] = await Promise.all([
       versionOf(ctx, input.projectId, ticket.version),
       ctx.can("tickets.manage"),
       listedFeatures(ctx, input.projectId, ticket.version, ticket.featureIds),
@@ -236,6 +237,7 @@ export const readTicket = defineOperation({
       screenId ? validationOf(ctx, input.projectId, screenId, ticket.version) : null,
       screenId ? screenTitles(ctx, input.projectId, ticket.version) : new Map<string, string>(),
       ticket.assigneeId ? ctx.people.names([ticket.assigneeId]) : new Map<string, string>(),
+      agentOf(ctx, ticket.id),
     ]);
     const features = ticket.featureIds.map((id) => {
       const feature = listed.get(id);
@@ -262,8 +264,7 @@ export const readTicket = defineOperation({
         assignee: ticket.assigneeId
           ? { id: ticket.assigneeId, name: names.get(ticket.assigneeId) ?? null }
           : null,
-        // The agents' sessions come with KO-906.
-        agent: null,
+        agent,
       },
       features,
       criteria: features.every((feature) => feature.criteria !== null)
@@ -349,60 +350,91 @@ export const TicketBriefOut = z.object({
 });
 export type TicketBriefRead = z.infer<typeof TicketBriefOut>;
 
+/** The brief of a ticket, read through the modules that hold the spec, and the ticket it is of. */
+async function gatherBrief(
+  ctx: OperationContext,
+  input: z.output<typeof TicketInput>,
+): Promise<{ brief: TicketBriefRead; ticket: { id: string; number: number; version: string } }> {
+  const ticket = await ticketOf(ctx, input.projectId, input.ticket);
+  const [sheets, screen, listed] = await Promise.all([
+    Promise.all(
+      ticket.featureIds.map((id) => featureSheet(ctx, input.projectId, id, ticket.version)),
+    ),
+    ticket.screenId
+      ? screenBrief(ctx, input.projectId, ticket.screenId, ticket.version)
+      : Promise.resolve(null),
+    listedFeatures(ctx, input.projectId, ticket.version, ticket.featureIds),
+  ]);
+  const key = ticketKey(ticket.number);
+  const driftLimit = screen?.driftLimit ?? DEFAULT_DRIFT_LIMIT;
+  const brief: TicketBriefRead = {
+    key,
+    number: ticket.number,
+    title: ticket.title,
+    sprint: ticket.sprint,
+    version: ticket.version,
+    tag: `spec-v${ticket.version}`,
+    features: ticket.featureIds.map((id, index) => {
+      const sheet = sheets[index]?.feature;
+      return {
+        id,
+        title: sheet?.title ?? listed.get(id)?.title ?? null,
+        group: listed.get(id)?.groupTitle ?? null,
+        summary: sheet?.summary ?? null,
+        criteria: (sheet?.criteria ?? []).map((criterion) => ({
+          id: criterion.id,
+          text: criterion.text,
+          scenario: scenarioTag(id),
+        })),
+      };
+    }),
+    doneWhen: [
+      ctx.t("tickets.doneWhen.tests"),
+      ...(ticket.screenId ? [ctx.t("tickets.doneWhen.screen", { limit: driftLimit })] : []),
+      ctx.t("tickets.doneWhen.review"),
+    ],
+    screen: screen ? { ...screen } : null,
+    branch: branchOf(ticket.number, ticket.title),
+    pullRequestTitle: `${ticket.title} ${pullRequestSuffix(ticket.number)}`,
+    commands: ticket.screenId ? [screenPushCommand(ticket.number)] : [],
+    rules: [ctx.t("tickets.brief.neverMerge"), ctx.t("tickets.brief.keepKeys")],
+  };
+  return { brief, ticket: { id: ticket.id, number: ticket.number, version: ticket.version } };
+}
+
 export const readBrief = defineOperation({
   id: "tickets.brief",
   summary:
-    "What a coding agent reads to build a ticket (KO-905; `ticket` is its key, such as TK-110): its number, title, sprint, version and the spec's tag of the signed version (spec-v0.1.0); the features it carries with each acceptance criterion's full text and the scenario tag its test carries (@TS-016, one scenario per criterion); when it is done; the screen's sheet (design.brief: the mockup's HTML per support with its data-k keys to keep, the exact texts, the states, the data fields, the API operations, the drift limit in px; null for a ticket without screen); the branch (tk-110-<slug>) and the pull request's title (ending with (TK-110)); the command that pushes the built screen (koklo tickets screen push TK-110); and the rule that the agent never merges its pull request: a person reviews and merges it on GitHub. The agency's.",
+    "What a coding agent reads to build a ticket (KO-905; `ticket` is its key, such as TK-110): its number, title, sprint, version and the spec's tag of the signed version (spec-v0.1.0); the features it carries with each acceptance criterion's full text and the scenario tag its test carries (@TS-016, one scenario per criterion); when it is done; the screen's sheet (design.brief: the mockup's HTML per support with its data-k keys to keep, the exact texts, the states, the data fields, the API operations, the drift limit in px; null for a ticket without screen); the branch (tk-110-<slug>) and the pull request's title (ending with (TK-110)); the command that pushes the built screen (koklo tickets screen push TK-110); and the rule that the agent never merges its pull request: a person reviews and merges it on GitHub. It changes nothing, except that an agent holding the ticket's session (tickets.take) gets the step `A lu TK-110…` in it (KO-1285). The agency's.",
   permission: "tickets.read",
-  effect: "read",
+  // A read for the person; for the agent holding the ticket's session it notes the reading in the session (KO-1285),
+  // so it is a write with a read's permission: the reads happen in `prepare`, outside the transaction.
+  effect: "write",
   input: TicketInput,
   output: TicketBriefOut,
-  async run({ input, ctx }) {
-    const ticket = await ticketOf(ctx, input.projectId, input.ticket);
-    const [sheets, screen, listed] = await Promise.all([
-      Promise.all(
-        ticket.featureIds.map((id) => featureSheet(ctx, input.projectId, id, ticket.version)),
-      ),
-      ticket.screenId
-        ? screenBrief(ctx, input.projectId, ticket.screenId, ticket.version)
-        : Promise.resolve(null),
-      listedFeatures(ctx, input.projectId, ticket.version, ticket.featureIds),
-    ]);
-    const key = ticketKey(ticket.number);
-    const driftLimit = screen?.driftLimit ?? DEFAULT_DRIFT_LIMIT;
-    return {
-      key,
-      number: ticket.number,
-      title: ticket.title,
-      sprint: ticket.sprint,
-      version: ticket.version,
-      tag: `spec-v${ticket.version}`,
-      features: ticket.featureIds.map((id, index) => {
-        const sheet = sheets[index]?.feature;
-        return {
-          id,
-          title: sheet?.title ?? listed.get(id)?.title ?? null,
-          group: listed.get(id)?.groupTitle ?? null,
-          summary: sheet?.summary ?? null,
-          criteria: (sheet?.criteria ?? []).map((criterion) => ({
-            id: criterion.id,
-            text: criterion.text,
-            scenario: scenarioTag(id),
-          })),
-        };
-      }),
-      doneWhen: [
-        ctx.t("tickets.doneWhen.tests"),
-        ...(ticket.screenId ? [ctx.t("tickets.doneWhen.screen", { limit: driftLimit })] : []),
-        ctx.t("tickets.doneWhen.review"),
-      ],
-      screen: screen ? { ...screen } : null,
-      branch: branchOf(ticket.number, ticket.title),
-      pullRequestTitle: `${ticket.title} ${pullRequestSuffix(ticket.number)}`,
-      commands: ticket.screenId ? [screenPushCommand(ticket.number)] : [],
-      rules: [ctx.t("tickets.brief.neverMerge"), ctx.t("tickets.brief.keepKeys")],
-    };
+  prepare: ({ input, ctx }) => gatherBrief(ctx, input),
+  async run({ input, ctx, prepared }) {
+    const { brief, ticket } =
+      (prepared as Awaited<ReturnType<typeof gatherBrief>> | undefined) ??
+      (await gatherBrief(ctx, input));
+    const session = await heldSession(ctx, ticket.id);
+    if (session) {
+      await addStep(ctx, session, ticket.version, {
+        source: "koklo",
+        message: readBriefMessage({
+          number: ticket.number,
+          features: brief.features.length,
+          criteria: brief.features.reduce((sum, feature) => sum + feature.criteria.length, 0),
+          screen: brief.screen
+            ? ((brief.screen as { screen?: { id?: string } }).screen?.id ?? null)
+            : null,
+        }),
+      });
+    }
+    return brief;
   },
+  // Reading the brief leaves no line in the project's log: the agent's session notes it.
+  log: () => null,
 });
 
 /** How many entries of the project's log the history reads at most, newest first. */

@@ -1,5 +1,10 @@
 import { defineOperation, z } from "@koklo/kit";
-import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "../db/tables.ts";
+import {
+  ticketsBreakdowns,
+  ticketsSessions,
+  ticketsSprints,
+  ticketsTickets,
+} from "../db/tables.ts";
 import { followedVersion, sprintCounts, type VersionFact } from "../domain/tickets.ts";
 
 /** A version of the project (`0.2.0`, or `v0.2.0`). */
@@ -35,7 +40,7 @@ export const OverviewOut = z.object({
       done: z.number().int(),
     }),
   ),
-  /** The team's agents working on a ticket of the version (`2 au travail`; their sessions come with KO-906). */
+  /** The team's agents working on a ticket of the version (`2 au travail`: their open sessions, KO-906). */
   agents: z.object({ working: z.number().int() }),
   /** Whether the person creates the tickets and moves them (`tickets.manage`): a Designer reads only. */
   canManage: z.boolean(),
@@ -58,11 +63,10 @@ export const readOverview = defineOperation({
       ctx.can("tickets.manage"),
     ]);
     const followed = followedVersion(versions, input.versionId);
-    const agents = { working: 0 };
-    if (!followed) return { version: null, ...EMPTY, agents, canManage };
+    if (!followed) return { version: null, ...EMPTY, agents: { working: 0 }, canManage };
     const version = { number: followed.number, state: followed.state as "validated" };
     const where = { projectId: input.projectId, version: followed.number };
-    const [tickets, sprints, breakdowns] = await Promise.all([
+    const [tickets, sprints, breakdowns, working] = await Promise.all([
       ctx.db.select(ticketsTickets, { where }),
       ctx.db.select(ticketsSprints, { where }),
       ctx.db.select(ticketsBreakdowns, {
@@ -70,7 +74,9 @@ export const readOverview = defineOperation({
         orderBy: [{ column: "createdAt", direction: "desc" }],
         limit: 1,
       }),
+      ctx.db.select(ticketsSessions, { where: { projectId: input.projectId, state: "working" } }),
     ]);
+    const ids = new Set(tickets.map((ticket) => ticket.id));
     const waiting = breakdowns[0];
     return {
       version,
@@ -81,7 +87,11 @@ export const readOverview = defineOperation({
         done: tickets.filter((ticket) => ticket.state === "done").length,
       },
       sprints: sprintCounts(sprints, tickets),
-      agents,
+      agents: {
+        working: new Set(
+          working.filter((session) => ids.has(session.ticketId)).map((row) => row.agentTokenId),
+        ).size,
+      },
       canManage,
     };
   },

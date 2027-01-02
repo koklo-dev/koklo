@@ -73,11 +73,13 @@ describe("the Tickets module (KO-901)", () => {
     ]);
   });
 
-  it("declares its three tables, tickets.overview, the breakdown's, the sprints', the board's and the ticket's operations (KO-905)", () => {
+  it("declares its five tables, tickets.overview, the breakdown's, the sprints', the board's, the ticket's and the session's operations (KO-906)", () => {
     expect(tickets.tables?.map((table) => table.name)).toEqual([
       "tickets_breakdowns",
       "tickets_sprints",
       "tickets_tickets",
+      "tickets_sessions",
+      "tickets_session_steps",
     ]);
     expect(
       tickets.operations.map((operation) => [operation.id, operation.permission, operation.effect]),
@@ -94,8 +96,14 @@ describe("the Tickets module (KO-901)", () => {
       ["tickets.block", "tickets.manage", "write"],
       ["tickets.unblock", "tickets.manage", "write"],
       ["tickets.ticket", "tickets.read", "read"],
-      ["tickets.brief", "tickets.read", "read"],
+      // A read for the person; the agent holding the ticket's session gets the reading noted in it (KO-1285).
+      ["tickets.brief", "tickets.read", "write"],
       ["tickets.history", "tickets.read", "read"],
+      ["tickets.mine", "tickets.read", "read"],
+      ["tickets.take", "tickets.manage", "write"],
+      ["tickets.report", "tickets.manage", "write"],
+      ["tickets.endSession", "tickets.manage", "write"],
+      ["tickets.session", "tickets.read", "read"],
     ]);
     expect(Object.keys(tickets.events ?? {})).toEqual(["tickets.changed"]);
   });

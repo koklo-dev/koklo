@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "../src/db/tables.ts";
+import {
+  ticketsBreakdowns,
+  ticketsSessionSteps,
+  ticketsSessions,
+  ticketsSprints,
+  ticketsTickets,
+} from "../src/db/tables.ts";
 import { privacy } from "../src/privacy.ts";
 
 const person = { userId: "lea", email: "lea@atelier-lumiere.fr" };
@@ -27,7 +33,8 @@ function contextOf(empty = false) {
     ),
   );
   const update = vi.fn(async () => undefined);
-  return { ctx: { db: { select, update } } as never, update };
+  const remove = vi.fn(async () => 0);
+  return { ctx: { db: { select, update, delete: remove } } as never, update, remove };
 }
 
 describe("what the Tickets module holds about a person (KO-027)", () => {
@@ -68,5 +75,43 @@ describe("what the Tickets module holds about a person (KO-027)", () => {
       "ticketsTickets",
     ]);
     expect(await privacy.exportOrganization?.({ ctx: contextOf(true).ctx } as never)).toEqual({});
+  });
+});
+
+describe("what her agents' sessions hold about her (KO-906)", () => {
+  function withSessions() {
+    const rows = new Map<unknown, Record<string, unknown>[]>([
+      [
+        ticketsSessions,
+        [
+          { id: "s1", personId: "lea" },
+          { id: "s2", personId: "awa" },
+        ],
+      ],
+      [ticketsSessionSteps, [{ id: "st1", sessionId: "s1", words: "Je relis" }]],
+    ]);
+    const select = vi.fn(async (table: unknown, options?: { where?: Record<string, unknown> }) =>
+      (rows.get(table) ?? []).filter((row) =>
+        Object.entries(options?.where ?? {}).every(([key, value]) =>
+          Array.isArray(value) ? value.includes(row[key]) : row[key] === value,
+        ),
+      ),
+    );
+    const remove = vi.fn(async () => 1);
+    const update = vi.fn(async () => undefined);
+    return { ctx: { db: { select, update, delete: remove } } as never, remove };
+  }
+
+  it("exports her sessions and their steps, and erases them with her", async () => {
+    const { ctx, remove } = withSessions();
+    expect(await privacy.exportPerson?.({ person, ctx } as never)).toEqual({
+      ticketsSessions: [{ id: "s1", personId: "lea" }],
+      ticketsSessionSteps: [{ id: "st1", sessionId: "s1", words: "Je relis" }],
+    });
+    await privacy.erasePerson?.({ person, ctx } as never);
+    expect(remove).toHaveBeenCalledWith(ticketsSessionSteps, { sessionId: ["s1"] });
+    expect(remove).toHaveBeenCalledWith(ticketsSessions, { personId: "lea" });
+    const out = await privacy.exportOrganization?.({ ctx } as never);
+    expect(Object.keys(out ?? {})).toEqual(["ticketsSessions", "ticketsSessionSteps"]);
   });
 });

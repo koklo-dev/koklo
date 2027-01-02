@@ -1,6 +1,11 @@
 import { type OperationContext, runOperation } from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
-import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "../src/db/tables.ts";
+import {
+  ticketsBreakdowns,
+  ticketsSessions,
+  ticketsSprints,
+  ticketsTickets,
+} from "../src/db/tables.ts";
 import { changedPlaces, columnOf, moveTicket, stateOf } from "../src/domain/board.ts";
 import type { TicketState } from "../src/domain/tickets.ts";
 import {
@@ -76,6 +81,9 @@ function contextOf(
     const matches = (row: Record<string, unknown>) =>
       Object.entries(where).every(([key, value]) => !(key in row) || row[key] === value);
     if (table === ticketsTickets) return rows.filter(matches);
+    // Moussa's agent works on TK-112 (KO-906).
+    if (table === ticketsSessions)
+      return [{ ticketId: "id-112", state: "working" }].filter(matches);
     if (table === ticketsSprints) return SPRINTS.filter(matches);
     if (table === ticketsBreakdowns) {
       return [
@@ -197,6 +205,9 @@ describe("tickets.sprint (KO-904)", () => {
     expect(read.tickets[1]?.screen).toEqual({ id: "S-03", title: "Détail d’une prestation" });
     expect(read.tickets[2]?.screen).toBeNull();
     expect(read.tickets[3]?.assignee).toBeNull();
+    expect(read.tickets.filter((ticket) => ticket.agent).map((ticket) => ticket.key)).toEqual([
+      "TK-112",
+    ]);
     expect(read.people.map((person) => person.name)).toEqual(["Moussa Kane", "Karim Haidara"]);
     expect(read.canManage).toBe(true);
   });

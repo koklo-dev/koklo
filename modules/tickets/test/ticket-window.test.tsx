@@ -85,12 +85,17 @@ function open(
     path?: string;
     ticket?: () => Promise<TicketRead>;
     history?: () => Promise<unknown>;
+    session?: () => Promise<unknown>;
     errorKey?: string;
   } = {},
 ) {
+  const listeners = new Set<() => void>();
   const read = vi.fn((operation: string) => {
     if (operation === "tickets.overview") return Promise.resolve(OVERVIEW);
     if (operation === "tickets.ticket") return (options.ticket ?? (async () => ticketOf()))();
+    if (operation === "tickets.session") {
+      return (options.session ?? (async () => ({ session: null })))();
+    }
     if (operation === "tickets.history") {
       return (
         options.history ??
@@ -124,6 +129,10 @@ function open(
     can: () => true,
     errorOf: () => (options.errorKey ? { key: options.errorKey } : undefined),
     proposalErrorText: () => undefined,
+    onChanged: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   } as unknown as ModuleHost;
   const view = render(
     <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
@@ -135,7 +144,10 @@ function open(
       />
     </FormatProvider>,
   );
-  return { view, read, navigate, user: userEvent.setup() };
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
+  return { view, read, navigate, changed, user: userEvent.setup() };
 }
 
 async function a11y(container: HTMLElement) {
@@ -275,7 +287,7 @@ describe("a ticket's page (KO-905, board FinTicketsTicket)", () => {
     const { user } = open();
     await ready();
     await user.click(screen.getByRole("tab", { name: "Session" }));
-    expect(screen.getByText("Aucun agent n’a encore pris ce ticket.")).toBeTruthy();
+    expect(await screen.findByText("Aucun agent n’a encore pris ce ticket.")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "Pull request" }));
     expect(screen.getByText("Pas encore de pull request pour ce ticket.")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "Historique" }));
@@ -332,5 +344,97 @@ describe("a ticket's page (KO-905, board FinTicketsTicket)", () => {
     await user.click(screen.getByRole("button", { name: "Réessayer" }));
     await ready();
     expect(read.mock.calls.filter(([operation]) => operation === "tickets.ticket")).toHaveLength(2);
+  });
+});
+
+/** TK-110's session of board FinTicketsSession: Moussa's Claude Code, its first steps. */
+function sessionOf(extra: Record<string, unknown> = {}, steps = STEPS) {
+  return {
+    session: {
+      state: "working",
+      client: "claude-code",
+      person: { id: "moussa", name: "Moussa Keita", role: "dev" },
+      startedAt: "2027-02-19T08:11:00.000Z",
+      endedAt: null,
+      steps,
+      ...extra,
+    },
+  };
+}
+
+const STEPS = [
+  {
+    id: "s1",
+    at: "2027-02-19T08:12:00.000Z",
+    source: "koklo",
+    text: "A lu TK-110 : 3 fonctionnalités, 9 critères et l’écran S-06",
+  },
+  {
+    id: "s2",
+    at: "2027-02-19T08:13:00.000Z",
+    source: "agent",
+    text: "A créé la branche tk-110-acompte",
+  },
+];
+
+describe("a ticket's Session tab (KO-906, board FinTicketsSession)", () => {
+  it("shows the agent, its rights, and its steps with their time, adding a reported one live", async () => {
+    let steps = STEPS;
+    const { user, changed, view } = open({ session: async () => sessionOf({}, steps) });
+    await ready();
+    await user.click(screen.getByRole("tab", { name: "Session" }));
+    expect(await screen.findByText("Agent de Moussa · Claude Code, branché par MCP")).toBeTruthy();
+    expect(
+      screen.getByText("Il agit avec les droits de Moussa (Développeur). Il ne fusionne pas."),
+    ).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Étapes de la session" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "09:12A lu TK-110 : 3 fonctionnalités, 9 critères et l’écran S-06",
+      "09:13A créé la branche tk-110-acompte",
+    ]);
+    steps = [
+      ...STEPS,
+      {
+        id: "s3",
+        at: "2027-02-19T08:40:00.000Z",
+        source: "agent",
+        text: "A écrit 9 tests, un par critère",
+      },
+    ];
+    changed();
+    expect(await screen.findByText("A écrit 9 tests, un par critère")).toBeTruthy();
+    await a11y(view.container);
+  });
+
+  it("says an ended session, another agent, an unknown role and no step yet", async () => {
+    const { user } = open({
+      session: async () =>
+        sessionOf(
+          {
+            state: "ended",
+            endedAt: "2027-02-19T10:02:00.000Z",
+            client: "other",
+            person: { id: "moussa", name: "Moussa Keita", role: null },
+          },
+          [],
+        ),
+    });
+    await ready();
+    await user.click(screen.getByRole("tab", { name: "Session" }));
+    expect(await screen.findByText("Agent de Moussa, branché par MCP")).toBeTruthy();
+    expect(screen.getByText("Il agit avec les droits de Moussa. Il ne fusionne pas.")).toBeTruthy();
+    expect(screen.getByText("L’agent n’a encore rien signalé.")).toBeTruthy();
+    expect(screen.getByText("Session terminée à 11:02.")).toBeTruthy();
+  });
+
+  it("says when the session cannot be read", async () => {
+    const { user } = open({ session: async () => Promise.reject(new Error("down")) });
+    await ready();
+    await user.click(screen.getByRole("tab", { name: "Session" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("La session n’a pas pu être lue.");
   });
 });

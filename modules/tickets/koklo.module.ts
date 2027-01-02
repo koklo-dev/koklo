@@ -1,5 +1,11 @@
 import { defineApp, defineModule, z } from "@koklo/kit";
-import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "./src/db/tables.ts";
+import {
+  ticketsBreakdowns,
+  ticketsSessionSteps,
+  ticketsSessions,
+  ticketsSprints,
+  ticketsTickets,
+} from "./src/db/tables.ts";
 import {
   assignTicket,
   blockTicket,
@@ -9,6 +15,13 @@ import {
 } from "./src/operations/board.ts";
 import { createTickets, proposeBreakdown, readBreakdown } from "./src/operations/breakdown.ts";
 import { readOverview } from "./src/operations/overview.ts";
+import {
+  endSession,
+  readMine,
+  readSession,
+  reportStep,
+  takeTicket,
+} from "./src/operations/session.ts";
 import { readSprints, searchTicketsOperation } from "./src/operations/sprints.ts";
 import { readBrief, readHistory, readTicket } from "./src/operations/ticket.ts";
 import { privacy } from "./src/privacy.ts";
@@ -27,6 +40,16 @@ export {
   nameTickets,
   sprintsOf,
 } from "./src/domain/breakdown.ts";
+export {
+  AGENT_CLIENTS,
+  type AgentClient,
+  clientOfName,
+  KNOWN_STEPS,
+  knownStepMessage,
+  readBriefMessage,
+  STEP_WORDS_MAX,
+  ticketOfBranch,
+} from "./src/domain/session.ts";
 export {
   reasonOf,
   SPRINT_STATES,
@@ -56,6 +79,7 @@ export { ticketsMessages } from "./src/messages.ts";
 export type { BoardTicketRead, SprintRead } from "./src/operations/board.ts";
 export type { BreakdownRead } from "./src/operations/breakdown.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
+export type { SessionRead } from "./src/operations/session.ts";
 export type { SearchRead, SprintsRead } from "./src/operations/sprints.ts";
 export type { TicketBriefRead, TicketRead } from "./src/operations/ticket.ts";
 
@@ -103,13 +127,18 @@ export const tickets = defineModule({
     readTicket,
     readBrief,
     readHistory,
+    readMine,
+    takeTicket,
+    reportStep,
+    endSession,
+    readSession,
   ],
   events: {
     // A breakdown was proposed, the version's tickets were created (KO-902), or a ticket was moved, given, flagged or
-    // cleared (KO-904): the open windows read again.
+    // cleared (KO-904), an agent took one or reported a step of its session (KO-906): the open windows read again.
     "tickets.changed": z.object({ version: z.string(), tickets: z.number().int() }),
   },
-  tables: [ticketsBreakdowns, ticketsSprints, ticketsTickets],
+  tables: [ticketsBreakdowns, ticketsSprints, ticketsTickets, ticketsSessions, ticketsSessionSteps],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
   apps: [

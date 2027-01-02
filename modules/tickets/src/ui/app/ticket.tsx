@@ -13,7 +13,8 @@ import {
 } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import type { ticketsMessages } from "../../messages.ts";
-import type { AGENT_CLIENTS, TicketRead } from "../../operations/ticket.ts";
+import type { TicketRead } from "../../operations/ticket.ts";
+import { CLIENT_NAMES, SessionTab } from "./session.tsx";
 import { StateChip } from "./sprint-card.tsx";
 import { ALERT, CENTER, H1, LEAD, NOTICE_TITLE, SECTION_TITLE } from "./styles.ts";
 
@@ -82,14 +83,6 @@ function useHistory(key: string, open: boolean) {
   useEffect(() => (open ? onChanged?.(reload) : undefined), [open, onChanged, reload]);
   return state;
 }
-
-/** Claude Code, Codex, Cursor: the products' own names; another agent is said in words. */
-const CLIENT_NAMES: Record<(typeof AGENT_CLIENTS)[number], string | null> = {
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  cursor: "Cursor",
-  other: null,
-};
 
 const SUPPORT_WORDS = {
   phone: "tickets.screen.phone",
@@ -529,7 +522,7 @@ type Tab = "build" | "session" | "pullRequest" | "history";
 /**
  * A ticket's page (KO-905, board FinTicketsTicket): the back button, its title and state, its number, sprint and who
  * builds it; the tabs `À construire` (features, scenarios, when it is done, the validated screen and the person),
- * `Session` (KO-906), `Pull request` (KO-907) and `Historique` (its entries of the log). The sprint it belongs to is
+ * `Session` (the agent's steps, KO-906), `Pull request` (KO-907) and `Historique` (its entries of the log). The sprint it belongs to is
  * told to the window once read (its trail and sidebar).
  */
 export function TicketPage({
@@ -622,7 +615,7 @@ export function TicketPage({
           {
             value: "session",
             label: m["tickets.ticket.tabSession"](),
-            content: <p style={LEAD}>{m["tickets.session.none"]()}</p>,
+            content: <SessionTab ticket={data.ticket.key} open={tab === "session"} m={m} />,
           },
           {
             value: "pullRequest",
