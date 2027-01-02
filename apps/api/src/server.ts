@@ -27,7 +27,7 @@ import { EventHub } from "./event-hub.ts";
 import { githubAccess } from "./github-app.ts";
 import { readLimits } from "./limits/config.ts";
 import { logger } from "./logger.ts";
-import { enabledModuleIds, installedModules, loadModules } from "./modules.ts";
+import { enabledModuleIds, installedMessages, installedModules, loadModules } from "./modules.ts";
 import { PRIVACY_QUEUE, prepareRequest } from "./privacy/jobs.ts";
 import { sessionActorOf } from "./session.ts";
 import { startTelemetry } from "./telemetry.ts";
@@ -184,6 +184,8 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       signup: config.signup,
       operator: config.operator,
       modules,
+      // Every installed module's catalog: a log line, a module's text or an error over MCP in the reader's language.
+      messages: installedMessages,
       previewModules: config.previewModules,
       ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
     },

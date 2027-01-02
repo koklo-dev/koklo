@@ -1,0 +1,33 @@
+# Agents
+
+The Agents app (sprint 9, KO-909): the team's coding agents plugged in by MCP (Claude Code, Codex, Cursor or another),
+who each acts for, on which machine, what it does now and its last action, and an agent's sheet with what its
+person's role lets it do, what no agent ever does, its latest actions, pausing and unplugging it. A preview module
+(`KOKLO_PREVIEW_MODULES`). See [Create a module](../../docs/guides/create-a-module.md).
+
+It declares no operation: an agent is a personal agent token (`core_agent_tokens`, KO-004), the platform's own data,
+so its operations are the platform's (`apps/api/src/agents/`), on the three doors. Pausing or unplugging any agent is
+the core's `agents.manage` (the Owner and the Admin); anyone pauses or unplugs her own. A paused agent's MCP calls are
+refused with `agents.error.paused`, whose text is in this module's catalogs.
+
+| Operation               | What                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `agents.list`           | The team's agents, never a token, and what the caller's own agent could do (`team.members`).   |
+| `agents.get`            | One agent: its rights from its person's role and its latest actions (`team.members`).          |
+| `agents.pause`          | Pauses an agent: the MCP door refuses its calls until it is resumed (own, or `agents.manage`). |
+| `agents.resume`         | Resumes a paused agent (own, or `agents.manage`).                                              |
+| `agents.revokeToken`    | Unplugs an agent, irreversibly: its token is revoked, its actions stay in the log.             |
+| `tickets.agentActivity` | The Tickets module's: what each agent does now on its ticket (`En ce moment`).                 |
+
+| Screen            | Board                                                 | Path                |
+| ----------------- | ----------------------------------------------------- | ------------------- |
+| The team's agents | `FinAgents`, `FinAgentsLea`                           | `/`                 |
+| An agent's sheet  | `FinAgentsFiche`, `FinAgentsPause`, `FinAgentsSombre` | `/agent/<token id>` |
+
+| Path              | What                                                                    |
+| ----------------- | ----------------------------------------------------------------------- |
+| `koklo.module.ts` | The manifest: the teal app with the robot, opened from the Tickets app. |
+| `src/domain/`     | The reads' shapes and the screens' pure rules.                          |
+| `src/ui/app/`     | The window: the list and an agent's sheet.                              |
+| `src/messages/`   | `fr.json` (reference) and `en.json`, keys `agents.area.meaning`.        |
+| `test/`           | Domain, manifest, catalog and window tests.                             |

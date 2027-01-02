@@ -1,25 +1,27 @@
-import { architecture } from "@koklo/architecture";
+import { agents, agentsMessages } from "@koklo/agents";
+import { architecture, architectureMessages } from "@koklo/architecture";
 import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
-import { data } from "@koklo/data";
-import { design } from "@koklo/design";
-import { framing } from "@koklo/framing";
-import { functional } from "@koklo/functional";
-import { idea } from "@koklo/idea";
+import { data, dataMessages } from "@koklo/data";
+import { design, designMessages } from "@koklo/design";
+import { framing, framingMessages } from "@koklo/framing";
+import { functional, functionalMessages } from "@koklo/functional";
+import { idea, ideaMessages } from "@koklo/idea";
 import {
   type AccessPolicy,
   type AnyModule,
   CORE_PERMISSIONS,
   createAccessPolicy,
+  type MessageCatalog,
   SHIPPED_SPACE_TEMPLATES,
   type ValidatedModules,
   validateModules,
 } from "@koklo/kit";
-import { mockups } from "@koklo/mockups";
-import { review } from "@koklo/review";
-import { team } from "@koklo/team";
-import { technical } from "@koklo/technical";
-import { tickets } from "@koklo/tickets";
-import { versions } from "@koklo/versions";
+import { mockups, mockupsMessages } from "@koklo/mockups";
+import { review, reviewMessages } from "@koklo/review";
+import { team, teamMessages } from "@koklo/team";
+import { technical, technicalMessages } from "@koklo/technical";
+import { tickets, ticketsMessages } from "@koklo/tickets";
+import { versions, versionsMessages } from "@koklo/versions";
 
 /** The modules this API serves. Empty until the first module is written with the Kit. */
 export const installedModules: readonly AnyModule[] = [
@@ -34,7 +36,28 @@ export const installedModules: readonly AnyModule[] = [
   technical,
   architecture,
   tickets,
+  agents,
   team,
+];
+
+/**
+ * The message catalogs of those modules (`<camelId>Messages`): what the API writes in a reader's language (a log line, an
+ * error over MCP, a module's text read on the server) is found in them, a preview module's included.
+ */
+export const installedMessages: readonly MessageCatalog[] = [
+  ideaMessages,
+  framingMessages,
+  functionalMessages,
+  reviewMessages,
+  versionsMessages,
+  designMessages,
+  mockupsMessages,
+  dataMessages,
+  technicalMessages,
+  architectureMessages,
+  ticketsMessages,
+  agentsMessages,
+  teamMessages,
 ];
 
 /**

@@ -1,3 +1,4 @@
+import { agents, agentsMessages } from "@koklo/agents";
 import { architecture, architectureMessages } from "@koklo/architecture";
 import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
 import { data, dataMessages } from "@koklo/data";
@@ -32,6 +33,7 @@ export const installedModules: readonly AnyModule[] = [
   technical,
   architecture,
   tickets,
+  agents,
   team,
 ];
 
@@ -48,6 +50,7 @@ export const installedMessages: readonly MessageCatalog[] = [
   technicalMessages,
   architectureMessages,
   ticketsMessages,
+  agentsMessages,
   teamMessages,
 ];
 
