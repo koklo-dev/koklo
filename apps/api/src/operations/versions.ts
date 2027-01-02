@@ -72,6 +72,7 @@ import {
   firstNameOf,
   followSpec,
   getSpec,
+  markBuildingSpec,
   remindRefusal,
   remindSpec,
   stepsOf,
@@ -1581,6 +1582,40 @@ function versionsApprove(api: ApiDeps, modules: readonly AnyModule[]) {
 }
 
 /**
+ * A signed version is being built (KO-902): the Tickets app created its tickets, so it moves from `validated` to
+ * `construction`, which Versions and the project's badge say ("en construction"), and `versions.yaml` follows in the
+ * operation's transaction. A version further on is left as it is; an unsigned one is refused.
+ */
+function versionsMarkBuilding(api: ApiDeps) {
+  return defineOperation({
+    ...markBuildingSpec,
+    async run({ input, ctx }) {
+      await lockProject(ctx, input.projectId);
+      const db = executorOf(ctx);
+      const versions = await readVersions(db, input.projectId);
+      const version = versionOf(versions, input.version, input.projectId);
+      const number = formatVersion(version);
+      if (!isSigned(version.state)) {
+        throw new Invalid({ key: "versions.error.notSignedYet", params: { version: number } });
+      }
+      if (version.state !== "validated") {
+        return {
+          version: number,
+          state: version.state as "construction" | "acceptance" | "delivered",
+          changed: false,
+        };
+      }
+      await db
+        .update(projectVersions)
+        .set({ state: "construction", updatedAt: new Date() })
+        .where(and(eq(projectVersions.id, version.id), eq(projectVersions.state, "validated")));
+      await afterVersionsChanged(api, ctx, input.projectId);
+      return { version: number, state: "construction" as const, changed: true };
+    },
+  });
+}
+
+/**
  * The Versions module's operations (KO-506, KO-602), when it is on: `versions.list` and `versions.create` as the
  * platform served them, then the page of any version and its elements (or those of "Plus tard"), changing and deleting
  * an unsigned version, choosing the version the person's desktop follows (KO-603), submitting it to the client and
@@ -1604,5 +1639,6 @@ export function versionsOperations(
     versionsSubmit(api, modules, publicUrl),
     versionsRemind(publicUrl),
     versionsApprove(api, modules),
+    versionsMarkBuilding(api),
   ];
 }
