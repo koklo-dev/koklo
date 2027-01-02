@@ -148,5 +148,9 @@
   "data.section.summary": "Résumé pour le client",
   "data.lead.summary": "Écrit par Koklo, sans jargon. Le client le lit pour information.",
   "data.client.title": "Vos données",
-  "data.client.group": "Comment l’agence le construit"
+  "data.client.group": "Comment l’agence le construit",
+  "data.legend.keyMark": "id",
+  "data.legend.referenceMark": "→ table",
+  "data.legend.manyMark": "n → 1",
+  "data.legend.manyManyMark": "n ↔ n"
 }

@@ -115,7 +115,7 @@ export function FlowPage({ item, t, call, place, go, actions }: DeliverableItemP
               blockSize: drawing.frame.h,
             }}
           >
-            <span className="ko-diagram-frame__kind">alt</span>
+            <span className="ko-diagram-frame__kind">{t("architecture.flow.alt")}</span>
           </div>
         ) : null}
         {drawing.frames.map((frame) =>

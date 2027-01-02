@@ -114,5 +114,6 @@
   "architecture.decision.reason": "Pourquoi elle est écartée",
   "architecture.decision.plain": "En clair, pour le client",
   "architecture.decision.components": "Composants concernés",
-  "architecture.sheet.plain": "En clair"
+  "architecture.sheet.plain": "En clair",
+  "architecture.flow.alt": "alt"
 }

@@ -114,5 +114,6 @@
   "architecture.decision.reason": "Why it was set aside",
   "architecture.decision.plain": "In plain words, for the client",
   "architecture.decision.components": "Components concerned",
-  "architecture.sheet.plain": "In plain words"
+  "architecture.sheet.plain": "In plain words",
+  "architecture.flow.alt": "alt"
 }
