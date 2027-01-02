@@ -45,7 +45,7 @@ import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { withDemoReview } from "./shell-demo-review.ts";
 import { demoTeamHost, teamDemoOf } from "./shell-demo-team.ts";
-import { ticketsDemoOf, withDemoTickets } from "./shell-demo-tickets.ts";
+import { ticketsDemoAt, ticketsDemoOf, withDemoTickets } from "./shell-demo-tickets.ts";
 import { deskVersionsOf, versionsDemoOf, withDemoVersions } from "./shell-demo-versions.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
 import "./shell-page.css";
@@ -140,6 +140,10 @@ function TeamShellPage() {
           ...(open === "mockups"
             ? { at: mockupsDemoAt(mockupsDemoOf(query().get("mockups"))) }
             : {}),
+          // `&tickets=sprint` opens the Tickets app on sprint 2's board (FinTicketsSprint, KO-904).
+          ...(open === "tickets" && ticketsDemoAt(ticketsDemoOf(query().get("tickets")))
+            ? { at: ticketsDemoAt(ticketsDemoOf(query().get("tickets"))) ?? "/" }
+            : {}),
           // `&at=/tables/reservations/rendez_vous` opens a deliverable's window on that page (KO-1312).
           ...(DELIVERABLE_MODULES.includes(open) && query().get("at")
             ? { at: query().get("at") ?? "/" }
@@ -156,7 +160,8 @@ function TeamShellPage() {
   // `?open=mockups` opens the Mockups app on board FinMaquettesADessiner, `&mockups=nolist` before the list (KO-801),
   // `&mockups=drawn` on S-05 drawn (FinMaquettes, KO-802).
   const mockupsDemo = mockupsDemoOf(query().get("mockups"));
-  // `?open=tickets` opens the Tickets app on board FinTicketsDecoupage, `&tickets=sprints` on FinTickets (KO-901).
+  // `?open=tickets` opens the Tickets app on board FinTicketsDecoupage, `&tickets=sprints` on FinTickets (KO-901),
+  // `&tickets=sprint` on sprint 2 (FinTicketsSprint, KO-904).
   const ticketsOpen = query().get("open") === "tickets";
   const ticketsDemo = ticketsDemoOf(query().get("tickets"));
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
