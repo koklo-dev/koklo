@@ -896,6 +896,24 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinTicketsPR: TK-110's page on `Pull request`, #42 opened by Moussa's agent and its five checks, the screen's
+   * waiting for KO-908 (KO-907).
+   */
+  ticketsPullRequest: {
+    path: "/dev/shell?open=tickets&tickets=ticket",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Payer l’acompte", exact: true }).waitFor();
+    },
+    steps: async (page) => {
+      await page.getByRole("tab", { name: "Pull request" }).click();
+      await page.getByText("#42 · Payer l’acompte (TK-110)").waitFor();
+      await page.getByText("Awa ou Karim, sur GitHub").waitFor();
+      // The board draws the page at rest, not the focus the click left.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
   /** FinParToutes: v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later (KO-601). */
   versionsAll: {
     path: "/dev/shell?open=versions&versions=all",
