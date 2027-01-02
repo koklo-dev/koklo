@@ -26,6 +26,7 @@ import { sendReturn } from "./src/operations/returns.ts";
 import { addReturn, readReturn, readReturns } from "./src/operations/returns-list.ts";
 import { searchAcceptance } from "./src/operations/search.ts";
 import { readClientReport, sign } from "./src/operations/sign.ts";
+import { readSigned } from "./src/operations/signed.ts";
 import { readTrial } from "./src/operations/trial.ts";
 import { addTrial, editTrial, removeTrial } from "./src/operations/trials.ts";
 import { privacy } from "./src/privacy.ts";
@@ -156,6 +157,7 @@ export const acceptance = defineModule({
     readClientReport,
     sign,
     readClientWindow,
+    readSigned,
   ],
   // A defect's ticket done closes its return and sends her trial back to replay (KO-1007).
   subscriptions: [closeFixedReturn],
