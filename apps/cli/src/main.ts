@@ -1,16 +1,26 @@
 #!/usr/bin/env node
+import { rmSync } from "node:fs";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { DesignError, designPull } from "./design-pull.ts";
 import { designPush, pushReport, SUPPORTS, type Support } from "./design-push.ts";
+import {
+  DeviceLoginError,
+  deviceLogin,
+  readStoredToken,
+  storeToken,
+  tokenFileOf,
+} from "./device-login.ts";
 import { createModule, installModule, NewModuleError } from "./new-module.ts";
-import { ConfigError, relayConfigOf, startRelay } from "./relay.ts";
+import { ConfigError, type RelayConfig, relayConfigOf, startRelay } from "./relay.ts";
 import { screenPushReport, ticketsScreenPush } from "./tickets-screen.ts";
 
 const USAGE = `Usage: koklo <command>
 
   mcp                    Serve Koklo's tools over stdio for a local agent (Claude Code, Codex, Cursor),
-                         relaying to the API. Environment: KOKLO_TOKEN (a personal agent token, required),
-                         KOKLO_URL (the Koklo address, default http://localhost:4000).
+                         relaying to the API. --url <Koklo address> (or KOKLO_URL, default
+                         http://localhost:4000). Without KOKLO_TOKEN, it connects itself: it prints a code
+                         and an address, the person answers in Koklo's Agents window, and the token is kept in
+                         ~/.config/koklo/tokens/ for the next start (never shown).
   design pull <S-nn>     Write a screen's sheet, what the coding agent receives, in .koklo/screens/<S-nn>/
                          (brief.json, brief.md, instructions.md for drawing its mockup, and the current mockup's
                          <support>.html), read with the token's rights. --project <id or name> (or KOKLO_PROJECT)
@@ -142,9 +152,35 @@ async function tickets(args: readonly string[]): Promise<number> {
   }
 }
 
-async function mcp(): Promise<number> {
+/** The relay's settings: `KOKLO_TOKEN`, else the token kept for this Koklo, else a device login (KO-910). */
+async function relaySettings(
+  env: Readonly<Record<string, string | undefined>>,
+  fresh: boolean,
+): Promise<{ config: RelayConfig; file?: string }> {
+  if (env.KOKLO_TOKEN?.trim()) return { config: relayConfigOf(env) };
+  const base = new URL(relayConfigOf({ ...env, KOKLO_TOKEN: "-" }).url.origin);
+  const file = tokenFileOf(base);
+  const kept = fresh ? undefined : readStoredToken(file);
+  const token =
+    kept ?? (await deviceLogin({ base, say: (line) => process.stderr.write(`${line}\n`) }));
+  if (!kept) storeToken(file, token);
+  return { config: relayConfigOf({ ...env, KOKLO_TOKEN: token }), file };
+}
+
+async function mcp(args: readonly string[]): Promise<number> {
+  const url = flagOf(args, "--url");
+  const env = url ? { ...process.env, KOKLO_URL: url } : process.env;
   try {
-    const stop = await startRelay(relayConfigOf(process.env), new StdioServerTransport());
+    let settings = await relaySettings(env, false);
+    const stop = await startRelay(settings.config, new StdioServerTransport()).catch(
+      async (error: unknown) => {
+        // A kept token that was unplugged in Koklo: connect again, once.
+        if (!settings.file) throw error;
+        rmSync(settings.file, { force: true });
+        settings = await relaySettings(env, true);
+        return startRelay(settings.config, new StdioServerTransport());
+      },
+    );
     const shutdown = () => void stop().finally(() => process.exit(0));
     process.stdin.on("end", shutdown);
     process.on("SIGINT", shutdown);
@@ -152,7 +188,9 @@ async function mcp(): Promise<number> {
     return -1;
   } catch (error) {
     const message =
-      error instanceof ConfigError ? error.message : `Cannot reach Koklo: ${String(error)}`;
+      error instanceof ConfigError || error instanceof DeviceLoginError
+        ? error.message
+        : `Cannot reach Koklo: ${String(error)}`;
     process.stderr.write(`koklo mcp: ${message}\n`);
     return 1;
   }
@@ -161,7 +199,7 @@ async function mcp(): Promise<number> {
 /** The `koklo` command. With `mcp`, stdout carries the MCP messages: everything for people goes to stderr. */
 async function main(args: readonly string[]): Promise<number> {
   const [command, ...rest] = args;
-  if (command === "mcp") return mcp();
+  if (command === "mcp") return mcp(rest);
   if (command === "new") return newModule(rest);
   if (command === "design") return design(rest);
   if (command === "tickets") return tickets(rest);
