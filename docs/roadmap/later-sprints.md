@@ -2074,6 +2074,26 @@ as a `data:` address.
 - Given a pushed screen, then its capture is a file of the organization and the comparison page shows it through a
   link that expires.
 
+### KO-1292 · Say a paused agent in the Tickets app
+
+**Module** `tickets` · **Size** S · **Status** To do · **Depends on** KO-909
+
+**Screens**: `FinTicketsSession`, `FinTickets` (the sidebar's `Équipe › Agents`).
+
+**Why**: found while building KO-909. An agent can now be paused (`paused_at` on its token, its MCP calls refused), but
+the ticket's Session tab and the Tickets sidebar's `2 au travail` still count its open session as at work (KO-906's
+state "agent paused" waited for KO-909).
+
+**To build**
+
+- `tickets.session` and `tickets.agentActivity` say when the session's agent is paused (from `agents.listTokens`).
+- The Session tab shows `En pause` on the agent's card with who paused it; the sidebar does not count it at work.
+
+**Acceptance criteria**
+
+- Given Moussa's agent paused while its session on TK-110 is open, then the Session tab says it is paused and the
+  sidebar reads `1 au travail`.
+
 ---
 
 ## Spaces on screen

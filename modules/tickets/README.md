@@ -166,6 +166,7 @@ reason, not a state.
 | `tickets.pushScreen`       | write  | `tickets.manage` | stores a built screen's boxes and capture per validated support, compares them with the mockup, recomputes the open pull request's `Écran conforme`                   |
 | `tickets.screenCheck`      | read   | `tickets.read`   | the ticket's last pushed screens per support: mockup, built boxes, drifts, verdict, whether a fix was asked; captures on demand                                       |
 | `tickets.requestFix`       | write  | `tickets.manage` | asks the agent to fix the last failed screens: notes it in the open session, the agent reads `fix` in `tickets.mine` and `tickets.brief`                              |
+| `tickets.agentActivity`    | read   | `tickets.read`   | what each agent does now in the project: its latest open session's ticket and whether it fixes, waits for a review or is blocked                                      |
 
 ## Screens
 
