@@ -915,8 +915,8 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     },
   },
   /**
-   * FinTicketsEcart: TK-112's page on `Pull request`, #44 blocked by the built S-04 drifting 6 px, `Comparer avec
-   * l’écran validé` instead of GitHub, the review after the fix (KO-908).
+   * FinTicketsEcart: TK-112's page on `Pull request`, #44 blocked by the built S-04 drifting 6 px, the comparison
+   * button instead of GitHub, the review after the fix (KO-908).
    */
   ticketsEcart: {
     path: "/dev/shell?open=tickets&tickets=ecart",
