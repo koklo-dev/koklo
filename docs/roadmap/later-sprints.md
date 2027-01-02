@@ -1917,6 +1917,50 @@ phone or another computer opens the columns again.
 
 - Given Karim picks `Liste` on his computer, when he opens the same sprint on his phone, then it shows as a list.
 
+### KO-1285 · Note in the ticket's session that its agent read the brief
+
+**Module** `tickets` · **Size** S · **Status** To do · **Depends on** KO-905, KO-906
+
+**Screens**: `FinTicketsSession` (the first step, "A lu TK-110 : 3 fonctionnalités, 9 critères et l’écran S-06").
+
+**Why**: found while building KO-905. Reading `tickets.brief` should add the session step "A lu TK-110…" when the
+reader is an agent, but the sessions' tables come with KO-906, and `tickets.brief` is a read: a read operation writes
+nothing in its transaction.
+
+**To build**
+
+- When an agent reads `tickets.brief` on a ticket whose session it holds, the step `read_brief` (with the features,
+  criteria and screen counted) is recorded after the read, the way the platform writes what follows a call (or
+  `tickets.brief` becomes a write with a read's permission, if the Kit allows it).
+- A person reading the brief adds nothing.
+
+**Acceptance criteria**
+
+- Given Moussa's agent holds TK-110's session and calls `tickets_brief` over MCP, then the Session tab shows "A lu
+  TK-110 : 3 fonctionnalités, 9 critères et l’écran S-06".
+- Given Awa reads the brief on the screen, then no step is added.
+
+### KO-1286 · Read a ticket's whole history without scanning the project's log
+
+**Module** `platform`, `tickets` · **Size** S · **Status** To do · **Depends on** KO-905
+
+**Screens**: `FinTicketsTicket` (`Historique`).
+
+**Why**: found while building KO-905. The activity log has no subject: `tickets.history` reads the project's latest
+500 entries through `activity.list` and keeps those naming the ticket, so an old ticket of a busy project loses its
+oldest entries (the tab says so) and every opening reads ten pages.
+
+**To build**
+
+- `activity.list` filters by operation prefix and message parameter (`tickets.*`, `key` = `TK-110`), or the log keeps
+  the subject an operation names (an indexed column).
+- `tickets.history` reads only the ticket's entries, page by page.
+
+**Acceptance criteria**
+
+- Given TK-101 moved once and 600 entries written since on other tickets, then its history shows its move and its
+  creation, and says nothing is missing.
+
 ---
 
 ## Spaces on screen
