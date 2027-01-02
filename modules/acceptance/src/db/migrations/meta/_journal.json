@@ -15,6 +15,13 @@
       "when": 1798891564019,
       "tag": "0001_scenarios-and-trials",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798894091286,
+      "tag": "0002_runs-and-returns",
+      "breakpoints": true
     }
   ]
 }

@@ -97,6 +97,7 @@ function overviewOf(demo: AcceptanceDemo) {
     proposal: { scenarios: 84, trials: TRIALS.length },
     campaign: null,
     groups: [],
+    run: null,
     returns: { open: 0 },
     report: "not_ready",
     canManage: true,
@@ -130,6 +131,7 @@ function overviewOf(demo: AcceptanceDemo) {
       total,
       playedBy: ["ci", "client"],
     })),
+    run: null,
     returns: { open: 2 },
   };
 }

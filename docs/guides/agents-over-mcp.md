@@ -76,7 +76,38 @@ the client's validation, never through a larger limit.
 The check is as trustworthy as whoever runs the push: run it in the pull request's CI, with a token kept in the CI's
 secrets, rather than from the agent's own machine.
 
-`koklo tickets report --junit <file>` is not there yet (KO-1288): report the CI's tests with `tickets_reportTests`.
+### `koklo tickets report` in CI
+
+```bash
+KOKLO_TOKEN=… KOKLO_URL=https://<instance> KOKLO_PROJECT=<project> \
+  koklo tickets report TK-110 --junit test-results/junit.xml --head "$GITHUB_SHA"
+```
+
+It reads the JUnit XML report your test runner writes (Vitest `--reporter=junit`, Playwright's `junit` reporter, Jest,
+pytest…): each test case's name, its outcome (a `failure` or an `error` fails it, `skipped` skips it) and the scenario
+tags of its name and its properties (`<property name="tag" value="@TS-016-1"/>`), and sends them with
+`tickets_reportTests`. It exits 2 when a test fails.
+
+## The acceptance campaign's results (sprint 10)
+
+| Tool (MCP)                | What the agent does with it                                                                        |
+| ------------------------- | -------------------------------------------------------------------------------------------------- |
+| `acceptance_reportRun`    | The tests the CI ran on the test environment, for the commit it deployed (what the CLI sends).     |
+| `acceptance_recordResult` | A scenario no test carries, played by hand: passed, or failed with a note (a return opens for it). |
+
+A scenario is one acceptance criterion of the signed version (`TS-016-1`); the test that proves it carries the
+criterion's tag `@TS-016-1`, or its feature's `@TS-016`, which proves every criterion of the feature at once. The job
+that deploys the test environment runs the tests against it and reports them for the commit it deployed:
+
+```bash
+KOKLO_TOKEN=… KOKLO_URL=https://<instance> KOKLO_PROJECT=<project> \
+  koklo acceptance report --junit test-results/junit.xml --sha "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY"
+```
+
+While the campaign runs, its commit follows the latest run, a scenario passes when every test carrying its tag passes,
+fails when one does not (a return waits to be classified), and is left to the team when no test carries it. Once the
+acceptance report is sent, the campaign stays on its commit: a newer run is kept and shown, not taken. A run of another
+repository than the campaign's is refused. It exits 2 when a scenario fails.
 
 ### Branch protection
 

@@ -210,3 +210,47 @@ describe("the campaign R-1 over Postgres (KO-1002)", () => {
     expect((await call("versions.markAcceptance", { version: "0.1.0" }, "lea")).status).toBe(403);
   });
 });
+
+describe("the campaign's results over Postgres (KO-1003)", () => {
+  it("takes the CI's run on the staging commit, leaves an untested scenario to the team and opens a return", async () => {
+    const { ok, call } = instance();
+    await built(ok);
+    await ok("acceptance.proposeCampaign", { versionId: "0.1.0" });
+    await ok("acceptance.open", FORM);
+    const run = {
+      repository: "atelier/portail",
+      commit: "B4E0D12",
+      tests: [
+        { name: "sends the reminder the day before @TS-001-1", outcome: "passed" },
+        { name: "a clear message", outcome: "failed", tags: ["@TS-001-2"] },
+      ],
+    };
+    expect((await call("acceptance.reportRun", run, "lea")).status).toBe(403);
+    expect(
+      (await call("acceptance.reportRun", { ...run, repository: "someone/else" })).status,
+    ).toBe(400);
+    const out = await ok("acceptance.reportRun", run);
+    expect(out).toMatchObject({
+      campaign: "R-1",
+      commit: "b4e0d12",
+      taken: true,
+      scenarios: { passed: 1, failed: 1, toPlay: 1 },
+      returnsOpened: 1,
+    });
+    expect(
+      (await call("acceptance.recordResult", { scenario: "TS-001-1", result: "passed" })).status,
+    ).toBe(409);
+    const recorded = await ok("acceptance.recordResult", {
+      scenario: "TS-002-1",
+      result: "passed",
+    });
+    expect(recorded).toMatchObject({ commit: "b4e0d12", returnOpened: false });
+    const overview = await ok("acceptance.overview", {});
+    expect(overview).toMatchObject({
+      campaign: { commit: "b4e0d12" },
+      run: { commit: "b4e0d12", total: 2, passed: 1 },
+      groups: [{ title: "Rappels", passed: 2, total: 4, playedBy: ["ci", "team", "client"] }],
+      returns: { open: 1 },
+    });
+  });
+});

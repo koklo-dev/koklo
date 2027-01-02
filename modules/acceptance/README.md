@@ -33,6 +33,17 @@ given with its scenarios (`acceptance_scenarios`), takes the proposal's trials, 
 ticket of the version is open, when the version is not in construction, with no proposal, and when a campaign is
 already open (409).
 
+The results (KO-1003). `acceptance.reportRun` (`acceptance.manage`; what `koklo acceptance report --junit <file>` sends
+from the CI job that deploys the test environment) takes the tests run on a commit, with the tickets' shape and the
+Kit's tag reading (`scenarioTagsOf`): a scenario passes when every test carrying its criterion's tag (`@TS-016-1`) or
+its feature's (`@TS-016`) passes, fails when one does not (a return `À classer` opens for it, one per scenario), and is
+played by the team when no test carries it. Every run is kept (`acceptance_runs`); while the campaign is open its
+commit follows the latest run, and a moved commit sends back to `À rejouer` the trials and team results of a feature a
+defect fixed since they were played; once the report is sent, the campaign stays on its commit. A run of another
+repository is refused; a whole run emits one `acceptance.changed`. `acceptance.recordResult` records a scenario the team
+plays: passed, or failed with a note (200 characters), which opens a return; a scenario a test carried in the latest run
+is the CI's. The returns live in `acceptance_returns` (origin `trial`, `scenario` or `review`; classified in KO-1007).
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A

@@ -2,6 +2,8 @@ import { defineApp, defineModule, z } from "@koklo/kit";
 import {
   acceptanceCampaigns,
   acceptanceProposals,
+  acceptanceReturns,
+  acceptanceRuns,
   acceptanceScenarios,
   acceptanceTrials,
 } from "./src/db/tables.ts";
@@ -9,6 +11,7 @@ import { openCampaign } from "./src/operations/open.ts";
 import { readOverview } from "./src/operations/overview.ts";
 import { proposeCampaign } from "./src/operations/proposal.ts";
 import { readProposal } from "./src/operations/read-proposal.ts";
+import { recordResult, reportRun } from "./src/operations/results.ts";
 import { addTrial, editTrial, removeTrial } from "./src/operations/trials.ts";
 import { privacy } from "./src/privacy.ts";
 
@@ -34,6 +37,13 @@ export {
   trialKey,
   trialsOf,
 } from "./src/domain/proposal.ts";
+export {
+  countRun,
+  type RunCount,
+  scenarioAfterRun,
+  tagsOfScenario,
+  toReplay,
+} from "./src/domain/results.ts";
 export { acceptanceMessages } from "./src/messages.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
 export type { ProposalRead } from "./src/operations/read-proposal.ts";
@@ -83,13 +93,22 @@ export const acceptance = defineModule({
     addTrial,
     editTrial,
     removeTrial,
+    reportRun,
+    recordResult,
   ],
   events: {
     // Something of the acceptance changed (one event per write, one for a whole CI run): only the Acceptance queries
     // read again (KO-1280).
     "acceptance.changed": z.object({}),
   },
-  tables: [acceptanceCampaigns, acceptanceProposals, acceptanceScenarios, acceptanceTrials],
+  tables: [
+    acceptanceCampaigns,
+    acceptanceProposals,
+    acceptanceScenarios,
+    acceptanceTrials,
+    acceptanceRuns,
+    acceptanceReturns,
+  ],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
   apps: [

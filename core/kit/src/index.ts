@@ -481,6 +481,14 @@ export {
   timestamp,
   uuid,
 } from "./table.ts";
+export {
+  featureTagOf,
+  REPORT_TESTS_MAX,
+  type ReportedTest,
+  reportedTest,
+  scenarioTagsOf,
+  TEST_TAGS_MAX,
+} from "./test-report.ts";
 export type { ValidatedModules, ValidateModulesOptions } from "./validate.ts";
 export { manifestIssues, validateModules } from "./validate.ts";
 export {

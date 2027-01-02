@@ -10,6 +10,7 @@ import {
   storeToken,
   tokenFileOf,
 } from "./device-login.ts";
+import { acceptanceReport, ticketsReport } from "./junit.ts";
 import { createModule, installModule, NewModuleError } from "./new-module.ts";
 import { ConfigError, type RelayConfig, relayConfigOf, startRelay } from "./relay.ts";
 import { screenPushReport, ticketsScreenPush } from "./tickets-screen.ts";
@@ -34,6 +35,14 @@ const USAGE = `Usage: koklo <command>
                          and a capture: Koklo compares them with the drift limit and the pull request's check
                          follows. --head <commit> (or GITHUB_SHA) for the pull request's head commit. Needs
                          tickets.manage.
+  tickets report <TK-nnn> --junit <file>
+                         Send the tests of a JUnit XML report to the ticket's open pull request: its Tests and
+                         scenarios checks follow. --head (or --sha) <commit>, else GITHUB_SHA. Needs tickets.manage.
+  acceptance report --junit <file>
+                         Send the tests the CI ran on the test environment for the commit it deployed: the
+                         acceptance campaign's scenarios follow their @TS-016-1 tags (a feature's @TS-016 counts for
+                         all its criteria). --sha <commit> (or GITHUB_SHA), --repository <owner/name> (or
+                         GITHUB_REPOSITORY), --project <id or name>. Needs acceptance.manage.
   new module <id>        Create modules/<id> from templates/module, link it into the workspace and compile
                          its messages: \`pnpm dev\` shows it on the desktop. --no-install skips the linking.
 `;
@@ -117,8 +126,78 @@ async function design(args: readonly string[]): Promise<number> {
   }
 }
 
+/** What the person reads when a command fails: its own sentence, else that Koklo could not be reached. */
+function failure(command: string, error: unknown): number {
+  const message =
+    error instanceof ConfigError || error instanceof DesignError
+      ? error.message
+      : `Cannot reach Koklo: ${String(error)}`;
+  process.stderr.write(`koklo ${command}: ${message}\n`);
+  return 1;
+}
+
+/** `koklo tickets report TK-110 --junit <file> [--head <commit>] [--project <id or name>]` (KO-1288). */
+async function ticketsReportCommand(args: readonly string[]): Promise<number> {
+  const [ticket, ...flags] = args;
+  const junit = flagOf(flags, "--junit");
+  if (ticket === undefined || ticket.startsWith("-") || !junit) {
+    process.stderr.write(USAGE);
+    return 1;
+  }
+  const project = flagOf(flags, "--project") ?? process.env.KOKLO_PROJECT?.trim();
+  const headSha =
+    flagOf(flags, "--head") ?? flagOf(flags, "--sha") ?? process.env.GITHUB_SHA?.trim();
+  try {
+    const { text, failed } = await ticketsReport(relayConfigOf(process.env), {
+      ticket,
+      junit,
+      ...(project ? { project } : {}),
+      ...(headSha ? { headSha } : {}),
+    });
+    process.stderr.write(text);
+    return failed > 0 ? 2 : 0;
+  } catch (error) {
+    return failure("tickets report", error);
+  }
+}
+
+/**
+ * `koklo acceptance report --junit <file> [--sha <commit>] [--repository <owner/name>] [--project <id or name>]`
+ * (KO-1003): the CI step after deploying the test environment.
+ */
+async function acceptance(args: readonly string[]): Promise<number> {
+  const [verb, ...flags] = args;
+  const junit = flagOf(flags, "--junit");
+  const sha = flagOf(flags, "--sha") ?? process.env.GITHUB_SHA?.trim();
+  const repository = flagOf(flags, "--repository") ?? process.env.GITHUB_REPOSITORY?.trim();
+  if (verb !== "report" || !junit) {
+    process.stderr.write(USAGE);
+    return 1;
+  }
+  if (!sha || !repository) {
+    process.stderr.write(
+      "koklo acceptance report: give the commit deployed (--sha, or GITHUB_SHA) and the repository (--repository owner/name, or GITHUB_REPOSITORY).\n",
+    );
+    return 1;
+  }
+  const project = flagOf(flags, "--project") ?? process.env.KOKLO_PROJECT?.trim();
+  try {
+    const { text, failed } = await acceptanceReport(relayConfigOf(process.env), {
+      junit,
+      sha,
+      repository,
+      ...(project ? { project } : {}),
+    });
+    process.stderr.write(text);
+    return failed > 0 ? 2 : 0;
+  } catch (error) {
+    return failure("acceptance report", error);
+  }
+}
+
 /** `koklo tickets screen push TK-112 --url <built page> [--head <commit>] [--project <id or name>]`. */
 async function tickets(args: readonly string[]): Promise<number> {
+  if (args[0] === "report") return ticketsReportCommand(args.slice(1));
   const [noun, verb, ticket, ...flags] = args;
   const url = flagOf(flags, "--url");
   if (
@@ -203,6 +282,7 @@ async function main(args: readonly string[]): Promise<number> {
   if (command === "new") return newModule(rest);
   if (command === "design") return design(rest);
   if (command === "tickets") return tickets(rest);
+  if (command === "acceptance") return acceptance(rest);
   process.stderr.write(USAGE);
   return command === undefined || command === "help" || command === "--help" ? 0 : 1;
 }

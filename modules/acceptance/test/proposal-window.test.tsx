@@ -27,6 +27,7 @@ const OVERVIEW: OverviewRead = {
   proposal: { scenarios: 7, trials: 2 },
   campaign: null,
   groups: [],
+  run: null,
   returns: { open: 0 },
   report: "not_ready",
   canManage: true,

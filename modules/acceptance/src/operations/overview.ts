@@ -2,6 +2,8 @@ import { defineOperation, type OperationContext, z } from "@koklo/kit";
 import {
   acceptanceCampaigns,
   acceptanceProposals,
+  acceptanceReturns,
+  acceptanceRuns,
   acceptanceScenarios,
   acceptanceTrials,
 } from "../db/tables.ts";
@@ -63,6 +65,18 @@ export const OverviewOut = z.object({
       playedBy: z.array(z.enum(PLAYERS)),
     }),
   ),
+  /**
+   * The campaign's latest run reported by the CI (KO-1003): its commit (a newer one than the campaign's once the report
+   * was sent), when, its tests and those passing; null before any (`La CI n’a encore rien rejoué…`).
+   */
+  run: z
+    .object({
+      commit: z.string(),
+      at: z.string(),
+      total: z.number().int(),
+      passed: z.number().int(),
+    })
+    .nullable(),
   /** The returns still open (`2 ouverts`). */
   returns: z.object({ open: z.number().int() }),
   /** Where the acceptance report stands (`pas prêt`, `prêt`, `signé`). */
@@ -84,6 +98,7 @@ async function campaignFacts(
 ): Promise<{
   checks: CheckFact[];
   openReturns: number;
+  run: { commit: string; at: string; total: number; passed: number } | null;
   proposal: { scenarios: number; trials: number } | null;
 }> {
   if (campaignId === null) {
@@ -98,12 +113,19 @@ async function campaignFacts(
     return {
       checks: [],
       openReturns: 0,
+      run: null,
       proposal: waiting ? { scenarios: waiting.scenarios, trials: trials.length } : null,
     };
   }
-  const [scenarios, trials] = await Promise.all([
+  const [scenarios, trials, open, [run]] = await Promise.all([
     ctx.db.select(acceptanceScenarios, { where: { campaignId } }),
     ctx.db.select(acceptanceTrials, { where: { campaignId } }),
+    ctx.db.select(acceptanceReturns, { where: { campaignId, closedAt: null } }),
+    ctx.db.select(acceptanceRuns, {
+      where: { campaignId },
+      orderBy: [{ column: "createdAt", direction: "desc" }],
+      limit: 1,
+    }),
   ]);
   return {
     checks: [
@@ -118,7 +140,15 @@ async function campaignFacts(
         passed: trial.state === "works",
       })),
     ],
-    openReturns: 0,
+    openReturns: open.length,
+    run: run
+      ? {
+          commit: run.commit,
+          at: run.createdAt.toISOString(),
+          total: run.total,
+          passed: run.passed,
+        }
+      : null,
     proposal: null,
   };
 }
@@ -171,6 +201,7 @@ export const readOverview = defineOperation({
         proposal: null,
         campaign: null,
         groups: [],
+        run: null,
         returns: { open: 0 },
         report: "not_ready" as const,
         canManage,
@@ -196,6 +227,7 @@ export const readOverview = defineOperation({
           }
         : null,
       groups: campaign ? groupCounts(campaign.groups, facts.checks) : [],
+      run: facts.run,
       returns: { open: facts.openReturns },
       report: reportStateOf(campaign ?? null),
       canManage,

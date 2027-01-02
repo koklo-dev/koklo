@@ -66,12 +66,14 @@ describe("the Acceptance module (KO-1001)", () => {
     expect(app?.routes.map((route) => route.path)).toEqual(["/", "/proposal", "/campaign"]);
   });
 
-  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials)", () => {
+  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials; KO-1003: results)", () => {
     expect(acceptance.tables?.map((table) => table.name)).toEqual([
       "acceptance_campaigns",
       "acceptance_proposals",
       "acceptance_scenarios",
       "acceptance_trials",
+      "acceptance_runs",
+      "acceptance_returns",
     ]);
     expect(
       acceptance.operations.map((operation) => [
@@ -87,6 +89,8 @@ describe("the Acceptance module (KO-1001)", () => {
       ["acceptance.addTrial", "acceptance.manage", "write"],
       ["acceptance.editTrial", "acceptance.manage", "write"],
       ["acceptance.removeTrial", "acceptance.manage", "write"],
+      ["acceptance.reportRun", "acceptance.manage", "write"],
+      ["acceptance.recordResult", "acceptance.manage", "write"],
     ]);
     expect(Object.keys(acceptance.events ?? {})).toEqual(["acceptance.changed"]);
   });
