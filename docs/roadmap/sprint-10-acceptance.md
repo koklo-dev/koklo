@@ -1,0 +1,823 @@
+# Sprint 10 · Acceptance
+
+**Duration**: one week · **Version**: v0.4.0 · **Goal**: a version that is built is tried before it goes live, and Marie
+says yes on a precise commit. Koklo proposes the acceptance campaign (`R-1`) from the signed version: one scenario per
+acceptance criterion (`TS-016-1`), played by the CI on the staging commit, or by the team when no test carries it, and a
+few trials in Marie's words, two per group at most, that she plays on the test version in her "Vos essais" app. What
+fails comes back as a return: a defect ("anomalie", blocking or minor) becomes a ticket of the version, a change request
+("demande de changement") goes into the next version and blocks nothing; Koklo proposes the class, a person decides.
+Koklo writes the release notes without jargon. Once her trials are played, no blocking defect is open and the automatic
+scenarios pass, the team sends the acceptance report ("procès-verbal") and only Marie signs it, without reserve, with
+reserves, or not yet; her signature is tied to the commit and turns green the `koklo/version` check of the release pull
+request. Delivery (sprint 11) takes over from there.
+
+| Ticket  | Title                                                                                           | Size |
+| ------- | ----------------------------------------------------------------------------------------------- | ---- |
+| KO-1001 | Open the Acceptance app ("Recette") on the version being built                                  | M    |
+| KO-1002 | Propose and open campaign R-1: scenarios per criterion, Marie's trials, test version, commit    | L    |
+| KO-1003 | Record the results: the CI's run on the staging commit, the scenarios the team plays            | M    |
+| KO-1004 | Follow the campaign: overview, journeys by group, a group's checks, a feature's scenarios       | L    |
+| KO-1005 | Let Marie play her trials in "Vos essais": overview, a group, a trial, "Ça marche"              | L    |
+| KO-1006 | "Ça ne marche pas": Marie's return, the team's view of her trial, the answer she reads          | M    |
+| KO-1007 | Classify a return: Koklo proposes, a defect becomes a ticket, a change request the next version | L    |
+| KO-1008 | Let Koklo write the release notes, without jargon                                               | M    |
+| KO-1009 | Prepare the acceptance report and send it to Marie when it is ready                             | M    |
+| KO-1010 | Let only Marie sign the acceptance report: without reserve, with reserves, or not yet           | L    |
+| KO-1011 | Turn the release pull request's `koklo/version` check green on the commit Marie accepted        | M    |
+| KO-1012 | Show the acceptance on both desktops, in the badges and in Marie's "Avancement"                 | M    |
+| KO-1013 | Finish the sprint: dark mode, phone, board comparison, the acceptance journey and the guide     | S    |
+
+Order: KO-1001 then KO-1002 (the app, then the campaign it holds), KO-1003 and KO-1004 (results, then the pages that
+show them), KO-1005 and KO-1006 (Marie's trials and her returns), KO-1007 (classifying them), KO-1008 to KO-1010 (notes,
+report, signature), KO-1011 (the check on GitHub), KO-1012 (the desktops), KO-1013 last. KO-1005 can start once KO-1002
+is merged, in parallel with KO-1003 and KO-1004.
+
+Follow-ups found while building this sprint take the numbers after its own tickets, from **KO-1050** up (the `KO-12nn`
+range is full up to KO-1300, and sprint 13's took KO-1313 and KO-1314); they go in
+[later-sprints.md](later-sprints.md#follow-ups) like the earlier ones.
+
+**Decisions taken for this sprint** (reversible, to confirm with Jo):
+
+- **Acceptance is work tracking, in tables, not in the spec**, like the tickets: a campaign, its results, Marie's trials
+  and returns, the release notes and the report change many times a day and must not commit nor go through the Review.
+  So `acceptance_*` tables; the campaign refers to the spec by its ids (`F-016`, its criteria) and to the signed version
+  (`spec-v0.1.0`). **No acceptance tag**: the only tags stay `spec-vX.Y.Z` (Koklo, on signing the version) and `vX.Y.Z`
+  (release-please, on `main`). The signed report lives in Koklo's tables and in the `koklo/version` check run on the
+  commit; `versions.yaml` keeps the state `acceptance` until Delivery sets `delivered`.
+- **Scenarios are computed from the signed version, not invented and not read from a Quality deliverable.** The Quality
+  deliverable (sprint 15) does not exist yet: the campaign takes the features of the signed snapshot and their
+  acceptance criteria (`functional.signedSpec`), one scenario per criterion, numbered `TS-<feature>-<criterion>`
+  (`TS-016-1` for the first criterion of F-016), grouped by the Functional spec's groups, which the boards call
+  "Parcours". When Quality exists, its scenarios may replace or complete these (a later decision, not this sprint's).
+  The same signed version always gives the same scenarios.
+- **A scenario's tag is its criterion's.** A test carrying `@TS-016-1` proves criterion 1 of F-016; a test carrying only
+  the feature's `@TS-016` (as sprint 9's agents were asked) proves every criterion of F-016 at once. The tickets' check
+  counts both as `@TS-016` already (its pattern reads the feature's number); from this sprint the brief asks the agents
+  for the criterion's tag. A scenario no test carries is **played by the team** ("Équipe"), who records passed or failed
+  with a word of explanation.
+- **Automated results are per commit.** The CI job that deploys the test environment reports its run for the commit it
+  deployed (`acceptance.reportRun`, same test list and the same tag counting as `tickets.reportTests`, with the command
+  `koklo acceptance report --junit`); the tickets' reports are not reused, since they tested a branch, not the commit
+  Marie tries. **The campaign follows the latest commit reported on the test environment until the report is sent to
+  Marie**, then it is frozen on that commit (a newer run is kept and shown, but the report must be withdrawn and sent
+  again to take it). Marie's trials and the team's results stay when the commit moves, except those of a feature a
+  defect's ticket touched since: they go back to "À rejouer".
+- **Marie's trials are few and in her words** (the "cadrage libre" principle): Koklo proposes at most two trials per
+  group, each with at most four steps ("Comment faire") and what should happen ("Ce qui doit se passer", from the
+  features' criteria, in plain words), about three minutes each. The team edits, removes or adds trials before and
+  during the campaign. Without an AI key, one trial per group is made from its first feature's title and criteria. Koklo
+  never adds a criterion nor a feature.
+- **Koklo proposes, a person classifies.** A return is "À classer" until a member of the team picks "Anomalie bloquante"
+  (a criterion of the signed version fails: it blocks the report), "Anomalie mineure" (a flaw, no criterion fails: a
+  ticket that does not block), or "Demande de changement" (not in the signed version: planned for the next version, does
+  not block). Koklo's proposal (with an AI key) says which and why in one or two sentences. A defect becomes a ticket of
+  the version (`TK-115`) in its last sprint, flagged as an acceptance defect; the return closes when its ticket is done.
+  A change request is planned in the next unsigned version (`v0.2.0`), else in "Plus tard".
+- **The report is ready when** (the board's four lines): Marie's trials are all played, no blocking defect is open, the
+  automatic scenarios (and those the team plays) pass on the campaign's commit, and the release notes exist. Then the
+  team sends it ("Envoyer le procès-verbal à Marie", irreversible: it tells her). **Only Marie signs it**, with
+  `acceptance.sign` (client only) and the operation flagged `humanOnly` (sprint 9's decision: "the acceptance report's
+  signature later"): no agent, not even hers, and not Koklo's. Her decision is one of three: "Je valide la version, elle
+  peut être mise en ligne" (without reserve), "Je valide, avec des réserves à corriger après" (her reserves become minor
+  defects, the version may go live), "Je ne valide pas encore" (with her words: the report goes back to the team, a
+  return to classify, and the next sending opens campaign R-2 on the same version).
+- **The signature is tied to the commit.** It records the campaign, the commit, what she read (a fingerprint of the
+  report's content, as `versions.approve` does for a version), her decision and the time. Koklo then publishes the check
+  run `Koklo · recette signée` (`koklo/version`) through the GitHub App's `publishCheck`: green on the accepted commit,
+  red on any other head commit of a pull request towards the repository's default branch ("Ce commit n’a pas de
+  procès-verbal signé"), in progress while a campaign runs on it. Branch protection can require it (the guide says how).
+  Publishing needs the worker's git port, so this sprint builds the worker's generic `check-run` job; KO-1287 (the
+  screen check run) then only queues it.
+- **The boundary with Delivery (sprint 11)**: Acceptance publishes the signature, the check and the release notes;
+  Delivery tracks the deployment through GitHub read-only, reads `koklo/version` and sets `delivered`. Until then
+  "Ouvrir Livraison" opens Delivery's coming-up app, and Marie's thanks page names the production address without a
+  date.
+- **The reading budget.** An open desktop already makes about 266 reads a minute against a person's limit of 300
+  (KO-1282). Acceptance adds no polling anywhere: one module event `acceptance.changed` (no payload, KO-007) per write,
+  one for a whole CI run whatever its number of tests, reaching only the Acceptance queries (KO-1280); the sidebar, the
+  overview and the desktop's card share one read (`acceptance.overview`, one query key); Marie's windows read her own
+  operation once per event. The acceptance journey counts the calls and fails with the count when a person's busiest
+  minute goes above 240 (80 % of the limit, KO-1282's target), not on a refused read.
+- **Who does what**: `acceptance.read` for the agency's roles; `acceptance.manage` (open the campaign, record results,
+  classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the Designer (the product
+  space's `DESIGNER_NOT_CODE`); `acceptance.comment` (add a return found while reviewing) for every agency role;
+  `acceptance.clientRead` and `acceptance.clientTry` (her trials and her returns) and `acceptance.sign` for the client
+  only (`clientOnly`). One operation, three doors: every operation is on the screen, over MCP and to Koklo's agent, in
+  the person's permissions; a local agent over MCP does what the server agent does (reporting a run, recording a result,
+  classifying, drafting the notes), never the signature.
+- **One window, one block** (docs/guides/ux-rules.md#one-window-one-block) wins over the boards, which still draw the
+  floating left bar and cap the content: the sidebar is inside the window, the content takes its whole width, Koklo
+  stays a separate floating panel. Each moved part is a `drift` (`one-window-rule`, `full-width-rule`) or a `shift`,
+  listed in the pull request.
+- The module stays previewed (`KOKLO_PREVIEW_MODULES`: `acceptance` requires `versions` and `tickets`), so `develop`
+  stays releasable; KO-1013 says whether it leaves preview with the rest of v0.4.0 once Delivery is built.
+
+**Data**:
+
+- Tables of the `acceptance` module (one migration per ticket that adds one, `pnpm db:generate`):
+  - `acceptance_campaigns`: project, version (`0.1.0`), `number` (unique per project, `R-` + number), `state` `open` |
+    `sent` | `signed` | `refused`, the test environment (name, address, a note for the client), the repository and the
+    current `commit`, `starts_on`, `ends_on`, `opened_by`, `opened_at`, `frozen_at` (the report sent).
+  - `acceptance_scenarios`: campaign, feature id, criterion number, `scenario_id` (`TS-016-1`), the criterion's text as
+    signed, group id, `played_by` `ci` | `team`, `result` `to_play` | `passed` | `failed`, the commit and run it comes
+    from, recorded by and at, the team's note (200 characters at most).
+  - `acceptance_runs`: campaign, repository, commit, reported by (agent token or person), at, counts, and counts by tag
+    (`@TS-016-1` → tests, passing).
+  - `acceptance_trials`: campaign, `number` (`E-07`), group id, feature ids, title, steps, expected results, minutes,
+    position, `state` `to_do` | `works` | `returned` | `to_replay`, played at, the commit it was played on, `named_by`
+    `koklo` | `rules` | `team`.
+  - `acceptance_returns`: campaign, title, the words as written (2000 characters at most), `found_by` (person), origin
+    (`trial` with its trial, or `review`), `class` `to_classify` | `blocking` | `minor` | `change`, Koklo's proposal
+    (class and reason), the ticket (`TK-115`) or the version it was planned in, classified by and at, the note to the
+    client, created at.
+  - `acceptance_attachments`: return, PNG or JPEG, 2 MB at most (kept apart so lists never read it, as
+    `tickets_screen_captures`, until KO-1291 gives the organization's file storage).
+  - `acceptance_release_notes`: campaign, one line per group, the "Pour la suite" line, `written_by` `koklo` | `rules` |
+    `team`, edited by and at.
+  - `acceptance_reports`: campaign, commit, the content Marie reads (tried, result, returns, notes) and its
+    `fingerprint`, sent by and at, `decision` `accepted` | `reserves` | `refused`, her reserves or her words, signed by
+    and at, `withdrawn_at`.
+- Platform and other modules:
+  - `project_versions` gains `accepted_at` and `accepted_commit` (migration in `core/db`), set by
+    `versions.markAccepted`; `versions.markAcceptance` moves a version from `construction` to `acceptance` (existing
+    state).
+  - `tickets_tickets` gains `defect` (`blocking` | `minor`, null for a ticket of the breakdown) and `return_id`.
+- No spec kind and no format change: acceptance is not in the repository.
+
+---
+
+### KO-1001 · Open the Acceptance app ("Recette") on the version being built
+
+**Module** `acceptance` (new) · **Size** M · **Status** To do · **Depends on** KO-913
+
+**Screens**: `FinRecette` (frame, sidebar), `FinRecettePret` (sidebar "prêt").
+
+**Why**: once the version is built, the team tries it in its own app, next to the Tickets it comes from.
+
+**To build**
+
+- The module `modules/acceptance` (Kit module, previewed, `requires: ["versions", "tickets"]`), permissions
+  `acceptance.read`, `acceptance.manage`, `acceptance.comment`, `acceptance.clientRead`, `acceptance.clientTry` and
+  `acceptance.sign` (the last three `clientOnly`, the agency's roles never hold them; `acceptance.manage` kept from the
+  Designer by `DESIGNER_NOT_CODE`); its app icon (green, the rocket `rocket_launch`, as the dock of the boards), its
+  catalogs (fr, en), its agent instructions and its window, following "one window, one block". It replaces the
+  `/dev/shell` demo's stand-in `acceptance` app and takes the journey's place after Tickets
+  (`desktop: { page: "journey" }`).
+- The sidebar: "Recette" / "Essayer la version avant la mise en ligne", then "Campagne R-1" with "Vue d’ensemble" and
+  one entry per group with its checks passed ("Prestations", "9 sur 9"; "Réservation d’un créneau", "39 sur 40"), then
+  "Pour finir": "Retours" with "2 ouverts", "Notes de version", "Procès-verbal" with "pas prêt", "prêt" or "signé".
+  Before a campaign exists the sidebar holds only "Campagne proposée".
+- The window opens on the campaign's overview (KO-1004) when one is open, else on the proposal (KO-1002); while the
+  version is not built yet it says "La recette commence quand la version est construite." with "Ouvrir les tickets";
+  with no signed version, "Aucune version signée pour l’instant." with "Ouvrir Versions". It opens from the dock, from
+  Koklo, from search ⌘K and from a link (`/p/$projectId/acceptance/…`, `pathInUrl`).
+- Read operation `acceptance.overview`: the version followed (the one the desktop follows when it is built or in
+  acceptance, else the lowest one in construction), its campaign (number, state, dates, environment, commit), counts by
+  group (checks passed and total, played by), the returns open, the report's readiness. One query key, shared by the
+  sidebar, the overview and the desktop's card (KO-1012).
+
+**Acceptance criteria**
+
+- Given v0.1.0 in construction with all its tickets done and no campaign, when Awa opens Recette, then the window opens
+  on "Campagne proposée".
+- Given v0.1.0 in construction with tickets still open, then the window says the acceptance starts once the version is
+  built, and offers to open the Tickets.
+- Given a Designer, then the app opens read-only; given a client, then `acceptance.overview` is refused.
+- Given the sidebar, the overview and the desktop open together and one `acceptance.changed`, then `acceptance.overview`
+  is read once.
+
+**States to cover**: loading, error, no signed version, version not built, insufficient permissions, dark, narrow window
+(sidebar collapses).
+
+**Operations**: `acceptance.overview` (read, `acceptance.read`).
+
+**Data**: first migration: `acceptance_campaigns`.
+
+**Out of scope**: the campaign's proposal (KO-1002), the pages (KO-1004).
+
+---
+
+### KO-1002 · Propose and open campaign R-1: scenarios per criterion, Marie's trials, test version, commit
+
+**Module** `acceptance`, `apps/api` (versions), `functional` · **Size** L · **Status** To do · **Depends on** KO-1001
+
+**Screens**: `FinRecette` (what the campaign holds once open); no board draws the proposal: it is built with the app's
+parts (title, card, tables) and checked by hand, like Tickets' "Découpage proposé".
+
+**Why**: nobody writes ninety scenarios and twelve trials by hand; Koklo proposes them from what Marie signed, the team
+adjusts, and Marie gets her trials in one click.
+
+**To build**
+
+- The proposal, pure and tested in the module's domain: from the signed snapshot (`functional.signedSpec` at the
+  version: groups, features, criteria in order), one scenario per criterion (`TS-016-1`…), grouped by group in the
+  spec's order; and Marie's trials (see Decisions): Koklo proposes them in `prepare` with `askKoklo` when the
+  organization has an AI key (at most two per group, at most four steps, expected results taken from the criteria in
+  plain words, the title in her words: "Payer l’acompte de 10 €", "Annuler et être remboursée"); the answer is checked
+  (non-empty, 80 characters a title, at most two per group, each naming features of its group) and falls back on the
+  rules. Without a key, one trial per group from its first feature.
+- `acceptance.propose` (write, `acceptance.manage`, asks Koklo; the Kit reserves `<module>.propose` for
+  `defineProposal`, so name it `acceptance.proposeCampaign` if it collides) stores the proposal; the page "Campagne
+  proposée": heading "Recette de v0.1.0", the card "Koklo propose la campagne R-1" / "84 scénarios, un par critère, et
+  12 essais pour Marie, deux par groupe au plus.", the trials' table ("Essai", "Groupe", "Durée"), each editable (title,
+  steps, expected, minutes) or removable, "Ajouter un essai"; the test version (name and address taken from the
+  Technical deliverable's environment that is neither development nor production, read through `ctx.call`, else typed),
+  the note Marie reads on it ("comme le vrai site, mais rien n’y est payé pour de vrai"), the end date (a week by
+  default), the repository and the commit (the latest run reported on the test environment, KO-1003, else typed: 7 to 40
+  hexadecimal characters), and "Ouvrir la campagne R-1".
+- `acceptance.open` (irreversible: it tells Marie; over MCP it waits for the person's confirmation) creates the
+  campaign, its scenarios and trials in one transaction, numbers them (`R-1`, `E-01`…), calls `versions.markAcceptance`
+  (new, `apps/api`, permission `versions.build`, three doors: `construction` → `acceptance`, so the badge reads "v0.1.0
+  · en recette"), tells Marie (bell and email, "Votre site est prêt à essayer") and emits `acceptance.changed`. Refused
+  while a ticket of the version is not done (`acceptance.error.notBuilt`, naming how many), when the version is not in
+  construction, or when a campaign is already open (`acceptance.error.alreadyOpen`, 409).
+- `acceptance.editTrial`, `acceptance.addTrial`, `acceptance.removeTrial` (write, `acceptance.manage`) change the trials
+  during the campaign too; a trial Marie already played cannot be removed.
+- The tickets' brief (`tickets.brief`) now names the criterion's tag: "9 scénarios, un par critère, étiquetés @TS-016-1,
+  @TS-016-2…" (the scenarios line keeps the feature's tags for tickets written before).
+
+**Acceptance criteria**
+
+- Given v0.1.0 signed with 28 features and 84 criteria in 6 groups, when the proposal is made, then it holds 84
+  scenarios `TS-001-1`… in the groups' order and at most 12 trials, at most two per group.
+- Given the same signed version twice, then the scenarios are the same (only the trials' words may differ with Koklo).
+- Given Koklo's model failing or no AI key, then the trials are made by the rules and the page says nothing is lost.
+- Given "Ouvrir la campagne R-1", then R-1 exists on the commit given, v0.1.0 reads "en recette", Marie is told, and a
+  second call is refused.
+- Given an agent over MCP calling `acceptance_open`, then it waits for its person's confirmation in Koklo.
+
+**States to cover**: proposing (skeleton rows), no AI key, error, no Technical deliverable (the address typed), tickets
+still open, insufficient permissions, dark.
+
+**Operations**: `acceptance.proposeCampaign` (write, `acceptance.manage`, asks Koklo), `acceptance.proposal` (read,
+`acceptance.read`), `acceptance.open` (irreversible, `acceptance.manage`), `acceptance.addTrial`,
+`acceptance.editTrial`, `acceptance.removeTrial` (write, `acceptance.manage`), `versions.markAcceptance` (write,
+`versions.build`).
+
+**Data**: `acceptance_scenarios`, `acceptance_trials` (migration); the proposal kept on `acceptance_campaigns` until
+opened (or its own row, the ticket's choice).
+
+**Out of scope**: scenarios from the Quality deliverable (sprint 15), a campaign for a version not built.
+
+---
+
+### KO-1003 · Record the results: the CI's run on the staging commit, the scenarios the team plays
+
+**Module** `acceptance`, `apps/cli`, `tickets` (shared counting) · **Size** M · **Status** To do · **Depends on**
+KO-1002
+
+**Screens**: `FinRecetteScenarios` (the results of one feature's scenarios).
+
+**Why**: the CI plays every criterion that has a test on the very commit Marie tries, and the team knows what is left to
+play by hand.
+
+**To build**
+
+- `acceptance.reportRun` (write, `acceptance.manage`; an agent token or the CI's token): the repository, the commit and
+  the tests as a list (name, outcome, tags), the same input and counting as `tickets.reportTests` (`tagsOfTest`, moved
+  to a shared place or exported by the tickets module; the criterion's tag `@TS-016-1` read besides the feature's).
+  Stored in `acceptance_runs`; when the campaign is not frozen, the commit becomes the campaign's and the scenarios'
+  results are recomputed: a scenario is `passed` when every test carrying its tag (or its feature's) passes, `failed`
+  when one fails, `to_play` with no test (then `played_by` `team`). A run on another repository than the campaign's is
+  refused. One event for the whole run.
+- `koklo acceptance report --junit <file> [--project <id or name>] [--sha <commit>] [--repository <owner/name>]`
+  (apps/cli): parses JUnit XML (test cases, failures, errors, skipped, the `@TS-…` tags of their names and properties)
+  and calls `acceptance.reportRun` with `KOKLO_TOKEN` and `KOKLO_URL`. The same parser serves
+  `koklo tickets report TK-110 --junit <file>`: this folds in KO-1288.
+- `acceptance.recordResult` (write, `acceptance.manage`): the team marks a scenario it plays `passed` or `failed`, with
+  a note (200 characters) required when it fails; a failed scenario opens a return "À classer" (KO-1007) naming it.
+- A moved commit (see Decisions): trials and team results stay, except those whose features carry a defect ticket done
+  since the commit they were played on, which go back to "À rejouer".
+- The guide's CI step: the job that deploys the test environment runs the tests and `koklo acceptance report`.
+
+**Acceptance criteria**
+
+- Given a run of 120 tests on `a3f9c21`, 84 of them tagged with the campaign's criteria and all passing, then the 84
+  scenarios read "Passe" and the campaign's commit is `a3f9c21`.
+- Given a test tagged `@TS-016` only, then the six scenarios of F-016 follow its outcome.
+- Given a scenario without test, then it reads "À jouer", played by "Équipe", and Karim marks it passed.
+- Given a JUnit file with a failure on `@TS-041-2`, then that scenario fails and a return waits to be classified.
+- Given a run after the report was sent, then it is kept, the campaign stays on its commit, and the report page says a
+  newer commit was tried.
+
+**States to cover**: no run yet ("La CI n’a encore rien rejoué sur l’environnement de recette."), run on another
+repository, moved commit, insufficient permissions.
+
+**Operations**: `acceptance.reportRun` (write, `acceptance.manage`), `acceptance.recordResult` (write,
+`acceptance.manage`).
+
+**Data**: `acceptance_runs` (migration).
+
+**Out of scope**: reading GitHub's check runs as results (the CI reports them), test coverage.
+
+---
+
+### KO-1004 · Follow the campaign: overview, journeys by group, a group's checks, a feature's scenarios
+
+**Module** `acceptance` · **Size** L · **Status** To do · **Depends on** KO-1003
+
+**Screens**: `FinRecette`, `FinRecettePret` (the ready card), `FinRecetteParcours`, `FinRecetteScenarios`.
+
+**Why**: the lead sees at once where the campaign stands, which journey fails and what is left to play.
+
+**To build**
+
+- The overview: title "Recette de v0.1.0", "Campagne R-1 sur l’environnement de recette · commit a3f9c21 · du 25 févr.
+  au 3 mars"; the card that says what is left: "5 essais de Marie à faire, 1 anomalie bloquante ouverte" / "Le
+  procès-verbal part chez Marie dès que les deux sont réglés." with "Voir les retours", or, once ready, "Tout est joué,
+  aucune anomalie bloquante" / "Koklo a préparé le procès-verbal et les notes de version." with "Envoyer le
+  procès-verbal à Marie" (KO-1009); the line "90 vérifications passées sur 96 · 1 échoue · 5 à jouer" and its bar (black
+  while running, green when all pass); "Parcours": the table "Groupe", "Vérifications" ("39 sur 40"), "Joué par"
+  ("Automatique et Marie", "Automatique", "Équipe et Marie"…), "État" ("Passé" green, "En cours", "Échec" red), "1–6 sur
+  6" and the pager past 10. A check is a scenario or a trial of Marie (84 + 12 = 96).
+- A group: breadcrumb "Campagne R-1 › Rappels", the back button, "Rappels", "9 sur 11 passent · Ce qui évite les
+  rendez-vous oubliés." (the group's description), "Rechercher" (`/`); the table "Vérification", "Joué par", "Version",
+  "Résultat": one row per feature ("Recevoir un rappel par SMS · 4 scénarios", "Automatique", "v0.1.0", "4 sur 4
+  passent" green) and one per trial ("Essai de Marie : Recevoir le rappel la veille", "Marie", "Échoue · TK-115" red;
+  "Essai de Marie : Ne plus recevoir de rappels", "À jouer"); 10 a page, "1–5 sur 5".
+- A feature's scenarios: breadcrumb "Campagne R-1 › Paiement de l’acompte › F-016", "Payer un acompte", "F-016 · 6
+  scénarios joués automatiquement le 25 févr. sur le commit a3f9c21"; the table "Scénario" (`TS-016-1`, monospace), "Ce
+  qui est vérifié" (the criterion's text), "Résultat" ("Passe" green, "Échoue" red, "À jouer" with "Passé" / "Échoué"
+  for the team on a scenario it plays); the footnote "Chaque scénario porte l’étiquette de son critère dans les tests.
+  La CI les rejoue à chaque mise en ligne sur l’environnement de recette.".
+- A trial's row opens the trial's page (KO-1006); the pages follow `acceptance.changed` (KO-1280: only Acceptance's
+  queries read again).
+
+**Acceptance criteria**
+
+- Given 90 checks passed out of 96, 1 failing and 5 to play, then the overview reads "90 vérifications passées sur 96 ·
+  1 échoue · 5 à jouer" and Rappels reads "Échec".
+- Given every check passed and no blocking defect, then the card reads "Tout est joué, aucune anomalie bloquante" with
+  "Envoyer le procès-verbal à Marie".
+- Given Rappels, then its five rows show three features with their scenarios passed and two trials of Marie, one failing
+  with its ticket.
+- Given F-016, then its six scenarios show with the criteria's texts as signed.
+
+**States to cover**: no run yet, nothing failing, loading, error, dark, phone (tables become rows).
+
+**Operations**: `acceptance.group` (read, `acceptance.read`), `acceptance.feature` (read, `acceptance.read`),
+`acceptance.search` (read, `defineSearch`, also search ⌘K).
+
+**Data**: none new.
+
+**Out of scope**: history of earlier runs (the latest per commit only), charts.
+
+---
+
+### KO-1005 · Let Marie play her trials in "Vos essais": overview, a group, a trial, "Ça marche"
+
+**Module** `acceptance` (client app), `apps/web` · **Size** L · **Status** To do · **Depends on** KO-1002
+
+**Screens**: `FinMarieEssaisAccueil`, `FinMarieEssaisGroupe`, `FinMarieEssai`.
+
+**Why**: Marie tries her site on the test version, a few minutes at a time, in her words, and says what she saw.
+
+**To build**
+
+- The client app "Vos essais" / "Sur la version de test", the client view of the acceptance module (`client`, permission
+  `acceptance.clientRead`, stage `acceptance`, `dynamicSidebar`); it takes the place of `client-trials`, the coming-up
+  app of `apps/web/src/os/client-modules.ts` (rename or remove it so the module's view replaces it). Sidebar "Vue
+  d’ensemble", then "Ce que fera votre site" with each group and "1 sur 2" (trials played out of total).
+- The overview: "Vos essais", "Sur la version de test, jusqu’au 3 mars · 7 essais faits sur 12"; the card "La version de
+  test" / "recette.salon-lumiere.fr · comme le vrai site, mais rien n’y est payé pour de vrai" (the campaign's address
+  and note) with "Ouvrir" (a new tab); "Ce que fera votre site": the table "Groupe", "Essais" ("1 sur 2 faits"), "État"
+  ("Fait" green, "À faire", "Retour envoyé" blue); "1–6 sur 6".
+- A group: breadcrumb "Vos essais › Paiement de l’acompte", back, "Paiement de l’acompte", "1 sur 2 faits · L’acompte de
+  10 €, le reçu et le remboursement." (the group's summary as she read it); the table "Essai" (title, "Environ 3
+  minutes"), "État" ("Ça marche · idée envoyée", "À faire", "Retour envoyé", "À rejouer"); 10 a page.
+- A trial: breadcrumb "Vos essais › Paiement de l’acompte › Annuler et être remboursée", back, "2 sur 2 dans Paiement de
+  l’acompte · À faire" with previous and next, the title, "Environ 3 minutes, sur la version de test", "Comment faire"
+  (numbered steps: "Ouvrez la version de test : recette.salon-lumiere.fr.", "Annulez depuis l’e-mail de confirmation,
+  plus de 24 h avant.", "Regardez si tout se passe comme écrit ci-dessous."), "Ce qui doit se passer" (checked lines:
+  "Le rendez-vous est annulé et le créneau se libère.", "Un e-mail confirme le remboursement des 10 €."), "Ça marche",
+  "Ça ne marche pas" (KO-1006) and "Un mot pas clair ?" (Koklo explains, as on her other pages).
+- `acceptance.trials` (read, `acceptance.clientRead`): her campaign's trials by group with their state, never a
+  scenario, a ticket, a person of the team or a commit. `acceptance.markWorks` (write, `acceptance.clientTry`,
+  `humanOnly`: it is her own answer, so no agent gives it, not even hers) records "Ça marche" with the commit it was
+  played on; it can be changed to "Ça ne marche pas" until the report is sent.
+- Her trial whose return was classified as a change request reads "Ça marche · idée envoyée" (the site works as signed,
+  her idea went to the next version); the team's view still shows what she answered (board FinRecetteClasser). The
+  boards differ on this, the rule is this decision.
+
+**Acceptance criteria**
+
+- Given 7 trials played out of 12, then the overview reads "7 essais faits sur 12" and Rappels reads "Retour envoyé".
+- Given "Ça marche" on "Annuler et être remboursée", then it reads "Ça marche" in its group, the team's overview counts
+  one more check passed, without reloading.
+- Given Marie, then `acceptance.overview` and `acceptance.group` are refused; given a team member, then
+  `acceptance.trials` answers only through the client preview (`clientOnly`).
+- Given an agent token of Marie's, then `acceptance.markWorks` is refused (`kit.error.humanOnly`).
+
+**States to cover**: no campaign yet (the coming-up screen stays), all done (KO-1010), trial to replay, loading, error,
+dark, phone.
+
+**Operations**: `acceptance.trials` (read, `acceptance.clientRead`), `acceptance.markWorks` (write,
+`acceptance.clientTry`, `humanOnly`).
+
+**Data**: `acceptance_trials` (state, played at, commit).
+
+**Out of scope**: her returns (KO-1006), the signature (KO-1010).
+
+---
+
+### KO-1006 · "Ça ne marche pas": Marie's return, the team's view of her trial, the answer she reads
+
+**Module** `acceptance` · **Size** M · **Status** To do · **Depends on** KO-1005, KO-1004
+
+**Screens**: `FinMarieEssaiRetour`, `FinMarieEssaiReponse`, `FinRecetteAnomalie`.
+
+**Why**: Marie says in one sentence what went wrong, the team sees it on her trial at once, and she knows what happens
+next.
+
+**To build**
+
+- The dialog "Ça ne marche pas" / the trial's title, "Dites ce que vous avez vu", the text (2000 characters), "Ajouter
+  une capture d’écran" (PNG or JPEG, 2 MB), "L’équipe d’Atelier Lumière reçoit votre message et vous répond ici.",
+  "Annuler" / "Envoyer à l’équipe". `acceptance.sendReturn` (irreversible: it tells the team; `acceptance.clientTry`,
+  `humanOnly`) creates the return "À classer" (origin: the trial), marks the trial "Retour envoyé", tells the team
+  (bell, "Marie a envoyé un retour sur E-07") and emits `acceptance.changed`.
+- Her trial after sending: the box "Vous avez écrit : « Le rappel est arrivé à 17 h, pas à 18 h. »" and the answer that
+  follows the classification: "L’équipe corrige. Vous pourrez réessayer dès que ce sera fait." (a defect), "C’est noté
+  pour la version suivante. Votre site peut être mis en ligne sans." (a change request), "L’équipe regarde votre
+  message." (not classified yet), with the team's note when it wrote one; once the defect's ticket is done, the trial
+  reads "À rejouer" and "Corrigé : vous pouvez réessayer.".
+- The team's view of a trial (from a group, the Retours or a link): breadcrumb "Campagne R-1 › Rappels › E-07", back,
+  "Essai de Marie : Recevoir le rappel la veille", "E-07 · Rappels · joué par Marie le 27 févr."; the card with her
+  avatar "Marie a répondu « Ça ne marche pas » et a écrit :" and her words (and her capture); the classification's
+  banner (KO-1007: "Anomalie bloquante · TK-115, Moussa, en cours" / "Le rappel doit partir à 18 h : c’est un critère
+  validé de la version. La mise en ligne attend la correction.", red with the bug glyph), else the classifying card; "Ce
+  qui doit se passer" with its lines.
+- `acceptance.trial` (read, `acceptance.read`): the trial, its answer, its return and classification.
+
+**Acceptance criteria**
+
+- Given Marie sends "Le rappel est arrivé à 17 h, pas à 18 h." on E-07, then Awa's Retours lists it "À classer", her
+  bell says so, and E-07 reads "Retour envoyé" for Marie.
+- Given the return classified as a blocking defect, then Marie reads "L’équipe corrige…" and, once TK-115 is done, "À
+  rejouer".
+- Given a capture of 3 MB, then it is refused with the limit.
+- Given Marie's agent, then `acceptance.sendReturn` is refused.
+
+**States to cover**: not classified yet, defect, change request, fixed (to replay), capture refused, sending failed (her
+text kept), dark, phone.
+
+**Operations**: `acceptance.sendReturn` (irreversible, `acceptance.clientTry`, `humanOnly`), `acceptance.trial` (read,
+`acceptance.read`).
+
+**Data**: `acceptance_returns`, `acceptance_attachments` (migration).
+
+**Out of scope**: classifying (KO-1007), a conversation of several messages (she writes again on a new return).
+
+---
+
+### KO-1007 · Classify a return: Koklo proposes, a defect becomes a ticket, a change request the next version
+
+**Module** `acceptance`, `tickets`, `functional` · **Size** L · **Status** To do · **Depends on** KO-1006
+
+**Screens**: `FinRecetteRetours`, `FinRecetteClasser`, `FinRecetteAnomalie` (the banner).
+
+**Why**: a return is either something to fix in this version or something to add in the next one; deciding quickly and
+right is what keeps the going-live date.
+
+**To build**
+
+- "Retours": title "Retours", "Une anomalie se corrige dans cette version. Une demande de changement part dans la
+  suivante.", "Rechercher"; the table "Retour" (title), "Type" (chips "Anomalie bloquante" red, "Anomalie mineure" grey,
+  "Demande de changement" violet, "À classer" amber), "Trouvé par" ("Marie · essai E-07", "Léa · relecture des écrans"),
+  "Suite" ("TK-115 · Moussa · en cours", "TK-116 corrigé le 27 févr.", "Koklo propose : demande de changement", "Dans
+  v0.2.0"); "1–3 sur 3" and the pager past 10. The sidebar's count says the returns open (to classify, or a defect whose
+  ticket is not done).
+- "Ajouter un retour" (`acceptance.addReturn`, `acceptance.comment`): a member of the team records what she found
+  (title, words, the group), origin `review`.
+- Classifying (board FinRecetteClasser): the return's page shows her words, then the violet card "Koklo propose :
+  demande de changement" / "Choisir le montant de l’acompte n’était pas dans la version validée. Ce n’est pas un
+  problème du site : l’envie part dans v0.2.0 sans bloquer la mise en ligne." (Koklo's proposal, computed once in
+  `prepare` with `askKoklo` from her words, the trial's features and criteria; without a key, no proposal and the card
+  reads "À classer"), the segment "Anomalie bloquante" / "Anomalie mineure" / "Demande de changement" (Koklo's choice
+  preselected) and the button that follows the choice: "Créer le ticket" for a defect, "Mettre dans v0.2.0" for a change
+  (the next unsigned version; "Mettre dans Plus tard" without one); an optional note to Marie.
+- `acceptance.classify` (write, `acceptance.manage`): a defect calls `tickets.createDefect` (new, `tickets.manage`,
+  three doors) which adds a ticket to the version's last sprint (`TK-115`, the next number, titled after the return,
+  `defect` blocking or minor, carrying the trial's features, state "À faire"), so the Tickets app shows it, with the
+  line "Anomalie de recette" on its card and first in "À regarder maintenant" when blocking; a change calls
+  `functional.planRequest` (new, `functional.write`, three doors) which plans it in the target version as the Functional
+  spec plans an answered change (`planIn` of `functional.answerChange`), marked "demandée par Marie pendant ses essais".
+  A classification can change while its ticket is not started; the log says who classified what.
+- A return closes when its ticket is done (KO-1003 then replays the trial); a blocking defect keeps the report not
+  ready.
+
+**Acceptance criteria**
+
+- Given E-05's return and an AI key, then Koklo proposes "Demande de changement" with its reason, and "Mettre dans
+  v0.2.0" plans it in v0.2.0, where Versions lists it as asked by Marie.
+- Given E-07's return classified "Anomalie bloquante", then TK-115 exists in the last sprint, blocking, and the report
+  reads "TK-115 en cours".
+- Given TK-115 moved to "Terminé", then the return reads "TK-115 corrigé le …" and E-07 reads "À rejouer" for Marie.
+- Given no AI key, then the card reads "À classer" and the team classifies all the same.
+- Given a Designer, then she adds a return but cannot classify it.
+
+**States to cover**: no return ("Aucun retour pour l’instant."), proposing, no AI key, no next version, search without
+result, loading, error, insufficient permissions, dark, phone.
+
+**Operations**: `acceptance.returns` (read, `acceptance.read`), `acceptance.return` (read), `acceptance.addReturn`
+(write, `acceptance.comment`), `acceptance.proposeClass` (write, `acceptance.manage`, asks Koklo), `acceptance.classify`
+(write, `acceptance.manage`), `tickets.createDefect` (write, `tickets.manage`), `functional.planRequest` (write,
+`functional.write`).
+
+**Data**: `acceptance_returns` (class, proposal, ticket, planned version); `tickets_tickets` + `defect`, `return_id`
+(migration).
+
+**Out of scope**: splitting a return into several tickets (the team writes the second ticket), estimating the fix.
+
+---
+
+### KO-1008 · Let Koklo write the release notes, without jargon
+
+**Module** `acceptance` · **Size** M · **Status** To do · **Depends on** KO-1007
+
+**Screens**: `FinRecetteNotes`.
+
+**Why**: Marie and her team read what the version does in their words, and the same text goes with the report and,
+later, on her site's page.
+
+**To build**
+
+- The page: title "Notes de version 0.1.0", "Écrites par Koklo, sans jargon, pour Marie et l’équipe du salon",
+  "Modifier"; one row per group ("Prestations" / "Vos clientes voient toutes vos prestations, avec leur durée et leur
+  prix."; "Paiement de l’acompte" / "Un acompte de 10 € confirme le rendez-vous. Il est remboursé si elles annulent plus
+  de 24 h avant.") and "Pour la suite" ("Choisir le montant de l’acompte, la fidélité et le prénom dans le SMS arrivent
+  dans la version 0.2.0.", from the change requests planned and the next version's features); the footnote "Elles
+  partent avec le procès-verbal, puis s’affichent dans Votre site après la mise en ligne.".
+- `acceptance.writeNotes` (write, `acceptance.manage`, asks Koklo): one sentence per group, in the client's language,
+  from the signed features and criteria (never a ticket, a commit, a tool or a feature number), checked (one per group,
+  200 characters at most, no `F-`, `TK-`, `@TS-`) and by the rules without a key (the groups' summaries as she read
+  them). Written when the campaign opens, rewritten on request ("Réécrire"); "Modifier" edits the lines by hand
+  (`acceptance.editNotes`), and Koklo then never rewrites them without being asked.
+- `acceptance.notes` (read, `acceptance.read`; `acceptance.clientNotes` for Marie, `acceptance.clientRead`): Delivery
+  (sprint 11) reads them for "Votre site".
+
+**Acceptance criteria**
+
+- Given six groups, then the notes hold six lines and "Pour la suite", with no feature number or technical word.
+- Given Koklo answering "F-016 permet…", then the line is refused and the rules write it.
+- Given Awa's edit, then the notes read "Écrites par Koklo, revues par Awa" and a new campaign keeps her words unless
+  rewritten.
+
+**States to cover**: writing (skeleton rows), no AI key, nothing for later (no "Pour la suite"), loading, error, dark.
+
+**Operations**: `acceptance.writeNotes` (write, `acceptance.manage`, asks Koklo), `acceptance.editNotes` (write,
+`acceptance.manage`), `acceptance.notes` (read, `acceptance.read`), `acceptance.clientNotes` (read,
+`acceptance.clientRead`).
+
+**Data**: `acceptance_release_notes` (migration).
+
+**Out of scope**: publishing them on GitHub's release (Delivery), a changelog for developers (release-please writes it).
+
+---
+
+### KO-1009 · Prepare the acceptance report and send it to Marie when it is ready
+
+**Module** `acceptance` · **Size** M · **Status** To do · **Depends on** KO-1007, KO-1008
+
+**Screens**: `FinRecettePVPasPret`, `FinRecettePret` (the send button).
+
+**Why**: the team sees exactly what stops the report, and Marie receives it only when there is nothing left to fix.
+
+**To build**
+
+- The page "Procès-verbal de recette", "Prêt quand les essais de Marie sont faits et qu’aucune anomalie bloquante n’est
+  ouverte"; the card "Ce que Marie signe", "Portail de réservation · version 0.1.0", rows "Ce qui a été essayé" ("La
+  version 0.1.0 du portail, sur la version de test, du 25 févr. au 3 mars"), "Résultat" ("90 vérifications passées sur
+  96 pour l’instant"), "Retours" ("1 problème à corriger, 1 corrigé, 1 demande"), "Signature" ("Marie Lefèvre, Salon
+  Lumière": the client's name and her organization; the board's "gérante du Salon Lumière" needs a job title no profile
+  holds, follow-up KO-1050); the four conditions with a clock or a green check and their value: "Les 12 essais de Marie
+  sont faits" ("7 sur 12"), "Aucune anomalie bloquante ouverte" ("TK-115 en cours"), "Les vérifications automatiques
+  passent" ("84 sur 84"), "Les notes de version sont prêtes" ("Écrites par Koklo"); the footnote "Pour l’équipe : la
+  signature est liée au commit a3f9c21 et passe au vert le contrôle koklo/version de la pull request de mise en ligne."
+  with "Voir les retours" (not ready) or "Envoyer le procès-verbal à Marie" (ready).
+- The readiness, pure in the domain (`reportReadiness`): the four conditions on the campaign's commit (see Decisions), a
+  scenario the team plays counting with the automatic ones.
+- `acceptance.sendReport` (irreversible, `acceptance.manage`; over MCP it waits for the person's confirmation): refused
+  while not ready (`acceptance.error.notReady`, naming the first condition missing); freezes the campaign on its commit,
+  stores the report's content and its fingerprint, tells Marie (bell, email "Votre procès-verbal est prêt à signer") and
+  her desktop's "Ce qui attend votre avis". `acceptance.withdrawReport` (write) takes it back before she signs (a newer
+  commit to try, a late defect).
+
+**Acceptance criteria**
+
+- Given 7 trials out of 12 and TK-115 open, then two conditions wait, the footnote names the commit and "Envoyer le
+  procès-verbal à Marie" is not offered (and refused over MCP).
+- Given everything played and passing and no blocking defect, then the report is sent, the campaign is frozen on
+  `a3f9c21`, and Marie is told.
+- Given a minor defect still open, then the report is ready all the same, and its "Retours" row names it.
+- Given the report withdrawn, then Marie's signature is no longer offered and the campaign follows the commits again.
+
+**States to cover**: not ready, ready, sent (waiting for Marie), withdrawn, newer commit tried, loading, error, dark.
+
+**Operations**: `acceptance.report` (read, `acceptance.read`), `acceptance.sendReport` (irreversible,
+`acceptance.manage`), `acceptance.withdrawReport` (write, `acceptance.manage`).
+
+**Data**: `acceptance_reports` (migration).
+
+**Out of scope**: her signature (KO-1010), a PDF of the report.
+
+---
+
+### KO-1010 · Let only Marie sign the acceptance report: without reserve, with reserves, or not yet
+
+**Module** `acceptance`, `apps/api` (versions), `core/mail` · **Size** L · **Status** To do · **Depends on** KO-1009
+
+**Screens**: `FinMarieEssaisFaits`, `FinMariePVSigner`, `FinMariePVSigne`, `FinRecetteSigne`.
+
+**Why**: Marie decides whether her site goes live; nobody else can say yes for her, and her yes is on the exact version
+she tried.
+
+**To build**
+
+- Her overview once everything is played: the green card "Tous vos essais sont faits" / "Signez le procès-verbal : votre
+  site pourra être mis en ligne." with "Signer le procès-verbal" (only once the report was sent; before that "Vos essais
+  sont faits. L’équipe prépare le procès-verbal.").
+- The dialog "Signer le procès-verbal" / "Portail de réservation · version 0.1.0", the table "Vos essais" ("12 faits, du
+  25 févr. au 3 mars"), "Ce qui a été corrigé" ("Le rappel part bien la veille à 18 h", from the defects fixed in her
+  words), "Pour la suite" ("Choisir le montant de l’acompte, dans la version 0.2.0"); "Votre décision": "Je valide la
+  version, elle peut être mise en ligne", "Je valide, avec des réserves à corriger après", "Je ne valide pas encore"
+  (the last two ask her words); "Pas encore" / "Signer".
+- `acceptance.sign` (irreversible, `acceptance.sign`, client only, `humanOnly`: refused to any agent on every door and
+  left out of MCP's `tools/list`): checks the report is the one sent and unchanged (its fingerprint), records her
+  decision with the commit. Without reserve or with reserves: the campaign is `signed`, `versions.markAccepted` (new,
+  `apps/api`, platform only through `ctx.call`: sets `accepted_at` and `accepted_commit`) makes the badge read "v0.1.0 ·
+  recette signée" (hers "v0.1.0 · bientôt en ligne"), her reserves become minor defects (KO-1007's
+  `tickets.createDefect`), the check run is queued (KO-1011), the team is told, a copy of the report leaves by email to
+  Marie and to the project's Owner (`core/mail`, in each reader's language). Not yet: the campaign is `refused`, her
+  words become a return to classify, and the next `acceptance.sendReport` opens R-2 on the same version (same scenarios
+  and trials, results kept).
+- Her thanks page: breadcrumb "Vos essais › Procès-verbal", the seal, "Merci Marie, votre site peut être mis en ligne",
+  "L’équipe le met en ligne sur reserver.salon-lumiere.fr. Vous serez prévenue, et une copie du procès-verbal part par
+  e-mail." (the production address from the Technical deliverable; the board's date "le 4 mars" comes with Delivery,
+  sprint 11: a drift until then), "Retour au bureau".
+- The team's report once signed: "Signé le 3 mars", "Résultat" "Les 96 vérifications passent, dont les 12 essais de
+  Marie", "Retours" "2 problèmes corrigés, 1 demande gardée pour la version 0.2.0", "Signature" "Signé par Marie Lefèvre
+  le 3 mars, sans réserve" ("avec des réserves" and her words otherwise), the four conditions green ("TK-115 corrigé"),
+  and "Ouvrir Livraison" (Delivery's coming-up app until sprint 11); the sidebar reads "signé".
+
+**Acceptance criteria**
+
+- Given the report sent, when Marie chooses "Je valide la version, elle peut être mise en ligne" and signs, then the
+  campaign is signed on `a3f9c21`, the badge reads "recette signée", and an email copy is queued.
+- Given an Owner's agent, or Marie's, calling `acceptance_sign`, then it is refused with `kit.error.humanOnly` and
+  `tools/list` does not offer it; given Awa on the screen, then it is refused (`acceptance.sign` is the client's).
+- Given "Je valide, avec des réserves à corriger après" and two reserves, then two minor defects exist and the version
+  may go live.
+- Given "Je ne valide pas encore" with her words, then a return waits to be classified and the next sending is R-2.
+- Given the report withdrawn while her dialog is open, then her signature is refused and she reads why.
+
+**States to cover**: not sent yet, signing, signed without reserve, with reserves, refused, report changed meanwhile,
+email server down (the signature stands, the email is retried), dark, phone.
+
+**Operations**: `acceptance.clientReport` (read, `acceptance.clientRead`), `acceptance.sign` (irreversible,
+`acceptance.sign`, `humanOnly`), `versions.markAccepted` (write, platform).
+
+**Data**: `acceptance_reports` (decision, signature); `project_versions` + `accepted_at`, `accepted_commit` (migration).
+
+**Out of scope**: an electronic signature with legal proof beyond Koklo's record (a later decision with Jo), going live
+(Delivery).
+
+---
+
+### KO-1011 · Turn the release pull request's `koklo/version` check green on the commit Marie accepted
+
+**Module** `acceptance`, `apps/worker`, `apps/api` (webhooks), `connectors/github` · **Size** M · **Status** To do ·
+**Depends on** KO-1010
+
+**Screens**: none (GitHub's checks of the pull request); the footnote of `FinRecettePVPasPret` and `FinRecetteSigne`.
+
+**Why**: the repository refuses to ship a commit Marie did not accept, without anyone checking by hand.
+
+**To build**
+
+- The worker's generic `check-run` job (queued after a write commits, with the repository, the commit, the check's name
+  and id, its state, title and summary keys and parameters): publishes through `publishCheck` with the installation's
+  git port (`gitFor`, as the `version-tag` job), in the project's content language, retried on GitHub's errors. KO-1287
+  reuses it for `koklo/screen`.
+- `Koklo · recette signée` (`koklo/version`): on signing, `success` on the accepted commit ("Procès-verbal signé par
+  Marie Lefèvre le 3 mars pour v0.1.0"); in progress on the campaign's commit while it runs ("Recette en cours");
+  `failure` on the head commit of any open pull request towards the repository's default branch whose head is not the
+  accepted commit ("Ce commit n’a pas de procès-verbal signé (recette signée sur a3f9c21)"). The acceptance module takes
+  the normalized `pull_request` webhooks the API already routes (`applyGithubEvent`, as the tickets module) for the
+  campaign's repository and queues the job on `opened`, `synchronize` and `reopened`.
+- The guide (`docs/guides/agents-over-mcp.md` or a new `acceptance.md`): the CI step, requiring `koklo/version` in the
+  production branch's protection, and why Koklo never tags (release-please tags `vX.Y.Z`).
+
+**Acceptance criteria**
+
+- Given Marie signed on `a3f9c21`, when the release pull request's head is `a3f9c21`, then `koklo/version` is green.
+- Given a commit pushed on the release pull request after the signature, then its head commit's `koklo/version` is red,
+  naming the accepted commit.
+- Given GitHub down, then the job is retried and nothing the person did fails.
+- Given the registry, then no operation of the module tags, merges or deploys (a test over its operations and sources).
+
+**States to cover**: repository without the GitHub App (the report page says the check cannot be published), GitHub
+unreachable, campaign refused (no green).
+
+**Operations**: none new on the doors (a worker job and a webhook participation).
+
+**Data**: the job's queue (pg-boss), no table.
+
+**Out of scope**: deployment tracking and `delivered` (Delivery, sprint 11), GitLab.
+
+---
+
+### KO-1012 · Show the acceptance on both desktops, in the badges and in Marie's "Avancement"
+
+**Module** `acceptance` (widgets), `tickets` (progress), `apps/web` · **Size** M · **Status** To do · **Depends on**
+KO-1005, KO-1009
+
+**Screens**: `FinBureauRecette`, `FinMarieEssais`.
+
+**Why**: whoever opens the project sees where the acceptance stands and what waits for them, without opening the app.
+
+**To build**
+
+- The project desktop at stage `acceptance` (board FinBureauRecette): the stage card, a module widget (Kit `widgets`, as
+  Versions and Framing do) reading `acceptance.overview`: "Portail de réservation · v0.1.0", "90" "vérifications passées
+  sur 96", "Une anomalie bloquante reste ouverte. Marie a fait 7 essais sur 12.", the steps "Recette" "campagne R-1"
+  after "Construction" "14 tickets terminés"; "À décider": "Corriger l’anomalie bloquante" / "Recette › Retours · le SMS
+  part à 17 h au lieu de 18 h" and "Classer la demande de Marie" / "Recette › Retours · choisir le montant de
+  l’acompte"; the "Cliente" card "Marie essaie la version de test" / "7 essais sur 12. Un retour envoyé ce matin."; the
+  tiles' lines "Recette" "90 sur 96 passés", "Tickets" "1 anomalie ouverte", "Versions" "v0.1.0 en recette". "Livraison"
+  keeps its coming-up line until sprint 11 (the board's "En ligne en recette" is a drift).
+- Marie's desktop (board FinMarieEssais): "Votre site est prêt à essayer sur la version de test. Vous avez fait 7 essais
+  sur 12.", the step "Vos essais" "7 essais sur 12" after "Construction" "terminée"; "Ce qui attend votre avis": "Faire
+  5 essais sur la version de test" / "7 faits sur 12 · 3 minutes chacun environ" with "Continuer", "Signer le
+  procès-verbal" / "Possible quand vos 12 essais sont faits" (active once sent); the card "Version de test", "7 sur 12",
+  "essais faits" and the campaign's note; the tiles "Vos essais" "7 essais sur 12", "Avancement" "Construction finie",
+  "Votre site" "Après vos essais".
+- Her "Avancement" (KO-912): the step "Vos essais" reads the campaign's dates ("du 25 févr. au 3 mars") instead of the
+  estimate once a campaign is open (`tickets.progress` asks `acceptance.clientWindow` through `ctx.call` when the module
+  is on), and "Mise en ligne" stays an estimate for Delivery.
+- The badges: the agency's "v0.1.0 · en recette", then "recette signée"; hers "à essayer", then "bientôt en ligne".
+
+**Acceptance criteria**
+
+- Given R-1 with 90 checks out of 96 and TK-115 open, then the project desktop shows the card and the two decisions,
+  each opening the Retours.
+- Given Marie with 7 trials out of 12, then her desktop asks "Faire 5 essais sur la version de test", and "Signer le
+  procès-verbal" stays inactive until the report is sent.
+- Given R-1 open from 25 Feb to 3 Mar, then her Avancement reads the trials' dates from the campaign.
+- Given the desktop open with the app, then one `acceptance.changed` reads `acceptance.overview` once.
+
+**States to cover**: no campaign (the construction's desktop as before), signed, refused, loading, error, dark, phone.
+
+**Operations**: `acceptance.clientWindow` (read, `acceptance.clientRead`: the campaign's dates and counts for her
+desktop and her Avancement).
+
+**Data**: none new.
+
+**Out of scope**: Delivery's tile and "Votre site" (sprint 11).
+
+---
+
+### KO-1013 · Finish the sprint: dark mode, phone, board comparison, the acceptance journey and the guide
+
+**Module** `acceptance`, `e2e`, docs · **Size** S · **Status** To do · **Depends on** KO-1001 to KO-1012
+
+**Screens**: all the sprint's boards (`FinRecette*`, `FinMarieEssai*`, `FinMariePV*`, `FinBureauRecette`), with
+`FinRecetteSombre` and `FinMarieEssaisSombre` for dark.
+
+**Why**: the sprint is done when its 22 boards match or report their gaps, and the whole path runs end to end within the
+reading budget.
+
+**To build**
+
+- Dark mode and phone audited on every screen of the app and of Marie's (`e2e/a11y/dark.spec.ts`: their `…Dark` twins
+  and 390 px); the 22 boards compared (`pnpm e2e:screens`), each with its demo state in `e2e/screens/demo-states.ts` and
+  its seed state, drifts declared with their reason (the "one window, one block" rule, the full width, the client's job
+  title KO-1050, Delivery's date and tile for sprint 11, the client's badge without version as on her other boards).
+- The acceptance journey, ninth of `test:journey` (`e2e/journey/acceptance.spec.ts`, `playwright.acceptance.config.ts`
+  with `acceptance` added to `KOKLO_PREVIEW_MODULES`): from v0.1.0 built (its tickets done, as the tickets journey
+  leaves it), Awa opens R-1 with Koklo's trials; the CI reports a run on the staging commit with
+  `koklo acceptance report --junit`; Karim plays a scenario without test; Marie plays her trials, says "Ça ne marche
+  pas" on one; Awa classifies it a blocking defect (TK-nnn), it is fixed and the run reported on a new commit; Marie
+  replays it; another return goes to v0.2.0; Koklo writes the notes; the report is sent; Marie's agent is refused
+  `acceptance_sign`; Marie signs; the signed webhook of the release pull request gets `koklo/version` green on the
+  accepted commit and red on a later one. The journey counts each person's calls per minute and fails above 240 with the
+  count (KO-1282's target). The CI e2e job's timeout is raised if the ninth journey needs it.
+- Docs: the module's README (operations, screens, events), the guide (the CI step, `koklo acceptance report`, the check
+  to require in branch protection, what Koklo never does: tag, merge, deploy, sign), the sprint's decisions as built
+  here.
+- Whether `acceptance` leaves preview with v0.4.0's other modules, once Delivery is built (sprint 11); this ticket says
+  so.
+
+**Acceptance criteria**
+
+- Given `pnpm e2e:screens` on the 22 boards, then each is compared or reports its gap with a reason.
+- Given `test:journey`, then the acceptance journey passes ninth, with the default rate limits, and no person's busiest
+  minute goes above 240 calls.
+
+**States to cover**: dark, phone, on every screen of the sprint.
+
+**Operations**: none new.
+
+**Data**: none new.
+
+**Out of scope**: Delivery and the Activity log app (sprint 11), the Quality deliverable (sprint 15).

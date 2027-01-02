@@ -30,7 +30,7 @@ true; the order of this file is the order of work.
 | Sprint                   | Content                                                                                                                                                                                                                                                                                                         | Modules               | Reference screens                                                                |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------- |
 | 9 · Tickets and Agents   | Detailed in [sprint-09-tickets-and-agents.md](sprint-09-tickets-and-agents.md): breaking a signed version down, sprints, ticket linked to its screen and scenarios, session and pull request, drift from the mockup is blocking, comparison; Agents app (connect, authorize, permissions, pause, what they did) | `tickets`, `agents`   | `FinTickets*`, `FinMarieAvancement*`, `FinAgents*`                               |
-| 10 · Acceptance          | Campaign by groups, automated scenarios and Marie's tests, defects and change requests, acceptance report signed by Marie                                                                                                                                                                                       | `acceptance`          | `FinRecette*`, `FinMarieEssai*`, `FinMariePV*`                                   |
+| 10 · Acceptance          | Detailed in [sprint-10-acceptance.md](sprint-10-acceptance.md): campaign by groups, automated scenarios and Marie's tests, defects and change requests, acceptance report signed by Marie                                                                                                                       | `acceptance`          | `FinRecette*`, `FinMarieEssai*`, `FinMariePV*`                                   |
 | 11 · Delivery and return | Deployment tracking through GitHub, going live, readable failure, history, wiring; Activity log; back to the desktop and next version; "Votre site" for Marie                                                                                                                                                   | `delivery`, `journal` | `FinLivraison*`, `FinMarieSite*`, `FinJournal*`, `FinRetour*`, `FinMarieRetour*` |
 
 When v0.4.0 ships, Koklo's own tracking moves into Koklo: this folder is frozen and points to the Tickets app.
@@ -2302,6 +2302,28 @@ the correction a person asked on it; the journey reads it through `tickets_brief
 
 - Given an agent holding TK-108 of sprint 2 while sprint 1 runs, when it calls `tickets_mine`, then TK-108 is listed
   with the correction asked on it.
+
+---
+
+### KO-1050 · A client's job title on the acceptance report
+
+**Module** `platform`, `acceptance` · **Size** XS · **Status** To do · **Depends on** KO-1009
+
+**Screens**: `FinRecettePVPasPret`, `FinRecetteSigne` (the "Signature" row).
+
+**Why**: found while planning sprint 10. The report's board names the signer "Marie Lefèvre, gérante du Salon
+Lumière", but a client's profile holds her name and her organization, no job title; the report says "Marie Lefèvre,
+Salon Lumière" until then, a KO-1050 drift on both boards.
+
+**To build**
+
+- An optional job title on a client's profile (40 characters), asked when she is invited and editable by her; the report
+  names her with it.
+
+**Acceptance criteria**
+
+- Given Marie's title "gérante", then the report's "Signature" row reads "Marie Lefèvre, gérante du Salon Lumière" and
+  the KO-1050 drifts leave `docs/screens/index.json`.
 
 ---
 
