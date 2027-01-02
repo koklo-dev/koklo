@@ -18,6 +18,9 @@ describe("agents manifest", () => {
     expect(app?.routes.map((route) => route.path)).toEqual([
       "/",
       "/agent/$agent",
+      "/actions",
+      "/actions/person/$person",
+      "/rights",
       "/connect",
       "/authorize/$request",
       "/device",

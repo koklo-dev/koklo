@@ -1,15 +1,5 @@
-import type { Formatter } from "@koklo/kit/format";
 import { readOf, useModuleHost, useShell } from "@koklo/shell";
-import {
-  Button,
-  ConfirmDialog,
-  Icon,
-  IconButton,
-  SkeletonList,
-  Table,
-  type TableColumn,
-  useFormat,
-} from "@koklo/ui";
+import { Button, ConfirmDialog, Icon, IconButton, SkeletonList, Table, useFormat } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import {
   type ActivityRead,
@@ -21,7 +11,8 @@ import {
   HUMAN_ONLY,
 } from "../../domain/agents.ts";
 import { type Messages, TICKETS_APP } from "./agents-screen.tsx";
-import { dayOf, Person, timeOf } from "./list.tsx";
+import { Person } from "./list.tsx";
+import { actionColumns, agentLabel } from "./log.tsx";
 import { BOX, DANGER_LINK, dot, H1, LABEL, LEAD, MUTED, PLAIN_LINK, SMALL } from "./styles.ts";
 
 type Read =
@@ -98,68 +89,16 @@ function Rights({ label, items, can }: { label: string; items: readonly string[]
   );
 }
 
-/** When an action happened: `Aujourd’hui 10 h 42`, `Hier 18 h 40`, else its date and time. */
-function whenOf(m: Messages, format: Formatter, at: string): string {
-  const when = new Date(at);
-  const time = timeOf(m, format, when);
-  const day = dayOf(format, when);
-  if (day === "today") return m["agents.actions.today"]({ time });
-  if (day === "yesterday") return m["agents.actions.yesterday"]({ time });
-  return `${format.date(when, { day: "numeric", month: "short" })} ${time}`;
-}
-
-/** The agent's latest actions (KO-911's table, five rows here): when, which agent, what it did, where. */
-function Actions({ agent, m }: { agent: AgentSheetRead; m: Messages }) {
+/** The agent's latest actions (KO-911's table, five rows here); `Tout voir` opens the whole log of its person's agents. */
+function Actions({ agent, onAll, m }: { agent: AgentSheetRead; onAll(): void; m: Messages }) {
   const format = useFormat();
-  const by = m["agents.actions.by"]({
-    client: m["agents.word.client"]({ client: clientKey(agent.client) }),
-    name: firstNameOf(agent.person.name),
-  });
-  const columns: TableColumn<AgentActionRead>[] = [
-    {
-      id: "when",
-      header: <span>{m["agents.actions.when"]()}</span>,
-      width: "21%",
-      cell: (action) => (
-        <span style={{ fontSize: 14, ...MUTED }}>{whenOf(m, format, action.occurredAt)}</span>
-      ),
-    },
-    {
-      id: "agent",
-      header: <span>{m["agents.actions.agent"]()}</span>,
-      width: "21%",
-      cell: () => <span style={{ fontSize: 14 }}>{by}</span>,
-    },
-    {
-      id: "what",
-      header: <span>{m["agents.actions.what"]()}</span>,
-      width: "36%",
-      cell: (action) => <span style={{ fontSize: 15, fontWeight: 600 }}>{action.text}</span>,
-    },
-    {
-      id: "where",
-      header: <span>{m["agents.actions.where"]()}</span>,
-      cell: (action) => <span style={{ fontSize: 14, ...MUTED }}>{action.where ?? ""}</span>,
-    },
-    {
-      id: "open",
-      header: <span className="ko-visually-hidden">{m["agents.list.open"]()}</span>,
-      width: "50px",
-      cell: () => <Icon name="chevron_right" size={20} directional className="ko-table__chevron" />,
-    },
-  ];
+  const by = agentLabel(m, agent.client, agent.person.name);
   const title = m["agents.actions.title"]();
   return (
     <section aria-label={title} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2 style={LABEL}>{title}</h2>
-        {/* The whole log is KO-911's page: shown, it opens nothing yet. */}
-        <button
-          type="button"
-          aria-disabled="true"
-          title={m["agents.word.soon"]()}
-          style={PLAIN_LINK}
-        >
+        <button type="button" style={PLAIN_LINK} onClick={onAll}>
           {m["agents.actions.all"]()}
           <Icon name="chevron_right" size={18} directional />
         </button>
@@ -172,7 +111,7 @@ function Actions({ agent, m }: { agent: AgentSheetRead; m: Messages }) {
           label={m["agents.actions.label"]()}
           rows={agent.actions}
           rowKey={(action) => action.id}
-          columns={columns}
+          columns={actionColumns<AgentActionRead>(m, format, () => by)}
         />
       )}
     </section>
@@ -258,12 +197,15 @@ export function AgentSheet({
   agentId,
   activity,
   onBack,
+  onAll,
   onChanged,
   m,
 }: {
   agentId: string;
   activity: ActivityRead | null;
   onBack(): void;
+  /** `Tout voir`: what its person's agents did (KO-911), given her id. */
+  onAll(person: string): void;
   /** Something changed that the list shows too. */
   onChanged(): void;
   m: Messages;
@@ -390,7 +332,7 @@ export function AgentSheet({
       {rightsLabel ? (
         <p style={{ ...SMALL, fontSize: 13, marginBlockStart: -4 }}>{rightsLabel}</p>
       ) : null}
-      <Actions agent={agent} m={m} />
+      <Actions agent={agent} onAll={() => onAll(agent.person.id)} m={m} />
       {asking ? (
         <ConfirmDialog
           open
