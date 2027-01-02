@@ -11,6 +11,7 @@ import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ticketsMessages } from "../../messages.ts";
 import type { OverviewRead } from "../../operations/overview.ts";
+import { BreakdownPage } from "./breakdown.tsx";
 import { ALERT, CENTER, H1, HEAD, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
 
 type Messages = ReturnType<typeof bindMessages<typeof ticketsMessages>>;
@@ -193,7 +194,7 @@ function Waiting({
 
 /**
  * The Tickets window (KO-901, boards FinTickets and FinTicketsDecoupage): the signed version the desktop follows, its
- * sprints once its tickets exist (filled by KO-903), else the breakdown Koklo proposes (filled by KO-902). Before the
+ * sprints once its tickets exist (filled by KO-903), else the breakdown Koklo proposes (KO-902). Before the
  * client signed any version it says so and opens Versions.
  */
 export default function TicketsScreen({ path, navigate }: AppWindowProps) {
@@ -265,9 +266,7 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
             </p>
           </div>
         ) : (
-          <div style={HEAD}>
-            <h1 style={H1}>{m["tickets.breakdown.title"]({ version: version.number })}</h1>
-          </div>
+          <BreakdownPage version={version.number} onCreated={() => navigate(SPRINTS_ROUTE)} m={m} />
         )}
       </div>
     </>

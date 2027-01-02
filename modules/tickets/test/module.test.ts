@@ -67,7 +67,7 @@ describe("the Tickets module (KO-901)", () => {
     expect(app?.routes.map((route) => route.path)).toEqual(["/", "/sprints", "/breakdown"]);
   });
 
-  it("declares its three tables and tickets.overview, read with tickets.read", () => {
+  it("declares its three tables, tickets.overview and the breakdown's operations (KO-902)", () => {
     expect(tickets.tables?.map((table) => table.name)).toEqual([
       "tickets_breakdowns",
       "tickets_sprints",
@@ -75,7 +75,13 @@ describe("the Tickets module (KO-901)", () => {
     ]);
     expect(
       tickets.operations.map((operation) => [operation.id, operation.permission, operation.effect]),
-    ).toEqual([["tickets.overview", "tickets.read", "read"]]);
+    ).toEqual([
+      ["tickets.overview", "tickets.read", "read"],
+      ["tickets.proposeBreakdown", "tickets.manage", "write"],
+      ["tickets.breakdown", "tickets.read", "read"],
+      ["tickets.create", "tickets.manage", "write"],
+    ]);
+    expect(Object.keys(tickets.events ?? {})).toEqual(["tickets.changed"]);
   });
 
   it("keeps tickets.manage from the Designer, and everything but her Avancement from the client", () => {

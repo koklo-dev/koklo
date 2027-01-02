@@ -37,3 +37,38 @@ export const CENTER: CSSProperties = {
 };
 export const NOTICE_TITLE: CSSProperties = { margin: 0, fontSize: 20, fontWeight: 600 };
 export const ALERT: CSSProperties = { display: "flex", alignItems: "center", gap: 12 };
+/** A table's cell text (board FinTicketsDecoupage): 14 px, the ticket's name stronger, its count muted. */
+export const CELL: CSSProperties = { fontSize: 14 };
+export const CELL_STRONG: CSSProperties = { fontSize: 15, fontWeight: 600 };
+export const CELL_MUTED: CSSProperties = { color: "var(--ko-muted)" };
+export const ELLIPSIS: CSSProperties = {
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+/** Koklo's proposal (board FinTicketsDecoupage): the violet card, its sparkle, its two lines and its one action. */
+export const CARD: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 14,
+  minBlockSize: 68,
+  boxSizing: "border-box",
+  padding: "10px 14px 10px 18px",
+  borderRadius: 16,
+  background: "var(--ko-koklo-bg)",
+};
+export const CARD_TEXT: CSSProperties = { flex: 1, minInlineSize: 0 };
+// Two pixels lower than its line puts it, where the board draws it.
+export const CARD_TITLE: CSSProperties = {
+  margin: 0,
+  fontSize: 15,
+  fontWeight: 600,
+  position: "relative",
+  insetBlockStart: 2,
+};
+export const CARD_LEAD: CSSProperties = { margin: 0, fontSize: 14, color: "var(--ko-muted)" };
+/** A proposed ticket's row is 35.5 px high on the board: each cell one block line. */
+export const ROW: CSSProperties = { display: "block", lineHeight: "18.5px" };
+/** The 14 px cells and the headers sit half a pixel to a pixel higher than their line puts them on the board. */
+export const RAISED: CSSProperties = { position: "relative", insetBlockStart: -0.5 };
+export const HEADER: CSSProperties = { position: "relative", insetBlockStart: -1 };

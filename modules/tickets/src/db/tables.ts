@@ -8,6 +8,8 @@ import { TICKET_STATES } from "../domain/tickets.ts";
 export interface ProposedTicket {
   readonly title: string;
   readonly screen: string | null;
+  /** The screen's title when the breakdown was made (`Prestations`); null without screen. */
+  readonly screenTitle?: string | null;
   readonly features: readonly string[];
   readonly sprint: number;
 }
