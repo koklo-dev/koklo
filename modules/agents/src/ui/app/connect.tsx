@@ -65,10 +65,10 @@ const COMMAND: CSSProperties = {
 const CODE: CSSProperties = {
   flex: 1,
   minInlineSize: 0,
-  overflowX: "auto",
   fontFamily: "var(--ko-font-mono)",
   fontSize: 13,
-  whiteSpace: "nowrap",
+  // One line where it fits; on a phone it wraps rather than scroll a box no keyboard reaches (KO-913).
+  overflowWrap: "anywhere",
 };
 const CARD: CSSProperties = {
   display: "flex",
