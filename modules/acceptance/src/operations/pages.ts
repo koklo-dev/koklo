@@ -92,7 +92,7 @@ export const readGroup = defineOperation({
   async run({ input, ctx }) {
     const campaign = await campaignOf(ctx, input.projectId, input.versionId);
     const group = groupOf(campaign, input.group);
-    const [scenarios, trials, client] = await Promise.all([
+    const [scenarios, trials, client, returns] = await Promise.all([
       ctx.db.select(acceptanceScenarios, {
         where: { campaignId: campaign.id, groupId: group.id },
         orderBy: [
@@ -105,7 +105,15 @@ export const readGroup = defineOperation({
         orderBy: [{ column: "number", direction: "asc" }],
       }),
       clientOf(ctx, input.projectId),
+      ctx.db.select(acceptanceReturns, {
+        where: { campaignId: campaign.id, groupId: group.id },
+        orderBy: [{ column: "createdAt", direction: "asc" }],
+      }),
     ]);
+    // A trial's defect's ticket (KO-1007): its latest return's, once classified as a defect.
+    const ticketOf = new Map(
+      returns.flatMap((row) => (row.trialId ? [[row.trialId, row.ticket ?? null] as const] : [])),
+    );
     const passed =
       scenarios.filter((scenario) => scenario.result === "passed").length +
       trials.filter((trial) => trial.state === "works").length;
@@ -123,7 +131,7 @@ export const readGroup = defineOperation({
         key: trialKey(trial.number),
         title: trial.title,
         state: trial.state as (typeof TRIAL_STATES)[number],
-        ticket: null,
+        ticket: ticketOf.get(trial.id) ?? null,
       })),
       client,
     };

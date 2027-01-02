@@ -131,6 +131,8 @@ export interface Options {
   /** The people's names by id (`ctx.people.names`), and the agency's name. */
   names?: Record<string, string>;
   agency?: string;
+  /** Other operations the module calls, answered by the test (`tickets.createDefect`, `functional.planRequest`). */
+  calls?: Record<string, (input: unknown) => unknown>;
 }
 
 /** An operation's context over the memory tables, the other modules answered as the salon's. */
@@ -183,6 +185,8 @@ export function contextOf(options: Options = {}) {
     if (operation === "versions.markAcceptance") {
       return { version: "0.1.0", state: "acceptance", changed: true };
     }
+    const handler = options.calls?.[operation];
+    if (handler) return handler(_input);
     throw new Error(`Unexpected ${operation}`);
   });
   const notify = vi.fn(async () => 1);

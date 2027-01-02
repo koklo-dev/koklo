@@ -8,6 +8,7 @@ import {
   acceptanceScenarios,
   acceptanceTrials,
 } from "./src/db/tables.ts";
+import { classify, proposeClass } from "./src/operations/classify.ts";
 import { markWorks, readTrials } from "./src/operations/client-trials.ts";
 import { openCampaign } from "./src/operations/open.ts";
 import { readOverview } from "./src/operations/overview.ts";
@@ -16,10 +17,12 @@ import { proposeCampaign } from "./src/operations/proposal.ts";
 import { readProposal } from "./src/operations/read-proposal.ts";
 import { recordResult, reportRun } from "./src/operations/results.ts";
 import { sendReturn } from "./src/operations/returns.ts";
+import { addReturn, readReturn, readReturns } from "./src/operations/returns-list.ts";
 import { searchAcceptance } from "./src/operations/search.ts";
 import { readTrial } from "./src/operations/trial.ts";
 import { addTrial, editTrial, removeTrial } from "./src/operations/trials.ts";
 import { privacy } from "./src/privacy.ts";
+import { closeFixedReturn } from "./src/subscriptions.ts";
 
 export {
   CAMPAIGN_STATES,
@@ -55,6 +58,12 @@ export type { TrialsRead } from "./src/operations/client-trials.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
 export type { FeatureRead, GroupRead } from "./src/operations/pages.ts";
 export type { ProposalRead } from "./src/operations/read-proposal.ts";
+export type {
+  ClassificationRead,
+  ReturnItemRead,
+  ReturnRead,
+  ReturnsRead,
+} from "./src/operations/returns-list.ts";
 
 /** The app's id: the Tickets app and Koklo open it once the version is built. */
 export const ACCEPTANCE_APP = "acceptance";
@@ -112,7 +121,14 @@ export const acceptance = defineModule({
     markWorks,
     readTrial,
     sendReturn,
+    readReturns,
+    readReturn,
+    addReturn,
+    proposeClass,
+    classify,
   ],
+  // A defect's ticket done closes its return and sends her trial back to replay (KO-1007).
+  subscriptions: [closeFixedReturn],
   events: {
     // Something of the acceptance changed (one event per write, one for a whole CI run): only the Acceptance queries
     // read again (KO-1280).
@@ -147,6 +163,9 @@ export const acceptance = defineModule({
         { path: "/feature/$feature", load: screen },
         // A trial of the client, as the team reads it (KO-1006).
         { path: "/trial/$trial", load: screen },
+        // The returns, and one return found while reviewing or by a scenario, to classify (KO-1007).
+        { path: "/returns", load: screen },
+        { path: "/return/$return", load: screen },
       ],
       start: "/",
       // The campaign, its groups and what is left to finish are content the screen gives.

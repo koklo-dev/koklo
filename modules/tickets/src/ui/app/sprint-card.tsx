@@ -237,6 +237,17 @@ export function TicketCard({
         </button>
       </h3>
       <p style={DETAIL}>{detailOf(m, ticket)}</p>
+      {ticket.defect ? (
+        <p
+          style={{
+            ...LINE,
+            color: ticket.defect === "blocking" ? "var(--ko-red-text)" : "var(--ko-muted)",
+          }}
+        >
+          <Icon name="bug_report" size={17} style={{ flex: "none" }} />
+          {m["tickets.card.defect"]()}
+        </p>
+      ) : null}
       {ticket.blockedReason ? (
         <p style={{ ...LINE, color: "var(--ko-red-text)" }}>
           <Icon name="block" size={17} style={{ flex: "none" }} />

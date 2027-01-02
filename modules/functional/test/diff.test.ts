@@ -348,3 +348,68 @@ describe("functional.answerChange with planIn (KO-607)", () => {
     expect((await awa.run("answerChange", { id: asked.id, text: "Oui." })).planned).toBeNull();
   });
 });
+
+describe("functional.planRequest (KO-1007)", () => {
+  it("plans a change asked during her trials in v0.2.0 as asked by her, answered, else in Later", async () => {
+    const { as, tables } = await project();
+    const awa = as(AWA, "awa");
+    const out = await awa.run("planRequest", {
+      version: "0.1.0",
+      group: "paiement",
+      text: "J’aimerais choisir le montant de l’acompte selon la prestation.",
+      by: "marie",
+      planIn: "v0.2.0",
+    });
+    expect(out.planned).toEqual({
+      version: "0.2.0",
+      feature: "F-006",
+      title: "J’aimerais choisir le montant de l’acompte selon la prestation.",
+      change: "new",
+    });
+    expect(tables.changes[0]).toMatchObject({
+      version: "0.1.0",
+      groupId: "paiement",
+      userId: "marie",
+      origin: "acceptance",
+      answer: "C’est noté pour la version 0.2.0.",
+      answeredByUserId: "awa",
+      plannedVersion: "0.2.0",
+      plannedFeatureId: "F-006",
+    });
+    expect(await awa.run("requested", { version: "0.2.0" })).toEqual({
+      requested: [{ id: "F-006", by: "Marie Lefèvre", at: expect.any(String) }],
+    });
+    const operation = functional.operations.find((op) => op.id === "functional.planRequest");
+    expect(operation?.log?.({ input: {}, output: out } as never)).toEqual({
+      key: "functional.log.requestPlanned",
+      params: { id: "F-006", version: "0.2.0", later: "no" },
+    });
+    const later = await awa.run("planRequest", {
+      version: "0.1.0",
+      group: "rappels",
+      text: "Le prénom dans le SMS.",
+      answer: "Pour plus tard.",
+      planIn: null,
+    });
+    expect(later.planned).toMatchObject({ version: null, feature: "F-007", change: "new" });
+    expect((await awa.run("get", { feature: "F-007" })).feature.plannedFor).toBeNull();
+    expect(tables.changes[1]).toMatchObject({ userId: null, answer: "Pour plus tard." });
+    expect(operation?.log?.({ input: {}, output: later } as never)).toMatchObject({
+      params: { later: "yes", version: "" },
+    });
+  });
+
+  it("is refused to the client side, without words, and for an unknown group", async () => {
+    const { as } = await project();
+    await expect(
+      as().run("planRequest", { version: "0.1.0", group: "rappels", text: "x", planIn: null }),
+    ).rejects.toMatchObject({ messageKey: "kit.error.notFound" });
+    const awa = as(AWA, "awa");
+    await expect(
+      awa.run("planRequest", { version: "0.1.0", group: "rappels", text: "  ", planIn: null }),
+    ).rejects.toMatchObject({ messageKey: "functional.error.changeEmpty" });
+    await expect(
+      awa.run("planRequest", { version: "0.1.0", group: "nope", text: "x", planIn: null }),
+    ).rejects.toBeTruthy();
+  });
+});

@@ -43,6 +43,13 @@
       "when": 1798559200377,
       "tag": "0005_feature-validations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798902918204,
+      "tag": "0006_acceptance-change-requests",
+      "breakpoints": true
     }
   ]
 }

@@ -583,7 +583,7 @@ classer" in the banner, the classifying card being KO-1007's. No follow-up.
 
 ### KO-1007 · Classify a return: Koklo proposes, a defect becomes a ticket, a change request the next version
 
-**Module** `acceptance`, `tickets`, `functional` · **Size** L · **Status** To do · **Depends on** KO-1006
+**Module** `acceptance`, `tickets`, `functional` · **Size** L · **Status** In review · **Depends on** KO-1006
 
 **Screens**: `FinRecetteRetours`, `FinRecetteClasser`, `FinRecetteAnomalie` (the banner).
 
@@ -639,6 +639,29 @@ result, loading, error, insufficient permissions, dark, phone.
 (migration).
 
 **Out of scope**: splitting a return into several tickets (the team writes the second ticket), estimating the fix.
+
+**Built** (in review): `acceptance.returns`, `acceptance.return`, `acceptance.addReturn`, `acceptance.proposeClass`
+(asks Koklo) and `acceptance.classify` on the three doors, with `tickets.createDefect`, `tickets.defects` (read, what
+the returns show of their tickets) and `functional.planRequest`; migrations `acceptance 0004_classified-returns`
+(the return's group, Koklo's proposal, ticket, planned version, who classified it; the group filled in for the returns
+already there), `tickets 0004_acceptance-defects` (`defect`, `return_id`) and `functional
+0006_acceptance-change-requests` (`origin` of a change request: `validation` or `acceptance`). The pages `/returns`
+(FinRecetteRetours, the sidebar's `Retours` now opens it), a trial opened from them (`/trial/E-05?from=returns`, trail
+`Retours › E-05`, FinRecetteClasser) and a return found in review (`/return/$id`); the class's banner now names the
+ticket, who holds it and its state, with Koklo's reason when the team followed it (FinRecetteAnomalie's banner is
+compared, no KO-1007 drift left). In Tickets, a defect's card reads "Anomalie de recette" and a blocking one comes first
+in "À regarder maintenant". `&acceptance=returns` and `&acceptance=classify` demo the boards; the three boards are
+compared and pass. `KOKLO_LLM=fake` now answers a return's class (a wish is a change request, a time or amount that
+differs blocks, else minor) and the trials (one per group from its first feature; KO-1052's salon trials stay to do).
+Differences from the plan: a return closes when its ticket is done through the event `tickets.defectChanged` (the board
+move and the merged pull request both emit it) and the subscription `acceptance.close-fixed-return`, run by the worker,
+so it is asynchronous; the ticket done puts her trial back to "À rejouer" at once. A class changes only between the two
+defects while the ticket is to do; a defect with a ticket never becomes a change request and a planned change stays
+planned (`acceptance.error.classLocked`), withdrawing them is KO-1054. A change request always becomes a new feature of
+the return's group, as an answered request of origin `acceptance` with the note as its answer, so Versions lists it as
+asked by Marie; showing "pendant ses essais" there is KO-1055. Koklo is asked once, when the return's page first opens.
+The note to Marie sits behind a round button in Koklo's card (a declared difference on FinRecetteClasser), and "Ajouter
+un retour" sits under the table, where the board draws nothing. Follow-ups: KO-1054, KO-1055.
 
 ---
 

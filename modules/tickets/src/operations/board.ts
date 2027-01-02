@@ -15,6 +15,8 @@ import {
 } from "../domain/board.ts";
 import { SPRINT_STATES, sprintState } from "../domain/sprints.ts";
 import {
+  DEFECT_KINDS,
+  type DefectKind,
   followedVersion,
   sprintCounts,
   TICKET_STATES,
@@ -62,6 +64,8 @@ const BoardTicket = z.object({
   drift: z.number().int().nullable(),
   /** Its pull request while open and not merged (KO-907); null when there is none. */
   pullRequest: z.object({ number: z.number().int() }).nullable(),
+  /** An acceptance defect (KO-1007: `Anomalie de recette`), blocking or minor; null for a ticket of the breakdown. */
+  defect: z.enum(DEFECT_KINDS).nullable(),
 });
 
 export const SprintOut = z.object({
@@ -188,6 +192,7 @@ export const readSprint = defineOperation({
         agent: working.some((session) => session.ticketId === ticket.id),
         drift: driftOfScreens(screens.get(ticket.id)),
         pullRequest: openPullRequest(pulls.get(ticket.id)),
+        defect: defectOf(ticket.defect),
       })),
       people: team,
       canManage,
@@ -239,6 +244,28 @@ export const writtenOf = (ticket: {
   blockedReason: ticket.blockedReason ?? null,
   assigneeId: ticket.assigneeId ?? null,
 });
+
+/** A ticket's defect kind as stored, or null for a ticket of the breakdown. */
+export const defectOf = (defect: string | null | undefined): DefectKind | null =>
+  defect === "blocking" || defect === "minor" ? defect : null;
+
+/**
+ * Tells the Acceptance module that an acceptance defect's ticket entered `Terminé` or left it (KO-1007), so its return
+ * closes (or opens again) and the client's trial goes back to replay. Nothing for a ticket of the breakdown.
+ */
+export async function defectMoved(
+  ctx: OperationContext,
+  ticket: { readonly number: number; readonly returnId?: string | null },
+  from: string,
+  to: string,
+) {
+  if (!ticket.returnId || (from === "done") === (to === "done")) return;
+  await ctx.emit("tickets.defectChanged", {
+    returnId: ticket.returnId,
+    ticket: ticketKey(ticket.number),
+    done: to === "done",
+  });
+}
 
 /** Tells the open windows of the project that tickets changed (KO-1280: only the Tickets queries read again). */
 export const changed = (ctx: OperationContext, version: string, tickets: number) =>
@@ -298,6 +325,7 @@ export const moveTicketOperation = defineOperation({
       );
     }
     const moved = after.find((row) => row.number === ticket.number) ?? ticket;
+    await defectMoved(ctx, ticket, from.state, moved.state);
     await changed(ctx, ticket.version, 1);
     return { ...writtenOf(moved), from };
   },

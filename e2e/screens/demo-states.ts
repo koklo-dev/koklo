@@ -2050,6 +2050,26 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** The campaign's returns: a blocking defect, a fixed minor one and one to classify (KO-1007). */
+  acceptanceReturns: {
+    path: "/dev/shell?open=acceptance&acceptance=returns",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Retours", exact: true }).waitFor();
+      await page.getByText("Choisir le montant de l’acompte").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** Marie's trial E-05 from the returns, Koklo proposing a change request for v0.2.0 (KO-1007). */
+  acceptanceClassify: {
+    path: "/dev/shell?open=acceptance&acceptance=classify",
+    ready: async (page) => {
+      await page
+        .getByRole("heading", { name: "Essai de Marie : Payer l’acompte de 10 €" })
+        .waitFor();
+      await page.getByRole("button", { name: "Mettre dans v0.2.0" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** A project whose idea is not published yet: Acceptance opens on its coming-up screen (KO-012). */
   "acceptance-coming-up": {
     path: "/dev/shell?stage=idee",

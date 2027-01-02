@@ -21,19 +21,22 @@ export function sprintState(
 }
 
 /**
- * Why a ticket waits for a person, the most urgent first: its pull request waits for a human review (someone reads it
+ * Why a ticket waits for a person, the most urgent first: a blocking acceptance defect (KO-1007: the acceptance report
+ * waits for its fix), its pull request waits for a human review (someone reads it
  * and the ticket is done), it is blocked (its reason, red), its built screen drifts from the validated one (the largest
  * drift in pixels, orange).
  */
 export type WaitingReason =
+  | { readonly kind: "defect" }
   | { readonly kind: "review" }
   | { readonly kind: "blocked"; readonly reason: string }
   | { readonly kind: "drift"; readonly pixels: number };
 
 const URGENCY: Readonly<Record<WaitingReason["kind"], number>> = {
-  review: 0,
-  blocked: 1,
-  drift: 2,
+  defect: 0,
+  review: 1,
+  blocked: 2,
+  drift: 3,
 };
 
 /**
@@ -50,6 +53,8 @@ export interface WaitingFact {
   readonly review?: boolean;
   /** The largest drift of its last failed screen check, in pixels; null or absent when none failed. */
   readonly drift?: number | null;
+  /** Its acceptance defect's kind (KO-1007); absent or null for a ticket of the breakdown. */
+  readonly defect?: string | null;
 }
 
 export interface Waiting {
@@ -63,6 +68,7 @@ export interface Waiting {
 /** The most urgent reason a ticket waits, or null: a done ticket never waits. */
 export function reasonOf(ticket: WaitingFact): WaitingReason | null {
   if (ticket.state === "done") return null;
+  if (ticket.defect === "blocking") return { kind: "defect" };
   if (ticket.review) return { kind: "review" };
   const blocked = ticket.blockedReason?.trim();
   if (blocked) return { kind: "blocked", reason: blocked };

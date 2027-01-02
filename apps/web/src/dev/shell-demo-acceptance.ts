@@ -1,4 +1,11 @@
 import type { ModuleHost } from "@koklo/shell";
+import {
+  classificationOf,
+  depositTrialOf,
+  reminderClassification,
+  returnOf,
+  returnsOf,
+} from "./shell-demo-acceptance-returns.ts";
 
 /**
  * The Acceptance module's read for /dev/shell (KO-1001): `?open=acceptance` opens its window on v0.1.0 built (its 14
@@ -8,7 +15,8 @@ import type { ModuleHost } from "@koklo/shell";
  * of Marie to play and 1 blocking defect, KO-1004); `&acceptance=ready` once everything is played (FinRecettePret);
  * `&acceptance=group` on Rappels' checks (FinRecetteParcours); `&acceptance=feature` on F-016's scenarios
  * (FinRecetteScenarios); `&acceptance=trial` on Marie's trial E-07, her return and its class (FinRecetteAnomalie,
- * KO-1006); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
+ * KO-1006); `&acceptance=returns` on the campaign's returns (FinRecetteRetours, KO-1007); `&acceptance=classify` on
+ * Marie's trial E-05 reached from them, Koklo proposing a change request (FinRecetteClasser); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
  * signed; `loading` never answers; `failed` cannot read.
  */
 export type AcceptanceDemo =
@@ -18,6 +26,8 @@ export type AcceptanceDemo =
   | "group"
   | "feature"
   | "trial"
+  | "returns"
+  | "classify"
   | "notbuilt"
   | "none"
   | "loading"
@@ -29,6 +39,8 @@ const DEMOS: readonly AcceptanceDemo[] = [
   "group",
   "feature",
   "trial",
+  "returns",
+  "classify",
   "notbuilt",
   "none",
   "loading",
@@ -43,6 +55,8 @@ export function acceptanceDemoAt(demo: AcceptanceDemo): string | undefined {
   if (demo === "group") return "/group/rappels";
   if (demo === "feature") return "/feature/F-016";
   if (demo === "trial") return "/trial/E-07";
+  if (demo === "returns") return "/returns";
+  if (demo === "classify") return "/trial/E-05?from=returns";
   return undefined;
 }
 
@@ -166,6 +180,7 @@ function reminderTrialOf() {
       hasCapture: false,
       capture: null,
     },
+    classification: reminderClassification(),
   };
 }
 
@@ -287,7 +302,19 @@ export function withDemoAcceptance(host: ModuleHost, demo: AcceptanceDemo): Modu
     if (operation === "acceptance.proposal") return Promise.resolve(proposalOf() as Output);
     if (operation === "acceptance.group") return Promise.resolve(rappelsOf() as Output);
     if (operation === "acceptance.feature") return Promise.resolve(depositOf() as Output);
-    if (operation === "acceptance.trial") return Promise.resolve(reminderTrialOf() as Output);
+    if (operation === "acceptance.trial") {
+      const trial = (input as { trial?: unknown }).trial;
+      const deposit = trial === 5 || trial === "E-05";
+      return Promise.resolve((deposit ? depositTrialOf() : reminderTrialOf()) as Output);
+    }
+    if (operation === "acceptance.returns") return Promise.resolve(returnsOf() as Output);
+    const id = String((input as { return?: unknown }).return ?? "");
+    if (operation === "acceptance.return") return Promise.resolve(returnOf(id) as Output);
+    // Koklo's proposal is already there: asking again answers the same.
+    if (operation === "acceptance.proposeClass") {
+      const { return: row } = classificationOf(id);
+      return Promise.resolve({ id: row.id, proposal: row.proposal } as Output);
+    }
     // Editing the trials and opening the campaign are not played in the demo: the board's state stays as it is.
     return Promise.reject(new Error("The demo changes no campaign."));
   };

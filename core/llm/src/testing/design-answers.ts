@@ -1,3 +1,9 @@
+import {
+  CLASS_INSTRUCTIONS_MARK,
+  classAnswer,
+  TRIALS_INSTRUCTIONS_MARK,
+  trialsAnswer,
+} from "./acceptance-answers.ts";
 import { ARCHITECTURE_INSTRUCTIONS_MARK, architectureAnswer } from "./architecture-answers.ts";
 import { DATA_INSTRUCTIONS_MARK, dataModelAnswer } from "./data-answers.ts";
 import { DRAWING_INSTRUCTIONS_MARK, drawingFor } from "./mockups-answers.ts";
@@ -196,6 +202,9 @@ export const DESIGN_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
     // the framed data (`user`). The Mockups' drawing (KO-805) is computed from the framed data; the data model (KO-1305)
     // is the salon's.
     respond: ({ system, text }) => {
+      // The Acceptance module's proposals (sprint 10): the client's trials and a return's class.
+      if (system.includes(TRIALS_INSTRUCTIONS_MARK)) return trialsAnswer(text);
+      if (system.includes(CLASS_INSTRUCTIONS_MARK)) return classAnswer(text);
       if (system.includes(DRAWING_INSTRUCTIONS_MARK)) {
         return drawingFor((JSON.parse(text) as { user?: string }).user ?? "");
       }

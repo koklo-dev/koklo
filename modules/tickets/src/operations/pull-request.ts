@@ -44,7 +44,7 @@ import { type StepSource, ticketOfBranch } from "../domain/session.ts";
 import { branchOf, pullRequestSuffix, scenarioTag } from "../domain/ticket.ts";
 import { type TicketState, ticketKey } from "../domain/tickets.ts";
 import { message } from "../messages.ts";
-import { changed, TicketKey, ticketOf } from "./board.ts";
+import { changed, defectMoved, TicketKey, ticketOf } from "./board.ts";
 import { latestPullRequests } from "./pull-request-rows.ts";
 import { sayScreen } from "./screen-rows.ts";
 import { addStep, agentTokenOf } from "./session.ts";
@@ -102,6 +102,7 @@ async function findTicket(ctx: OperationContext, projectId: string, number: numb
 
 /** Puts a ticket in another column of its sprint, at its end, and dates it when it enters `Terminé`. */
 async function placeTicket(ctx: OperationContext, ticket: TicketRow, to: TicketState) {
+  const from = ticket.state;
   const where = { projectId: ticket.projectId, version: ticket.version };
   const board = (await ctx.db.select(ticketsTickets, { where })).map((row) => ({
     ...row,
@@ -117,6 +118,8 @@ async function placeTicket(ctx: OperationContext, ticket: TicketRow, to: TicketS
       { state: row.state, sprint: row.sprint, position: row.position, ...doneAt },
     );
   }
+  // A defect merged on GitHub closes its acceptance return as a move by hand does (KO-1007).
+  await defectMoved(ctx, ticket, from, to);
 }
 
 const sameParams = (

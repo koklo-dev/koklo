@@ -33,3 +33,23 @@ export const TRIALS_SCHEMA: Readonly<Record<string, unknown>> = {
     },
   },
 };
+
+/**
+ * What Koklo is told when it proposes a return's class (KO-1007). A `Trusted` instruction: the client's words, the
+ * trial and the signed criteria reach Koklo as data. Koklo proposes; a person of the team classifies.
+ */
+export const classInstructions = trusted`You propose the class of a return found while the client tries the built version of her product, before it goes live. A person of the team decides; you only propose.
+Work only from the data given: the return's words, what the trial asked and what should happen, and the acceptance criteria of the signed version for the features it touches.
+Pick exactly one class. "blocking": a criterion of the signed version fails, so the version cannot go live until it is fixed. "minor": something works worse than it should but no criterion fails. "change": what she asks for is not in the signed version (a new wish, another behaviour than the one signed): it goes into the next version and blocks nothing.
+Answer with one JSON object with exactly two keys: "class" (one of "blocking", "minor", "change") and "reason" (one or two short sentences in the language of the return's words, at most 300 characters, saying why, without feature numbers or technical words).`;
+
+/** The JSON object Koklo answers with when it proposes a return's class. */
+export const CLASS_SCHEMA: Readonly<Record<string, unknown>> = {
+  type: "object",
+  additionalProperties: false,
+  required: ["class", "reason"],
+  properties: {
+    class: { type: "string", enum: ["blocking", "minor", "change"] },
+    reason: { type: "string" },
+  },
+};

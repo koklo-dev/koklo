@@ -213,6 +213,7 @@ describe("tickets.sprint (KO-904)", () => {
       agent: false,
       drift: null,
       pullRequest: null,
+      defect: null,
     });
     expect(read.tickets[1]?.screen).toEqual({ id: "S-03", title: "Détail d’une prestation" });
     // Its open pull request on TK-110's card; a merged one is no longer on TK-108's (KO-907).

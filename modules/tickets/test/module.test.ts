@@ -118,8 +118,11 @@ describe("the Tickets module (KO-901)", () => {
       ["tickets.agentActivity", "tickets.read", "read"],
       // Her Avancement (KO-912): the client's only.
       ["tickets.progress", "tickets.clientRead", "read"],
+      // The acceptance defects (KO-1007): made by acceptance.classify, read back by the Acceptance app.
+      ["tickets.createDefect", "tickets.manage", "write"],
+      ["tickets.defects", "tickets.read", "read"],
     ]);
-    expect(Object.keys(tickets.events ?? {})).toEqual(["tickets.changed"]);
+    expect(Object.keys(tickets.events ?? {})).toEqual(["tickets.changed", "tickets.defectChanged"]);
   });
 
   it("keeps tickets.manage from the Designer, and everything but her Avancement from the client", () => {

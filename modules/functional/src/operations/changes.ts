@@ -8,6 +8,7 @@ import {
   defineOperation,
   Forbidden,
   Invalid,
+  type KitSpecVersion,
   MAX_CLIENT_CHANGE_LENGTH,
   NotFound,
   type OperationContext,
@@ -41,7 +42,7 @@ export type ChangeRequest = RowOf<typeof functionalChangeRequests>;
  * The change requests across the spaces of the organization: like the validations, the client side reaches rows of the
  * project's space, so every query names the organization and the project of the call (checked before `run`).
  */
-const requestsOf = (ctx: OperationContext) => ctx.db.unscoped();
+export const requestsOf = (ctx: OperationContext) => ctx.db.unscoped();
 
 /** The requests of a version, oldest first. */
 export async function requestsFor(
@@ -227,7 +228,7 @@ export const requestChange = defineOperation({
 });
 
 /** Where an answer planned the change (KO-607): the version, the feature written for it, and how. */
-const Planned = z.object({
+export const Planned = z.object({
   /** `0.2.0`. */
   version: z.string(),
   /** `F-020`. */
@@ -236,10 +237,44 @@ const Planned = z.object({
   /** `modified`: the feature's modification for that version; `new`: a feature planned for that version itself. */
   change: z.enum(["new", "modified"]),
 });
-type Planned = z.infer<typeof Planned>;
+export type Planned = z.infer<typeof Planned>;
 
 /** Two people adding a feature at the same moment take the same number: the second takes the next one. */
 const NUMBER_TRIES = 5;
+
+/**
+ * A new feature of the request's group, titled after her words, planned for a version (`0.2.0`) or for "Later" (null):
+ * what a request on a whole group becomes. Two people adding one at once: the second takes the next number.
+ */
+export async function requestedFeature(
+  ctx: OperationContext,
+  row: Pick<ChangeRequest, "groupId" | "text">,
+  versions: readonly KitSpecVersion[],
+  plannedFor: string | null,
+): Promise<{ feature: string; title: string }> {
+  const group = await groupOf(ctx, row.groupId);
+  const addedIn = versions.find((version) => version.current)?.number;
+  let used = await ctx.spec.keys(FEATURE_KIND);
+  for (let tries = 1; ; tries += 1) {
+    const data = {
+      id: nextFeatureId(used),
+      group: group.id,
+      title: titleOfRequest(row.text),
+      summary: "",
+      description: row.text,
+      criteria: [],
+      ...(addedIn === undefined ? {} : { addedIn }),
+    };
+    try {
+      await ctx.spec.write({ op: "create", kind: FEATURE_KIND, data, plannedFor });
+    } catch (error) {
+      if (!(error instanceof Conflict) || tries >= NUMBER_TRIES) throw error;
+      used = [...used, data.id];
+      continue;
+    }
+    return { feature: data.id, title: data.title };
+  }
+}
 
 /**
  * Plans the change a request asks for in a later version (KO-607, ADR 0003): the modification of the feature named (the
@@ -249,7 +284,7 @@ const NUMBER_TRIES = 5;
  * the version she asked on, a signed or frozen one, one the spec is set aside from, and a feature of another group or
  * planned after that version.
  */
-async function planChange(
+export async function planChange(
   ctx: OperationContext,
   row: ChangeRequest,
   planIn: { readonly version: string; readonly item?: string | undefined },
@@ -277,28 +312,8 @@ async function planChange(
   refuseDismissed(versions, target.number);
   const item = planIn.item ?? row.featureId ?? null;
   if (item === null) {
-    const group = await groupOf(ctx, row.groupId);
-    const addedIn = versions.find((version) => version.current)?.number;
-    let used = await ctx.spec.keys(FEATURE_KIND);
-    for (let tries = 1; ; tries += 1) {
-      const data = {
-        id: nextFeatureId(used),
-        group: group.id,
-        title: titleOfRequest(row.text),
-        summary: "",
-        description: row.text,
-        criteria: [],
-        ...(addedIn === undefined ? {} : { addedIn }),
-      };
-      try {
-        await ctx.spec.write({ op: "create", kind: FEATURE_KIND, data, plannedFor: target.number });
-      } catch (error) {
-        if (!(error instanceof Conflict) || tries >= NUMBER_TRIES) throw error;
-        used = [...used, data.id];
-        continue;
-      }
-      return { version: target.number, feature: data.id, title: data.title, change: "new" };
-    }
+    const made = await requestedFeature(ctx, row, versions, target.number);
+    return { version: target.number, ...made, change: "new" };
   }
   const feature = await featureOf(ctx, item);
   if (feature.group !== row.groupId) {

@@ -12,17 +12,18 @@ import {
 /**
  * What the module holds about a person (KO-027): the campaigns she opened, the proposals she asked Koklo for, the
  * scenarios whose result she recorded, the runs her token reported and the returns she found (KO-1003), with the
- * captures she joined to them (KO-1006). All are the project's work: exported with her, kept without her name when she
+ * captures she joined to them (KO-1006), and the returns she classified (KO-1007). All are the project's work: exported with her, kept without her name when she
  * is erased. The trials are the client's tasks, tied to no person.
  */
 export const privacy = definePrivacy({
   async exportPerson({ person, ctx }) {
-    const [opened, asked, recorded, reported, found] = await Promise.all([
+    const [opened, asked, recorded, reported, found, classified] = await Promise.all([
       ctx.db.select(acceptanceCampaigns, { where: { openedBy: person.userId } }),
       ctx.db.select(acceptanceProposals, { where: { createdBy: person.userId } }),
       ctx.db.select(acceptanceScenarios, { where: { recordedBy: person.userId } }),
       ctx.db.select(acceptanceRuns, { where: { reportedBy: person.userId } }),
       ctx.db.select(acceptanceReturns, { where: { foundBy: person.userId } }),
+      ctx.db.select(acceptanceReturns, { where: { classifiedBy: person.userId } }),
     ]);
     const captures =
       found.length > 0
@@ -36,6 +37,7 @@ export const privacy = definePrivacy({
       ...(recorded.length > 0 ? { acceptanceScenarios: recorded } : {}),
       ...(reported.length > 0 ? { acceptanceRuns: reported } : {}),
       ...(found.length > 0 ? { acceptanceReturns: found } : {}),
+      ...(classified.length > 0 ? { acceptanceReturnsClassified: classified } : {}),
       ...(captures.length > 0 ? { acceptanceAttachments: captures } : {}),
     };
   },
@@ -45,6 +47,7 @@ export const privacy = definePrivacy({
     await ctx.db.update(acceptanceScenarios, { recordedBy: person.userId }, { recordedBy: null });
     await ctx.db.update(acceptanceRuns, { reportedBy: person.userId }, { reportedBy: null });
     await ctx.db.update(acceptanceReturns, { foundBy: person.userId }, { foundBy: null });
+    await ctx.db.update(acceptanceReturns, { classifiedBy: person.userId }, { classifiedBy: null });
   },
   async exportOrganization({ ctx }) {
     const [campaigns, proposals, scenarios, trials, runs, returns, attachments] = await Promise.all(

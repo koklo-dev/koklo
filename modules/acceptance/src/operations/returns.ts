@@ -79,6 +79,7 @@ export const sendReturn = defineOperation({
       foundBy: userId,
       origin: "trial",
       trialId: trial.id,
+      groupId: trial.groupId,
       featureIds: [...trial.featureIds],
     });
     if (input.capture) {

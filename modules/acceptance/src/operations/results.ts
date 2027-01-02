@@ -60,6 +60,7 @@ async function openScenarioReturn(
     foundBy: actorId(ctx),
     origin: "scenario",
     scenarioId: scenario.scenarioId,
+    groupId: scenario.groupId,
     featureIds: [scenario.featureId],
   });
   return true;

@@ -204,7 +204,7 @@ export const proposeBreakdown = defineOperation({
 });
 
 /** The number the project's next ticket takes: after its highest, never reused; `TK-101` for the first. */
-async function nextNumber(ctx: OperationContext, projectId: string): Promise<number> {
+export async function nextNumber(ctx: OperationContext, projectId: string): Promise<number> {
   const [highest] = await ctx.db.select(ticketsTickets, {
     where: { projectId },
     orderBy: [{ column: "number", direction: "desc" }],

@@ -18,6 +18,7 @@ import {
   unblockTicket,
 } from "./src/operations/board.ts";
 import { createTickets, proposeBreakdown, readBreakdown } from "./src/operations/breakdown.ts";
+import { createDefect, readDefects } from "./src/operations/defects.ts";
 import { readOverview } from "./src/operations/overview.ts";
 import { readProgress } from "./src/operations/progress.ts";
 import { linkPullRequest, readPullRequest, reportTests } from "./src/operations/pull-request.ts";
@@ -206,12 +207,21 @@ export const tickets = defineModule({
     requestFix,
     readAgentActivity,
     readProgress,
+    createDefect,
+    readDefects,
   ],
   events: {
     // A breakdown was proposed, the version's tickets were created (KO-902), or a ticket was moved, given, flagged or
     // cleared (KO-904), an agent took one or reported a step of its session (KO-906), its pull request or its checks
     // changed (KO-907), a built screen was pushed or its fix asked (KO-908): the open windows read again.
     "tickets.changed": z.object({ version: z.string(), tickets: z.number().int() }),
+    // An acceptance defect's ticket entered `Terminé` or left it (KO-1007): the Acceptance module closes its return, or
+    // opens it again.
+    "tickets.defectChanged": z.object({
+      returnId: z.uuid(),
+      ticket: z.string(),
+      done: z.boolean(),
+    }),
   },
   tables: [
     ticketsBreakdowns,

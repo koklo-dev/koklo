@@ -96,9 +96,15 @@ export const functionalChangeRequests = defineTable(
      */
     plannedVersion: text().optional(),
     plannedFeatureId: text().optional(),
+    /**
+     * Where she asked it (KO-1007): on the Functional spec handed to her (`validation`), or while trying the built
+     * version (`acceptance`: a return the team classified as a change request).
+     */
+    origin: text().default("validation"),
   },
   {
     indexes: [{ columns: ["organizationId", "projectId", "version", "groupId"] }],
+    checks: [{ column: "origin", oneOf: ["validation", "acceptance"] }],
   },
 );
 

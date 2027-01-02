@@ -7,6 +7,13 @@
 export const TICKET_STATES = ["to_do", "in_progress", "in_review", "done"] as const;
 export type TicketState = (typeof TICKET_STATES)[number];
 
+/**
+ * An acceptance defect's kinds (sprint 10, KO-1007): `blocking` (a criterion of the signed version fails: the report
+ * waits for it) or `minor` (a flaw that blocks nothing). A ticket of the breakdown has none.
+ */
+export const DEFECT_KINDS = ["blocking", "minor"] as const;
+export type DefectKind = (typeof DEFECT_KINDS)[number];
+
 /** The number of a project's first ticket, as the boards draw it (`TK-101`). */
 export const FIRST_TICKET_NUMBER = 101;
 
