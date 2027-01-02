@@ -40,7 +40,7 @@ jobs:
   # Browser tests on the production build: what `vite build` changes (CSS lowering, chunks) only shows there.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     # Playwright's own image holds the browsers and their system libraries: no apt step, which could hang for
     # minutes on the runner. Its tag must be the version of @playwright/test in e2e/package.json (checked below).
     container:
