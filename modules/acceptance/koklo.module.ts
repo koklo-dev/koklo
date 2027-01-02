@@ -1,0 +1,92 @@
+import { defineApp, defineModule, z } from "@koklo/kit";
+import { acceptanceCampaigns } from "./src/db/tables.ts";
+import { readOverview } from "./src/operations/overview.ts";
+import { privacy } from "./src/privacy.ts";
+
+export {
+  CAMPAIGN_STATES,
+  type CampaignState,
+  campaignKey,
+  followedVersion,
+  groupCounts,
+  isBuilt,
+  type Landing,
+  landingOf,
+  PLAYERS,
+  type Player,
+  REPORT_STATES,
+  type ReportState,
+} from "./src/domain/campaign.ts";
+export { acceptanceMessages } from "./src/messages.ts";
+export type { OverviewRead } from "./src/operations/overview.ts";
+
+/** The app's id: the Tickets app and Koklo open it once the version is built. */
+export const ACCEPTANCE_APP = "acceptance";
+
+/** The app's look: green, the rocket (the dock of boards FinRecette*). */
+export const ACCEPTANCE_COLOR = "#16a34a";
+export const ACCEPTANCE_ICON = "rocket_launch";
+
+/** One screen for every route, so the window keeps what it read from one page to the next. */
+const screen = () => import("./src/ui/app/acceptance-screen.tsx");
+
+/**
+ * The Acceptance module (sprint 10, KO-1001): a version that is built is tried before it goes live, in its own app next
+ * to the Tickets it comes from. Its window follows the version the desktop follows when it is being built or in
+ * acceptance (else the lowest one being built), opens on the campaign once one is open, else on the campaign Koklo
+ * proposes (KO-1002), and says why it waits while the version is not built or not signed. Acceptance is work tracking,
+ * in the module's tables, never in the spec. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists it (with
+ * `versions` and `tickets`, which it requires).
+ */
+export const acceptance = defineModule({
+  id: "acceptance",
+  name: "Acceptance",
+  color: ACCEPTANCE_COLOR,
+  spaces: ["product", "client"],
+  // Read and comment (a return found while reviewing): the agency's roles. Manage (open the campaign, record results,
+  // classify, edit the notes, send the report): not the Designer (the product space's `DESIGNER_NOT_CODE`). The client's
+  // own verbs (her trials and returns, her signature) are hers only.
+  permissions: [
+    "acceptance.read",
+    "acceptance.manage",
+    "acceptance.comment",
+    "acceptance.clientRead",
+    "acceptance.clientTry",
+    "acceptance.sign",
+  ],
+  clientOnly: ["acceptance.clientRead", "acceptance.clientTry", "acceptance.sign"],
+  // A campaign tries a signed version (Versions) once its tickets are done (Tickets).
+  requires: ["versions", "tickets"],
+  operations: [readOverview],
+  events: {
+    // Something of the acceptance changed (one event per write, one for a whole CI run): only the Acceptance queries
+    // read again (KO-1280).
+    "acceptance.changed": z.object({}),
+  },
+  tables: [acceptanceCampaigns],
+  migrations: new URL("./src/db/migrations/", import.meta.url),
+  privacy,
+  apps: [
+    defineApp({
+      id: ACCEPTANCE_APP,
+      title: "acceptance.app.title",
+      subtitle: "acceptance.app.subtitle",
+      icon: ACCEPTANCE_ICON,
+      color: ACCEPTANCE_COLOR,
+      permission: "acceptance.read",
+      // `/` opens the campaign once one is open, else the proposal; each has its own address.
+      routes: [
+        { path: "/", load: screen },
+        { path: "/proposal", load: screen },
+        { path: "/campaign", load: screen },
+      ],
+      start: "/",
+      // The campaign, its groups and what is left to finish are content the screen gives.
+      sidebar: [],
+      dynamicSidebar: true,
+      pathInUrl: true,
+      // The project's journey, after Tickets (the dock of boards FinRecette*).
+      desktop: { page: "journey", order: 6 },
+    }),
+  ],
+});

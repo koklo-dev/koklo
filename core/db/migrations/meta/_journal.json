@@ -295,6 +295,13 @@
       "when": 1798878436851,
       "tag": "0041_tickets-in-client-spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798882036851,
+      "tag": "0042_acceptance-in-spaces",
+      "breakpoints": true
     }
   ]
 }

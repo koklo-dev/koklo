@@ -419,6 +419,22 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.operations.filter((id) => id.startsWith("tickets."))).toEqual([]);
   });
 
+  it("serves the Acceptance module's overview on every door only when it is on (KO-1001)", () => {
+    const inventory = inventoryOf({
+      ...optionsWith(),
+      previewModules: ["framing", "versions", "design", "tickets", "acceptance"],
+    });
+    expect(parityProblems(inventory)).toEqual([]);
+    expect(inventory.mcpTools).toContain("acceptance_overview");
+    expect(inventory.agentTools).toContain("acceptance_overview");
+    expect(inventory.rpcRoutes).toContain("/rpc/acceptance/overview");
+    const without = inventoryOf({
+      ...optionsWith(),
+      previewModules: ["framing", "versions", "design", "tickets"],
+    });
+    expect(without.operations.filter((id) => id.startsWith("acceptance."))).toEqual([]);
+  });
+
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {
     const inventory = inventoryOf(optionsWith(loadModules([example])));
     expect(inventory.operations).toEqual(expect.arrayContaining(COVERED));

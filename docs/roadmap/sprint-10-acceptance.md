@@ -148,7 +148,7 @@ range is full up to KO-1300, and sprint 13's took KO-1313 and KO-1314); they go 
 
 ### KO-1001 · Open the Acceptance app ("Recette") on the version being built
 
-**Module** `acceptance` (new) · **Size** M · **Status** To do · **Depends on** KO-913
+**Module** `acceptance` (new) · **Size** M · **Status** In review · **Depends on** KO-913
 
 **Screens**: `FinRecette` (frame, sidebar), `FinRecettePret` (sidebar "prêt").
 
@@ -194,6 +194,25 @@ range is full up to KO-1300, and sprint 13's took KO-1313 and KO-1314); they go 
 **Data**: first migration: `acceptance_campaigns`.
 
 **Out of scope**: the campaign's proposal (KO-1002), the pages (KO-1004).
+
+**Built** (in review): the previewed module `modules/acceptance` (requires `versions` and `tickets`; on in development
+and staging, registered in the API and the worker), its first migration (`acceptance_campaigns`), `acceptance.overview`
+and the window (routes `/`, `/proposal`, `/campaign`; no signed version, version not built with "Ouvrir les tickets",
+loading, error, refusal, read-only line for a Designer), read through `readOf(host)` so the sidebar, the pages and the
+desktop's card share one query key. Differences from the plan: the campaign keeps the signed version's groups (id,
+title, description) in a `groups` column, taken when it opens, so its pages never read the spec again for a title (the
+signed version never changes); "built" is computed from `tickets.overview` (in construction with every ticket done, or
+further on), and the version followed is the desktop's when it is in construction or acceptance, else the lowest one in
+acceptance or construction, else the lowest signed one (a validated version is "not built": its tickets are not
+created). The kit's space templates now withhold `acceptance.read`, `acceptance.manage` and `acceptance.comment` from
+the client's roles (`AGENCY_ACCEPTANCE`), give the client `acceptance.clientTry` and `acceptance.sign` (the viewer only
+`acceptance.clientRead`), keep `acceptance.manage` from the Designer (`DESIGNER_NOT_CODE`), and add `acceptance` to both
+templates' default modules, with a core migration for the spaces made before (`0042_acceptance-in-spaces`). The groups'
+lines and `Retours`, `Notes de version`, `Procès-verbal` are shown, not clickable, until their pages (KO-1004, KO-1007
+to KO-1009); the overview page holds only its title and the campaign's line until KO-1004, so `FinRecette` stays pending
+(its comparison moves to KO-1004). The `/dev/shell` demo opens the real window with `?open=acceptance`
+(`&acceptance=open|notbuilt|none|loading|failed`); elsewhere the desktop keeps the stand-in's coming-up tile. The
+client's `Vos essais` stays the `client-trials` coming-up app until KO-1005.
 
 ---
 

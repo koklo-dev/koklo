@@ -4,10 +4,10 @@
 are **preview modules**: they are off unless the instance lists them.
 
 ```bash
-KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,technical,architecture,tickets,agents
+KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,technical,architecture,tickets,acceptance,agents
 ```
 
-- Accepted names: `framing`, `functional`, `review`, `versions` (v0.2.0), `design` (sprint 7), `mockups` (sprint 8), `data`, `technical` and `architecture` (sprint 13), `tickets` and `agents` (sprint 9). Anything else stops the process with a configuration error.
+- Accepted names: `framing`, `functional`, `review`, `versions` (v0.2.0), `design` (sprint 7), `mockups` (sprint 8), `data`, `technical` and `architecture` (sprint 13), `tickets` and `agents` (sprint 9), `acceptance` (sprint 10). Anything else stops the process with a configuration error.
 - A preview module that is not listed serves no operation on any door (screen, MCP, Koklo agent) and shows no app on
   the desktop. The screen reads the list from `/api/config`.
 - `versions.list` and `versions.create` are served while `framing` is listed. With `versions` listed too, the Versions

@@ -26,6 +26,7 @@ import {
   demoOrganizationModules,
   deskWidgets,
 } from "./shell-demo.ts";
+import { acceptanceDemoOf, withDemoAcceptance } from "./shell-demo-acceptance.ts";
 import { agentsDemoAt, agentsDemoOf, withDemoAgents } from "./shell-demo-agents.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
 import {
@@ -96,6 +97,7 @@ function useFramingDemo() {
       design: found.modules.find((module) => module.id === "design"),
       mockups: found.modules.find((module) => module.id === "mockups"),
       tickets: found.modules.find((module) => module.id === "tickets"),
+      acceptance: found.modules.find((module) => module.id === "acceptance"),
       agents: found.modules.find((module) => module.id === "agents"),
       // The engine's deliverables (KO-1312): Data, Technical and Architecture, for `?deliverables=`.
       deliverables: found.modules.filter((module) => DELIVERABLE_MODULES.includes(module.id)),
@@ -138,6 +140,7 @@ function TeamShellPage() {
         "design",
         "mockups",
         "tickets",
+        "acceptance",
         "agents",
         ...DELIVERABLE_MODULES,
       ].includes(open)
@@ -180,6 +183,9 @@ function TeamShellPage() {
   const ticketsDemo = ticketsDemoOf(query().get("tickets"));
   // `?open=agents` opens the Agents app on board FinAgents, `&agents=lea|fiche|pause|sombre` on its other boards (KO-909).
   const agentsOpen = query().get("open") === "agents";
+  // `?open=acceptance` opens the Acceptance app on `Campagne proposée`, `&acceptance=open` on campaign R-1 (KO-1001).
+  const acceptanceOpen = query().get("open") === "acceptance";
+  const acceptanceDemo = acceptanceDemoOf(query().get("acceptance"));
   const agentsDemo = agentsOpen ? agentsDemoOf(query().get("agents")) : null;
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
@@ -192,42 +198,45 @@ function TeamShellPage() {
   const deliverables = useDeliverablesDemo(deliverablesOn, framing.all, framing.catalogs, "team");
   const host = useMemo(
     () =>
-      withDemoAgents(
-        withDemoTickets(
-          withDemoDeliverables(
-            withDemoMockups(
-              withDemoDesign(
-                withDemoVersions(
-                  withDemoReview(
-                    withDemoFunctional(
-                      withDemoFraming(
-                        ideaOpen
-                          ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-                          : demoTeamHost(teamDemoOf(query().get("team")), {
-                              proposalLabels,
-                              proposalErrorText,
-                            }),
-                        query().get("framing") === "end",
-                        query().get("spec") === "frozen",
-                        writtenOf(query().get("spec")),
+      withDemoAcceptance(
+        withDemoAgents(
+          withDemoTickets(
+            withDemoDeliverables(
+              withDemoMockups(
+                withDemoDesign(
+                  withDemoVersions(
+                    withDemoReview(
+                      withDemoFunctional(
+                        withDemoFraming(
+                          ideaOpen
+                            ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+                            : demoTeamHost(teamDemoOf(query().get("team")), {
+                                proposalLabels,
+                                proposalErrorText,
+                              }),
+                          query().get("framing") === "end",
+                          query().get("spec") === "frozen",
+                          writtenOf(query().get("spec")),
+                        ),
+                        demoSpecOf(query().get("spec")),
+                        query().get("open") === "functional",
                       ),
-                      demoSpecOf(query().get("spec")),
-                      query().get("open") === "functional",
+                      query().get("review") === "mid",
                     ),
-                    query().get("review") === "mid",
+                    versionsDemo,
+                    { followed, onFollow: setFollowed },
                   ),
-                  versionsDemo,
-                  { followed, onFollow: setFollowed },
+                  designDemo,
                 ),
-                designDemo,
+                mockupsDemo,
               ),
-              mockupsDemo,
+              deliverables,
             ),
-            deliverables,
+            ticketsDemo,
           ),
-          ticketsDemo,
+          agentsDemo,
         ),
-        agentsDemo,
+        acceptanceDemo,
       ),
     [
       ideaOpen,
@@ -240,6 +249,7 @@ function TeamShellPage() {
       deliverables,
       ticketsDemo,
       agentsDemo,
+      acceptanceDemo,
     ],
   );
   const np = query().get("np");
@@ -326,6 +336,8 @@ function TeamShellPage() {
               // The Agents module takes the stand-in's place while its window is open (KO-909); until it is loaded, the
               // stand-in is hidden, or the dock would show it for a moment beside the open window (KO-913: the flaky
               // dock of FinAgents and FinAgentsLea in CI, where that moment is long enough to be drawn).
+              // The Acceptance module (KO-1001) takes the stand-in's place while its window is open.
+              if (acceptanceOpen && demo.id === "acceptance") return framing.acceptance ?? demo;
               if (agentsOpen && demo.id === "agents") return framing.agents ?? hiddenApps(demo);
               if (versionsDemo && demo.id === "versions") return framing.versions ?? demo;
               if (framingOver && demo.id === "versions") {
@@ -357,6 +369,7 @@ function TeamShellPage() {
       framing.mockups,
       framing.tickets,
       framing.agents,
+      framing.acceptance,
       framing.deliverables,
       deliverables,
       framingOver,
@@ -364,6 +377,7 @@ function TeamShellPage() {
       desk,
       ticketsOpen,
       agentsOpen,
+      acceptanceOpen,
     ],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
@@ -373,13 +387,16 @@ function TeamShellPage() {
       ? ("idea" as const)
       : versionsDemo === "sent"
         ? ("validation" as const)
-        : versionsDemo === "all" ||
-            query().get("spec") === "versions" ||
-            deliverablesOn ||
-            ticketsOpen ||
-            agentsOpen
-          ? ("construction" as const)
-          : ("framing" as const);
+        : acceptanceOpen && acceptanceDemo === "open"
+          ? ("acceptance" as const)
+          : versionsDemo === "all" ||
+              query().get("spec") === "versions" ||
+              deliverablesOn ||
+              ticketsOpen ||
+              agentsOpen ||
+              acceptanceOpen
+            ? ("construction" as const)
+            : ("framing" as const);
   const deskList = useMemo(() => (desk ? deskVersionsOf(followed) : undefined), [desk, followed]);
   const deskLine = deskList?.versions.find((line) => line.number === followed);
   const badge = deskLine
