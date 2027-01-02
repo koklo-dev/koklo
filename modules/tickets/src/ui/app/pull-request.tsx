@@ -92,7 +92,7 @@ const DETAIL: CSSProperties = { margin: 0, fontSize: 14, lineHeight: "20px", ...
 
 const firstName = (name: string) => name.split(" ")[0] ?? name;
 
-/** `Branche tk-110-acompte vers develop · ouverte par l’agent de Moussa à 10:42 · un contrôle bloque`. */
+/** `Branche tk-110-acompte vers develop · ouverte par l’agent de Moussa à 10:42`, or `… · un contrôle bloque`. */
 function sublineOf(
   m: Messages,
   pull: NonNullable<PullRequestRead["pullRequest"]>,
@@ -109,10 +109,14 @@ function sublineOf(
         : openedBy.login
           ? m["tickets.pullRequest.byLogin"]({ login: openedBy.login, time: at })
           : m["tickets.pullRequest.byNobody"]({ time: at });
-  const parts = [m["tickets.pullRequest.from"]({ branch: pull.headBranch, base: pull.base }), who];
+  const from = m["tickets.pullRequest.from"]({ branch: pull.headBranch, base: pull.base });
+  // A blocking check says more than who opened it (board FinTicketsEcart).
+  if (pull.state === "open" && pull.blocking) {
+    return [from, m["tickets.pullRequest.blocking"]()].join(" · ");
+  }
+  const parts = [from, who];
   if (pull.state === "merged") parts.push(m["tickets.pullRequest.merged"]());
   else if (pull.state === "closed") parts.push(m["tickets.pullRequest.closed"]());
-  else if (pull.blocking) parts.push(m["tickets.pullRequest.blocking"]());
   return parts.join(" · ");
 }
 
