@@ -112,7 +112,71 @@ her and to the project's Owners; her reserves become minor returns, whose ticket
 (R-2). Her thanks are at `/report` (board `FinMariePVSigne`); the team's report says when she signed (board
 `FinRecetteSigne`).
 
+The check (KO-1011). Koklo publishes `koklo/version` (`Koklo · recette signée`) on the repository the campaign tries,
+through the Kit's `ctx.checks` and the worker's `check-run` job: running on the commit an open or sent campaign tries,
+green on the commit she accepted, red on any other head commit of a pull request towards the default branch (the API
+hands the `pull_request` webhooks to the module). The rules are `domain/version-check.ts`; the module never tags, merges
+nor deploys (a test over its sources checks it).
+
+The desktops (KO-1012). The project's desktop at the acceptance (board `FinBureauRecette`) reads `acceptance.overview`
+with the very input of the window (one shared read): Versions' project card, Framing's "À décider" (the overview's
+`decide`: the blocking defects, then the returns to classify) and the Recette and Tickets tiles. Marie's desktop (board
+`FinMarieEssais`) and her Avancement read `acceptance.clientWindow` (her campaign's days, her trials played out of all).
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A
 preview module, off unless `KOKLO_PREVIEW_MODULES` lists it (with `versions` and `tickets`, which it requires).
+
+## Operations
+
+One operation, three doors: each is on the screen, over MCP (`acceptance_overview`) and to Koklo's agent, within the
+person's permissions, except the human-only ones, which no agent token is offered nor served.
+
+| Operation                    | Permission              | Effect       | Notes                                          |
+| ---------------------------- | ----------------------- | ------------ | ---------------------------------------------- |
+| `acceptance.overview`        | `acceptance.read`       | read         | The window, the sidebar and the desktop's card |
+| `acceptance.proposeCampaign` | `acceptance.manage`     | write        | Asks Koklo                                     |
+| `acceptance.proposal`        | `acceptance.read`       | read         |                                                |
+| `acceptance.open`            | `acceptance.manage`     | irreversible | Tells the client                               |
+| `acceptance.addTrial`        | `acceptance.manage`     | write        | Also `editTrial`, `removeTrial`                |
+| `acceptance.reportRun`       | `acceptance.manage`     | write        | `koklo acceptance report --junit`              |
+| `acceptance.recordResult`    | `acceptance.manage`     | write        | A scenario the team plays                      |
+| `acceptance.group`           | `acceptance.read`       | read         | Also `feature`, `trial`                        |
+| `acceptance.search`          | `acceptance.read`       | read         | Search ⌘K                                      |
+| `acceptance.returns`         | `acceptance.read`       | read         | Also `return`                                  |
+| `acceptance.addReturn`       | `acceptance.comment`    | write        | Found while reviewing                          |
+| `acceptance.proposeClass`    | `acceptance.manage`     | write        | Asks Koklo                                     |
+| `acceptance.classify`        | `acceptance.manage`     | write        | A defect's ticket, or the next version         |
+| `acceptance.writeNotes`      | `acceptance.manage`     | write        | Asks Koklo                                     |
+| `acceptance.editNotes`       | `acceptance.manage`     | write        |                                                |
+| `acceptance.notes`           | `acceptance.read`       | read         |                                                |
+| `acceptance.report`          | `acceptance.read`       | read         |                                                |
+| `acceptance.sendReport`      | `acceptance.manage`     | irreversible | Tells the client                               |
+| `acceptance.withdrawReport`  | `acceptance.manage`     | write        |                                                |
+| `acceptance.trials`          | `acceptance.clientRead` | read         | Her Vos essais                                 |
+| `acceptance.markWorks`       | `acceptance.clientTry`  | write        | Human-only                                     |
+| `acceptance.sendReturn`      | `acceptance.clientTry`  | irreversible | Human-only                                     |
+| `acceptance.clientReport`    | `acceptance.clientRead` | read         | Her report as it was sent                      |
+| `acceptance.sign`            | `acceptance.sign`       | irreversible | Human-only                                     |
+| `acceptance.clientNotes`     | `acceptance.clientRead` | read         | For Delivery's Votre site                      |
+| `acceptance.clientWindow`    | `acceptance.clientRead` | read         | Her desktop and her Avancement                 |
+
+## Events
+
+- `acceptance.changed` (no payload): one per write, one for a whole CI run; only the acceptance's queries read again
+  (KO-1280), and no screen of the module polls.
+- `acceptance.reservesSigned`: the client signed with reserves; the Tickets module makes their minor defects' tickets.
+- Read from Tickets: `tickets.defectChanged` (subscription `acceptance.close-fixed-return`).
+
+## Screens
+
+The team's app: `FinRecette`, `FinRecettePret`, `FinRecetteParcours`, `FinRecetteScenarios`, `FinRecetteAnomalie`,
+`FinRecetteRetours`, `FinRecetteClasser`, `FinRecetteNotes`, `FinRecettePVPasPret`, `FinRecetteSigne`,
+`FinRecetteSombre`; the project's desktop: `FinBureauRecette`; the client's: `FinMarieEssais`, `FinMarieEssaisAccueil`,
+`FinMarieEssaisGroupe`, `FinMarieEssai`, `FinMarieEssaiRetour`, `FinMarieEssaiReponse`, `FinMarieEssaisFaits`,
+`FinMariePVSigner`, `FinMariePVSigne`, `FinMarieEssaisSombre`. All 22 are compared in `pnpm e2e:screens`, their moved
+parts declared in `docs/screens/index.json`; every screen is audited in the dark theme and at 390 px
+(`e2e/a11y/dark.spec.ts`). The acceptance journey (`e2e/journey/acceptance.spec.ts`) runs the whole path on the real
+stack. The guide for a project's repository (the CI step, the check to require, what Koklo never does) is
+[docs/guides/acceptance.md](../../docs/guides/acceptance.md).

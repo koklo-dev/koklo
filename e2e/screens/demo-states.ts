@@ -2050,6 +2050,15 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await page.mouse.move(2, size.height / 2, { steps: 4 });
     },
   },
+  /** `Campagne proposée`: v0.1.0 built, Koklo's scenarios and Marie's trials before R-1 opens (KO-1002, no board). */
+  acceptanceProposal: {
+    path: "/dev/shell?open=acceptance",
+    ready: async (page) => {
+      await page.getByText("Koklo propose la campagne R-1").waitFor();
+      await page.getByRole("button", { name: "Ouvrir la campagne R-1" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /**
    * FinRecette: campaign R-1 open on a3f9c21, 90 checks passed out of 96, 5 trials of Marie to play and 1 blocking
    * defect, its six journeys (KO-1004).
@@ -2286,6 +2295,28 @@ const DESIGN_DARK = [
   "agentsConnected",
   "client-progress-group",
   "client-progress-feature",
+  // The Acceptance app, the project's desktop at the acceptance and Marie's trials (KO-1013): FinRecetteSombre draws the
+  // campaign's overview (`acceptanceCampaignDark`) and FinMarieEssaisSombre her overview; the others have no dark board.
+  "acceptanceProposal",
+  "acceptanceCampaign",
+  "acceptanceReady",
+  "acceptanceGroup",
+  "acceptanceFeature",
+  "acceptanceTrial",
+  "acceptanceReturns",
+  "acceptanceClassify",
+  "acceptanceNotes",
+  "acceptanceReport",
+  "acceptanceSigned",
+  "acceptanceDesk",
+  "client-desktop-trials",
+  "client-trials-group",
+  "client-trial",
+  "client-trial-answer",
+  "client-trial-return",
+  "client-trials-done",
+  "client-report-sign",
+  "client-report-signed",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {

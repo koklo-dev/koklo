@@ -2151,9 +2151,13 @@ tolerance).
 
 - Decide with the boards whether the Button's padding or the boards change, and align the Agents app's buttons.
 
+KO-1013 found the same on `FinRecette` and `FinRecetteSombre`: `Voir les retours` has the board's place, size and words,
+but the Button sets them a pixel lower and their edges differ (4.5 to 4.8 %, a drift on both boards).
+
 **Acceptance criteria**
 
 - Given boards FinAgents, FinAgentsBrancher and FinAgentsBranche, then their buttons are compared at 1 %.
+- Given boards FinRecette and FinRecetteSombre, then `Voir les retours` is compared at 1 %.
 
 ### KO-1296 · Forget the answered and lapsed requests to connect an agent
 
@@ -2500,6 +2504,66 @@ nothing changed.
 
 - Given her desktop open at the acceptance, then one `acceptance.changed` reads `acceptance.clientWindow` once, and
   nothing is read while nothing changes.
+
+### KO-1060 · One starting point for the journeys that begin at a signed v0.1.0
+
+**Module** `e2e`, `apps/api` (seed) · **Size** M · **Status** To do · **Depends on** KO-1013
+
+**Why**: found in KO-1013. The tickets and acceptance journeys each drive the same three hundred lines first (the idea,
+the Functional spec accepted and frozen, the charte, fourteen screens, Marie's validation and signature, the breakdown)
+before what they test, in about a minute. On a fast machine Awa's screen then reads about 257 times in that minute, and
+with the journey's own `/rpc` calls she went past the rate limit's 300 a minute once (a 429 in the minute after the
+breakdown, before the acceptance journey paused a minute there). A person spreads that over weeks, and the minutes counted
+should be those of what the journey tests.
+
+**To build**
+
+- A seed state (`pnpm seed --state signed-v010`, or a shared journey step) that leaves the project with v0.1.0 signed
+  by Marie, its validated screens and its tickets created, through the real operations, so that both journeys start
+  there; the earlier journeys keep covering the framing on screen.
+
+**Acceptance criteria**
+
+- Given `test:journey`, then the tickets and acceptance journeys start from the shared state, and no person's busiest
+  minute of either goes above 240 calls with the pause of KO-1013 removed.
+
+### KO-1061 · The Acceptance window sees the version built when someone else finishes its last ticket
+
+**Module** `apps/web` (events), `acceptance` · **Size** S · **Status** To do · **Depends on** KO-1013
+
+**Why**: found in KO-1013. `acceptance.overview` says whether the version is built from its tickets, but a
+`tickets.changed` event reads again only the Tickets' shared reads (KO-1280). When the last ticket is done elsewhere (a
+pull request merged by a person on GitHub, an agent, a teammate), the open desktop keeps `La recette commence quand la
+version est construite.` and its Recette tile until the page is loaded again. A change made in the same browser reads
+everything again, so only the others' changes are missed.
+
+**To build**
+
+- A module's shared reads are read again on the events of the modules it requires (`requires: ["versions",
+  "tickets"]`), or Tickets' event names what else it changes; keep one read per burst (the reading budget).
+
+**Acceptance criteria**
+
+- Given the Acceptance window open on a version with one ticket left, when another person moves it to done, then the
+  window shows the proposal without a reload, and the burst reads `acceptance.overview` once.
+
+### KO-1062 · The client side mints no agent token
+
+**Module** `apps/api` (agents) · **Size** XS · **Status** To do · **Depends on** KO-909
+
+**Why**: found in KO-1013. The device grant never gives the client side a token (`canConnect`: Owner, Admin, Developer,
+Designer), but `agents.createToken` (the platform's own permission, every member on their own rows) lets a Client mint
+one over `/rpc`. It holds only her rights and no human-only operation (the acceptance journey checks that her token is
+refused `acceptance_sign`), yet "the client side never connects an agent" is not true at that door.
+
+**To build**
+
+- `agents.createToken` refuses the roles `canConnect` refuses, with the same message as the Agents window; the
+  acceptance journey's step then checks the refusal instead of the token's.
+
+**Acceptance criteria**
+
+- Given Marie (Client), when she calls `agents.createToken`, then it is refused and no token is stored.
 
 ## Spaces on screen
 

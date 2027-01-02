@@ -9,7 +9,9 @@ import { type BoardEntry, loadIndex, type Variant } from "../screens/screens-ind
  * serious or critical violation fails). A state a board already shows is left to `axe.spec.ts`. Marie's screen page is
  * audited on a phone too. KO-1312 adds the engine's deliverables: the Data, Technical and Architecture windows in the dark
  * theme and on a phone, and Marie's pages of the Data and the Technical. KO-913 adds sprint 9: every screen of the
- * Tickets and Agents apps in the dark theme and on a phone, and Marie's Avancement.
+ * Tickets and Agents apps in the dark theme and on a phone, and Marie's Avancement. KO-1013 adds sprint 10: every screen
+ * of the Acceptance app, the project's desktop at the acceptance, and Marie's trials, her report and her desktop while she
+ * plays them.
  *
  * `KOKLO_STATE=mockupsRelireDark` runs one state.
  */
@@ -21,7 +23,7 @@ const onBoards = new Set(Object.values(loadIndex().boards).map((entry) => entry.
 
 const states = Object.keys(DEMO_STATES).filter(
   (name) =>
-    /^(design|mockups|client-screen|data|technical|architecture|client-data|client-technical|tickets|agents|client-progress)/.test(
+    /^(design|mockups|client-screen|data|technical|architecture|client-data|client-technical|tickets|agents|client-progress|acceptance|client-trial|client-report|client-desktop-trials)/.test(
       name,
     ) &&
     /(Dark|-dark)$/.test(name) &&
@@ -34,7 +36,7 @@ const states = Object.keys(DEMO_STATES).filter(
  * deliverables' window (the section picker above the page) and her summary pages on a phone (KO-1312). The Tickets
  * and Agents apps (one column of the sprint with its picker, the comparison's frames one under the other) and Marie's
  * Avancement on a phone (KO-913). The agents' rights stay out until KO-1313: on a phone their window's body scrolls with
- * nothing in it to focus.
+ * nothing in it to focus. The Acceptance app, its desktop and Marie's trials, her dialogs and her report (KO-1013).
  */
 const PHONE = [
   "client-screen",
@@ -61,6 +63,27 @@ const PHONE = [
   "client-progress",
   "client-progress-group",
   "client-progress-feature",
+  "acceptanceProposal",
+  "acceptanceCampaign",
+  "acceptanceReady",
+  "acceptanceGroup",
+  "acceptanceFeature",
+  "acceptanceTrial",
+  "acceptanceReturns",
+  "acceptanceClassify",
+  "acceptanceNotes",
+  "acceptanceReport",
+  "acceptanceSigned",
+  "acceptanceDesk",
+  "client-desktop-trials",
+  "client-trials",
+  "client-trials-group",
+  "client-trial",
+  "client-trial-answer",
+  "client-trial-return",
+  "client-trials-done",
+  "client-report-sign",
+  "client-report-signed",
 ];
 
 const audits: [string, Variant][] = [

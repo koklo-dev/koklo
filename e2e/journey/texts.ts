@@ -23,6 +23,7 @@ const FOLDERS = [
   "modules/technical/src/messages",
   "modules/tickets/src/messages",
   "modules/agents/src/messages",
+  "modules/acceptance/src/messages",
   "core/shell/src/messages",
   "core/kit/src/messages",
 ];

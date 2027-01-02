@@ -68,3 +68,9 @@ export const TICKETS_CAST: Cast = FRAMING_CAST;
 
 /** The developer of the tickets journey, whose coding agent takes a ticket (KO-913). */
 export const MOUSSA = { email: "moussa@atelier-lumiere.test", name: "Moussa Keita" } as const;
+
+/** The cast of the acceptance journey (`acceptance.spec.ts`, KO-1013), which runs on its own database too. */
+export const ACCEPTANCE_CAST: Cast = FRAMING_CAST;
+
+/** The developer of the acceptance journey, who plays a scenario no test carries (KO-1013). */
+export const KARIM = { email: "karim@atelier-lumiere.test", name: "Karim Benali" } as const;

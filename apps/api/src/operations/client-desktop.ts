@@ -25,7 +25,7 @@ import { and, asc, eq, inArray, min } from "drizzle-orm";
 import type { Access } from "../access.ts";
 import type { ApiDeps } from "../deps.ts";
 import { spacesOf } from "./context.ts";
-import { currentVersionsOf, stageOf } from "./projects.ts";
+import { type CurrentVersion, currentVersionsOf, stageOf } from "./projects.ts";
 
 export interface ClientDesktopDeps {
   readonly api: ApiDeps;
@@ -140,6 +140,29 @@ async function releasesOf(
 }
 
 /**
+ * The version she is trying, for each project (KO-1013): the lowest one in acceptance. Her desktop goes by it rather than
+ * by the next version the team already frames (a change request of hers planned in v0.2.0 opens it): her trials and the
+ * report to sign wait for her until Delivery sets it delivered.
+ */
+async function triedVersionsOf(
+  db: Database,
+  ids: readonly string[],
+): Promise<Map<string, CurrentVersion>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select()
+    .from(projectVersions)
+    .where(
+      and(inArray(projectVersions.projectId, [...ids]), eq(projectVersions.state, "acceptance")),
+    );
+  const tried = new Map<string, CurrentVersion>();
+  for (const row of [...rows].sort(compareVersions)) {
+    if (!tried.has(row.projectId)) tried.set(row.projectId, { ...row, first: false });
+  }
+  return tried;
+}
+
+/**
  * What a person on the client side has on her desktop (KO-306): her Client spaces, what is enabled in each, and the projects
  * shared with them. It is read through `access`, so it holds nothing she could not read through another operation, and
  * it never names anyone of the agency but the person who shared the project with her space. Anyone who holds a role on
@@ -237,9 +260,13 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
               )
               .where(inArray(users.id, sharers)),
       ]);
-      const [versions, handed, releases] = await Promise.all([
+      const [current, tried, handed, releases] = await Promise.all([
         currentVersionsOf(
           api,
+          rows.map((row) => row.id),
+        ),
+        triedVersionsOf(
+          api.db,
           rows.map((row) => row.id),
         ),
         handedProjectsOf(
@@ -251,6 +278,9 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
           rows.map((row) => row.id),
         ),
       ]);
+      const versions = new Map(
+        rows.map((row) => [row.id, tried.get(row.id) ?? current.get(row.id)]),
+      );
       const publishedAt = new Map(published.map((row) => [row.projectId, row.at]));
       const nameOf = new Map(people.map((person) => [person.id, person.name]));
       return {

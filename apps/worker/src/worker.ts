@@ -205,7 +205,18 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
           job.data,
         ),
     );
-    logger.info({ projectId, name, state: job.data.state, outcome: outcome.kind }, "check run");
+    // The commit and repository too: an operator (and the acceptance journey, KO-1013) reads which commit got which state.
+    logger.info(
+      {
+        projectId,
+        name,
+        repository: job.data.repository,
+        sha: job.data.sha,
+        state: job.data.state,
+        outcome: outcome.kind,
+      },
+      "check run",
+    );
   });
   logger.info("check run worker ready");
 

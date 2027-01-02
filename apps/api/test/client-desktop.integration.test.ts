@@ -250,6 +250,40 @@ describe("desktop.get (KO-306)", () => {
     expect(live?.release).toEqual({ version: "0.2.0", signed: "0.1.0", live: true });
   });
 
+  it("goes by the version she is trying while the next one is framed (KO-1013)", async () => {
+    const { h, portail } = await arrived();
+    await db
+      .update(projectVersions)
+      .set({ state: "acceptance", acceptedAt: null })
+      .where(eq(projectVersions.projectId, portail.id));
+    await db.insert(projectVersions).values({
+      organizationId: "org-a",
+      projectId: portail.id,
+      major: 0,
+      minor: 2,
+      patch: 0,
+      state: "framing",
+    });
+    const [trying] = (await clientOf(h, "marie").desktop.get({})).projects;
+    expect(trying).toMatchObject({
+      stage: "acceptance",
+      accepted: false,
+      release: { version: "0.2.0", signed: "0.1.0", live: false },
+    });
+    await db
+      .update(projectVersions)
+      .set({ acceptedAt: new Date("2026-03-03T10:00:00Z") })
+      .where(eq(projectVersions.minor, 1));
+    const [signed] = (await clientOf(h, "marie").desktop.get({})).projects;
+    expect(signed).toMatchObject({ stage: "acceptance", accepted: true });
+    await db
+      .update(projectVersions)
+      .set({ state: "delivered" })
+      .where(eq(projectVersions.minor, 1));
+    const [live] = (await clientOf(h, "marie").desktop.get({})).projects;
+    expect(live).toMatchObject({ stage: "framing", accepted: false });
+  });
+
   it("never shows another company's space, its modules or its projects", async () => {
     const { h, awa, portail, autre } = await arrived();
     await awa["project-info"].inviteClient({
