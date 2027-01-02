@@ -137,7 +137,7 @@ function columns(
 }
 
 /** Léa has no agent yet (board FinAgentsLea): what hers could do with her role's rights, and where to plug it in. */
-function NoAgentCard({ data, m }: { data: AgentsRead; m: Messages }) {
+function NoAgentCard({ data, onConnect, m }: { data: AgentsRead; onConnect(): void; m: Messages }) {
   return (
     <div
       style={{
@@ -173,10 +173,11 @@ function NoAgentCard({ data, m }: { data: AgentsRead; m: Messages }) {
           })}
         </p>
       </div>
-      {/* Connecting an agent is KO-910's page: the action is shown, it opens nothing yet. */}
-      <Button variant="primary" aria-disabled="true" title={m["agents.word.soon"]()}>
-        {m["agents.none.connect"]()}
-      </Button>
+      {data.you.canConnect ? (
+        <Button variant="primary" onClick={onConnect}>
+          {m["agents.none.connect"]()}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -189,11 +190,14 @@ export function AgentsList({
   data,
   activities,
   onAgent,
+  onConnect,
   m,
 }: {
   data: AgentsRead;
   activities: readonly ActivityRead[];
   onAgent(id: string): void;
+  /** `Brancher un agent` (KO-910). */
+  onConnect(): void;
   m: Messages;
 }) {
   const format = useFormat();
@@ -208,12 +212,12 @@ export function AgentsList({
           <p style={LEAD}>{m["agents.list.lead"]()}</p>
         </div>
         {none ? null : (
-          <Button variant="secondary" aria-disabled="true" title={m["agents.word.soon"]()}>
+          <Button variant="secondary" onClick={onConnect}>
             {m["agents.list.connect"]()}
           </Button>
         )}
       </div>
-      {none ? <NoAgentCard data={data} m={m} /> : null}
+      {none ? <NoAgentCard data={data} onConnect={onConnect} m={m} /> : null}
       <Table<AgentRead>
         className="ko-table--list ko-table--stack"
         label={m["agents.list.label"]()}

@@ -41,12 +41,51 @@ export interface AgentRead {
 
 export interface AgentsRead {
   readonly agents: readonly AgentRead[];
+  /** The agency's people the caller works with (KO-910): the Tickets app's Agents view lists those without agent. */
+  readonly people: readonly { readonly id: string; readonly name: string; readonly role: Role }[];
+  /** The MCP door's address, which the command to connect an agent names (KO-910). */
+  readonly mcpUrl: string;
   readonly you: {
     readonly role: Role | null;
     readonly hasAgent: boolean;
     readonly rights: readonly AgentRight[];
     readonly reach: "build" | "design" | "read";
+    /** The client side (Client, Suivi) connects no agent (KO-910). */
+    readonly canConnect: boolean;
   };
+}
+
+/** An agent asking to connect (KO-910), as `agents.authorizations` gives it: never a token. */
+export interface AuthorizationRead {
+  readonly id: string;
+  readonly flow: "code" | "device";
+  readonly client: AgentClient;
+  readonly name: string;
+  readonly machine: string | null;
+  readonly place: string | null;
+  readonly createdAt: When;
+  readonly expiresAt: When;
+  readonly state: "pending" | "approved" | "refused" | "expired" | "connected";
+  readonly tokenId: string | null;
+}
+
+export interface AuthorizationsRead {
+  readonly canConnect: boolean;
+  readonly requests: readonly AuthorizationRead[];
+}
+
+/**
+ * The command the person pastes for her agent (board FinAgentsBrancher): the agent then calls the MCP door, which
+ * answers with the MCP authorization flow. Another agent runs Koklo's command line, which connects itself with the
+ * device grant (it shows a code the person enters here).
+ */
+export function commandOf(client: AgentClient, mcpUrl: string): string {
+  if (client === "claude-code") return `claude mcp add --transport http koklo ${mcpUrl}`;
+  if (client === "codex") return `codex mcp add koklo --url ${mcpUrl}`;
+  if (client === "cursor") {
+    return `cursor --add-mcp '${JSON.stringify({ name: "koklo", type: "http", url: mcpUrl })}'`;
+  }
+  return `koklo mcp --url ${new URL(mcpUrl).origin}`;
 }
 
 export interface AgentActionRead {
@@ -74,16 +113,45 @@ export interface ActivityRead {
   readonly startedAt: string;
 }
 
-/** The window's pages: the list, or an agent's sheet (`/agent/<token id>`). */
-export type Page = { readonly kind: "list" } | { readonly kind: "agent"; readonly id: string };
+/**
+ * The window's pages: the list, an agent's sheet (`/agent/<token id>`), and connecting an agent (KO-910): the page
+ * (`/connect`), the consent an agent's browser lands on (`/authorize/<request id>`), and the code of an agent without a
+ * browser (`/device`, `/device/<code>`).
+ */
+export type Page =
+  | { readonly kind: "list" }
+  | { readonly kind: "agent"; readonly id: string }
+  | { readonly kind: "connect" }
+  | { readonly kind: "authorize"; readonly id: string }
+  | { readonly kind: "device"; readonly code: string | null };
 
 export const LIST_ROUTE = "/";
+export const CONNECT_ROUTE = "/connect";
 export const agentRoute = (id: string) => `/agent/${id}`;
 
 export function pageOf(path: string): Page {
   const asked = path.split("?")[0] ?? "";
+  if (asked === CONNECT_ROUTE) return { kind: "connect" };
   const agent = /^\/agent\/([0-9a-f-]{36})$/i.exec(asked)?.[1];
-  return agent ? { kind: "agent", id: agent.toLowerCase() } : { kind: "list" };
+  if (agent) return { kind: "agent", id: agent.toLowerCase() };
+  const request = /^\/authorize\/([0-9a-f-]{36})$/i.exec(asked)?.[1];
+  if (request) return { kind: "authorize", id: request.toLowerCase() };
+  const device = /^\/device(?:\/([A-Za-z-]{1,12}))?$/.exec(asked);
+  if (device) return { kind: "device", code: device[1] ? device[1].toUpperCase() : null };
+  return { kind: "list" };
+}
+
+/** The pages of connecting an agent, where the sidebar's `Brancher un agent` is current. */
+export const connecting = (page: Page): boolean =>
+  page.kind === "connect" || page.kind === "authorize" || page.kind === "device";
+
+/** The request the page shows the dialog for: the one the browser landed on, else the newest pending one. */
+export function requestShown(
+  requests: readonly AuthorizationRead[],
+  landed: string | null,
+): AuthorizationRead | undefined {
+  if (landed) return requests.find((request) => request.id === landed);
+  return requests.find((request) => request.state === "pending");
 }
 
 /** `Moussa`, for the sidebar's `Par personne` and the sheet's trail. */

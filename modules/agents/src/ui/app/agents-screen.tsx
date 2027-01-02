@@ -14,13 +14,16 @@ import {
   type ActivityRead,
   type AgentsRead,
   agentRoute,
+  CONNECT_ROUTE,
   clientKey,
+  connecting,
   firstNameOf,
   LIST_ROUTE,
   type Page,
   pageOf,
 } from "../../domain/agents.ts";
 import { agentsMessages } from "../../messages.ts";
+import { ConnectPage } from "./connect.tsx";
 import { AgentsList } from "./list.tsx";
 import { AgentSheet } from "./sheet.tsx";
 import { ALERT, CENTER, NOTICE_TITLE, PAGE } from "./styles.ts";
@@ -81,9 +84,9 @@ function useAgents() {
 }
 
 /**
- * The sidebar (boards FinAgents*): `Agents` with their count, `Ce qu’ils ont fait`, `Droits` and `Brancher un agent`
- * (their pages come with KO-910 and KO-911: shown, opening nothing yet), then `Par personne` with each person's first
- * name and her agent's product, which opens its sheet.
+ * The sidebar (boards FinAgents*): `Agents` with their count, `Ce qu’ils ont fait` and `Droits` (their pages come with
+ * KO-911: shown, opening nothing yet), `Brancher un agent` (KO-910), then `Par personne` with each person's first name
+ * and her agent's product, which opens its sheet.
  */
 function AgentsSidebar({
   data,
@@ -128,8 +131,8 @@ function AgentsSidebar({
             id: "connect",
             label: m["agents.sidebar.connect"](),
             icon: "cable",
-            disabled: true,
-            onSelect: () => undefined,
+            current: connecting(page),
+            onSelect: () => onNavigate(CONNECT_ROUTE),
           },
         ]}
       />
@@ -176,7 +179,8 @@ function Waiting({
 
 /**
  * The Agents window (KO-909, boards FinAgents, FinAgentsLea, FinAgentsFiche, FinAgentsPause): the team's agents, and
- * an agent's sheet where it is paused, resumed or unplugged. Never a token.
+ * an agent's sheet where it is paused, resumed or unplugged; connecting an agent (KO-910, boards FinAgentsBrancher,
+ * FinAgentsAutoriser, FinAgentsBranche). Never a token.
  */
 export default function AgentsScreen({ path, navigate }: AppWindowProps) {
   const { locale } = useFormat();
@@ -210,7 +214,16 @@ export default function AgentsScreen({ path, navigate }: AppWindowProps) {
                   ]
                 : []),
             ]
-          : [{ id: "agents", label: m["agents.trail.agents"]() }]
+          : connecting(page)
+            ? [
+                {
+                  id: "agents",
+                  label: m["agents.trail.agents"](),
+                  onSelect: () => navigate(LIST_ROUTE),
+                },
+                { id: "connect", label: m["agents.connect.title"]() },
+              ]
+            : [{ id: "agents", label: m["agents.trail.agents"]() }]
       }
     />
   );
@@ -238,11 +251,23 @@ export default function AgentsScreen({ path, navigate }: AppWindowProps) {
             onChanged={reload}
             m={m}
           />
-        ) : (
+        ) : page.kind === "list" ? (
           <AgentsList
             data={state.data}
             activities={state.activities}
             onAgent={(id) => navigate(agentRoute(id))}
+            onConnect={() => navigate(CONNECT_ROUTE)}
+            m={m}
+          />
+        ) : (
+          <ConnectPage
+            key={page.kind === "authorize" ? page.id : page.kind}
+            data={state.data}
+            page={page}
+            onAgent={(id) => {
+              reload();
+              navigate(agentRoute(id));
+            }}
             m={m}
           />
         )}

@@ -10,12 +10,19 @@ describe("agents manifest", () => {
     expect(CORE_PERMISSIONS).toContain("agents.manage");
   });
 
-  it("opens from the Tickets app, for the agency's roles, on the list and an agent's sheet", () => {
+  it("opens from the Tickets app, for the agency's roles, on the list, an agent's sheet and connecting one", () => {
     const app = agents.apps[0];
     expect(app?.id).toBe(AGENTS_APP);
     expect(app?.desktop).toEqual({ page: "hidden" });
     expect(app?.permission).toBe("team.members");
-    expect(app?.routes.map((route) => route.path)).toEqual(["/", "/agent/$agent"]);
+    expect(app?.routes.map((route) => route.path)).toEqual([
+      "/",
+      "/agent/$agent",
+      "/connect",
+      "/authorize/$request",
+      "/device",
+      "/device/$code",
+    ]);
   });
 });
 
