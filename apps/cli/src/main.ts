@@ -4,6 +4,7 @@ import { DesignError, designPull } from "./design-pull.ts";
 import { designPush, pushReport, SUPPORTS, type Support } from "./design-push.ts";
 import { createModule, installModule, NewModuleError } from "./new-module.ts";
 import { ConfigError, relayConfigOf, startRelay } from "./relay.ts";
+import { screenPushReport, ticketsScreenPush } from "./tickets-screen.ts";
 
 const USAGE = `Usage: koklo <command>
 
@@ -17,6 +18,12 @@ const USAGE = `Usage: koklo <command>
   design push <S-nn>     Send a screen's mockup: the phone.html, desktop.html and tablet.html found in
                          .koklo/screens/<S-nn>/, or --phone <file> --desktop <file> --tablet <file>; --address
                          <site address> for the browser frame. Prints Koklo's check. Needs design.write.
+  tickets screen push <TK-nnn> --url <built page>
+                         Measure the ticket's validated mockup and the built page in one headless browser
+                         (Playwright's Chromium), on each validated support, and send both sets of data-k boxes
+                         and a capture: Koklo compares them with the drift limit and the pull request's check
+                         follows. --head <commit> (or GITHUB_SHA) for the pull request's head commit. Needs
+                         tickets.manage.
   new module <id>        Create modules/<id> from templates/module, link it into the workspace and compile
                          its messages: \`pnpm dev\` shows it on the desktop. --no-install skips the linking.
 `;
@@ -100,6 +107,41 @@ async function design(args: readonly string[]): Promise<number> {
   }
 }
 
+/** `koklo tickets screen push TK-112 --url <built page> [--head <commit>] [--project <id or name>]`. */
+async function tickets(args: readonly string[]): Promise<number> {
+  const [noun, verb, ticket, ...flags] = args;
+  const url = flagOf(flags, "--url");
+  if (
+    noun !== "screen" ||
+    verb !== "push" ||
+    ticket === undefined ||
+    ticket.startsWith("-") ||
+    !url
+  ) {
+    process.stderr.write(USAGE);
+    return 1;
+  }
+  const project = flagOf(flags, "--project") ?? process.env.KOKLO_PROJECT?.trim();
+  const headSha = flagOf(flags, "--head") ?? process.env.GITHUB_SHA?.trim();
+  try {
+    const { answer, warnings } = await ticketsScreenPush(relayConfigOf(process.env), {
+      ticket,
+      url,
+      ...(project ? { project } : {}),
+      ...(headSha ? { headSha } : {}),
+    });
+    process.stderr.write(screenPushReport(answer, warnings));
+    return answer.passed ? 0 : 2;
+  } catch (error) {
+    const message =
+      error instanceof ConfigError || error instanceof DesignError
+        ? error.message
+        : `Cannot reach Koklo: ${String(error)}`;
+    process.stderr.write(`koklo tickets screen push: ${message}\n`);
+    return 1;
+  }
+}
+
 async function mcp(): Promise<number> {
   try {
     const stop = await startRelay(relayConfigOf(process.env), new StdioServerTransport());
@@ -122,6 +164,7 @@ async function main(args: readonly string[]): Promise<number> {
   if (command === "mcp") return mcp();
   if (command === "new") return newModule(rest);
   if (command === "design") return design(rest);
+  if (command === "tickets") return tickets(rest);
   process.stderr.write(USAGE);
   return command === undefined || command === "help" || command === "--help" ? 0 : 1;
 }
