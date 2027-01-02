@@ -199,6 +199,21 @@ function agentSheet(demo: string, line: string, theme?: "dark"): DemoState {
   };
 }
 
+/** The Agents app's connect page (KO-910), in one of its moments, once `moment` sees it drawn. */
+function connectPage(demo: string, moment: (page: Page) => Promise<void>): DemoState {
+  return {
+    path: `/dev/shell?open=agents&agents=${demo}`,
+    ready: async (page) => {
+      await page
+        .getByRole("heading", { name: "Brancher un agent", level: 1, includeHidden: true })
+        .waitFor();
+      await page.getByText("claude mcp add --transport http koklo").waitFor();
+      await moment(page);
+      await parkPointer(page);
+    },
+  };
+}
+
 function ticketsSprint(options: { list?: boolean; theme?: "dark" } = {}): DemoState {
   return {
     path: `/dev/shell?open=tickets&tickets=sprint${options.theme ? `&theme=${options.theme}` : ""}`,
@@ -992,6 +1007,31 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   ),
   /** FinAgentsSombre: Karim's Codex fixing TK-112's drift, in the dark theme (KO-909). */
   agentsSombre: agentSheet("sombre", "TK-112 · Écran Choix du créneau", "dark"),
+  /** FinAgentsBrancher: the connect page, Claude Code chosen and its command, before the agent calls (KO-910). */
+  agentsConnect: connectPage("brancher", async (page) => {
+    await page.getByRole("button", { name: "C’est collé" }).waitFor();
+  }),
+  /** FinAgentsAutoriser: Awa's Claude Code asks from her MacBook Pro, her consent in Koklo (KO-910). */
+  agentsAuthorize: connectPage("autoriser", async (page) => {
+    await page.getByRole("dialog", { name: "Claude Code veut se brancher à Koklo" }).waitFor();
+    await page.getByRole("button", { name: "Autoriser" }).waitFor();
+    // The board draws the dialog at rest, not the focus it puts on its first button.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  }),
+  /** FinAgentsBranche: the same Claude Code connected, with `Voir l’agent` (KO-910). */
+  agentsConnected: connectPage("branche", async (page) => {
+    await page.getByText("Claude Code est branché").waitFor();
+  }),
+  /** FinTicketsAgents: the Tickets app's Agents view, Moussa's and Karim's agents at work, Léa without one (KO-910). */
+  ticketsAgents: {
+    path: "/dev/shell?open=tickets&tickets=agents",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Agents", exact: true, level: 1 }).waitFor();
+      await page.getByText("TK-112 · un contrôle bloque").waitFor();
+      await page.getByText("1–3 sur 3").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinParToutes: v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later (KO-601). */
   versionsAll: {
     path: "/dev/shell?open=versions&versions=all",
