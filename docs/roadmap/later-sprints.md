@@ -2173,6 +2173,70 @@ or redeemed, with its hashed codes; nothing deletes it.
 
 ---
 
+### KO-1297 · Open an agent's action where it happened, in its own project
+
+**Module** `agents`, `core/shell` · **Size** S · **Status** To do · **Depends on** KO-911
+
+**Screens**: `FinAgentsActions`.
+
+**Why**: found while building KO-911. A row of "Ce qu’ils ont fait" opens the app its module owns, in the project
+open on the desktop; an action of another project, or on one ticket, does not lead to that project or that ticket.
+
+**To build**
+
+- `agents.actions` gives each line the path its module points to (a ticket, a screen), as the bell does for a
+  notification; the row switches to the action's project and opens the app on that path.
+
+**Acceptance criteria**
+
+- Given Moussa's agent opened TK-110's pull request in another project, when Awa clicks the row, then that project is
+  open and the Tickets app shows TK-110.
+
+---
+
+### KO-1298 · Search the whole agents' log, not only its latest lines
+
+**Module** `apps/api` · **Size** S · **Status** To do · **Depends on** KO-911
+
+**Screens**: none.
+
+**Why**: found while building KO-911. `agents.actions` matches the words the reader sees, rendered from each line's
+message key in her language, so it reads the latest 2000 agent lines and filters them in memory; an older action is not
+found.
+
+**To build**
+
+- Search the log's parameters, agents and people in the database first, then render and filter what remains, without
+  a bound on the log's age.
+
+**Acceptance criteria**
+
+- Given 3000 agent actions, the oldest about TK-101, when "TK-101" is searched, then it is found.
+
+---
+
+### KO-1299 · Decide whether Koklo's own agent asks before freezing a deliverable
+
+**Module** `apps/api` · **Size** XS · **Status** To do · **Depends on** KO-911
+
+**Screens**: none.
+
+**Why**: found while building KO-911. The human-only operations are refused to any agent token, but Koklo's own agent
+keeps ADR 0005's rule: signing (irreversible) waits for the person's card, while `framing.freeze` and `framing.reopen`
+(writes) run at once when the person asks Koklo in her conversation.
+
+**To build**
+
+- With Jo: either Koklo's door asks the person's card for every human-only operation, or it keeps them as they are;
+  the ADR 0005 addendum says which.
+
+**Acceptance criteria**
+
+- Given Awa asks Koklo to freeze the Functional spec, then what happens is the one the decision chose, and a test says
+  it.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before

@@ -17,6 +17,13 @@ request (`core_agent_authorizations`) shows as a dialog in the person's open win
 `Autoriser` mints the token, which the agent gets from the token endpoint and nobody ever sees. Client and Suivi
 connect no agent; an unanswered request lapses after 10 minutes.
 
+`Ce qu’ils ont fait` (KO-911) reads the activity log's agent lines (`core_activity`, actor kind `agent`) with each
+agent's product and person, unplugged agents included, 10 a page, searched in the words the reader sees; `Par
+personne` and the sheet's `Tout voir` keep one person's agents. `Droits` is the matrix of what an agent may do by its
+person's role, derived from the roles (one list of rows and their permission, shared with the sheet); merging,
+freezing a deliverable and signing read `Jamais`: those operations are flagged `humanOnly` in the Kit, refused to any
+agent token whatever its person's role (`kit.error.humanOnly`) and left out of the MCP door's tools.
+
 | Operation               | What                                                                                           |
 | ----------------------- | ---------------------------------------------------------------------------------------------- |
 | `agents.list`           | The team's agents, never a token, and what the caller's own agent could do (`team.members`).   |
@@ -27,6 +34,8 @@ connect no agent; an unanswered request lapses after 10 minutes.
 | `agents.authorizations` | The caller's own requests to connect an agent: product, machine, place, state (own).           |
 | `agents.authorize`      | Answers a request yes: the token is minted for the agent, never shown (the person only).       |
 | `agents.refuse`         | Answers a request no: the agent gets no token (the person only).                               |
+| `agents.actions`        | What the agents did, 10 a page, searched, one person's agents (`team.members`).                |
+| `agents.rights`         | What an agent may do by role, and the human-only gestures (`team.members`).                    |
 | `tickets.agentActivity` | The Tickets module's: what each agent does now on its ticket (`En ce moment`).                 |
 
 | Screen            | Board                                                 | Path                |
@@ -35,12 +44,14 @@ connect no agent; an unanswered request lapses after 10 minutes.
 | An agent's sheet  | `FinAgentsFiche`, `FinAgentsPause`, `FinAgentsSombre` | `/agent/<token id>` |
 | Connect an agent  | `FinAgentsBrancher`, `FinAgentsBranche`               | `/connect`          |
 | Its consent       | `FinAgentsAutoriser`                                  | `/authorize/<id>`   |
+| What they did     | `FinAgentsActions`                                    | `/actions`          |
+| Their rights      | `FinAgentsDroits`                                     | `/rights`           |
 | Another agent     | (the device code, no board)                           | `/device/<code>`    |
 
 | Path              | What                                                                    |
 | ----------------- | ----------------------------------------------------------------------- |
 | `koklo.module.ts` | The manifest: the teal app with the robot, opened from the Tickets app. |
 | `src/domain/`     | The reads' shapes and the screens' pure rules.                          |
-| `src/ui/app/`     | The window: the list, an agent's sheet, the connect page and consent.   |
+| `src/ui/app/`     | The window: the list, a sheet, connecting, the log and the rights.      |
 | `src/messages/`   | `fr.json` (reference) and `en.json`, keys `agents.area.meaning`.        |
 | `test/`           | Domain, manifest, catalog and window tests.                             |
