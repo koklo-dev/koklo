@@ -6,11 +6,34 @@ import type { ModuleHost } from "@koklo/shell";
  * fixing TK-112's drift, Awa's paused); `&agents=lea` as Léa without agent (board FinAgentsLea, with `who=lea`);
  * `&agents=fiche` on Moussa's agent's sheet (board FinAgentsFiche), `&agents=pause` with it paused (FinAgentsPause),
  * `&agents=sombre` on Karim's (FinAgentsSombre, with `theme=dark`); `loading` never answers; `failed` cannot read.
- * Pausing, resuming and unplugging are not played: the demo's state stays as the boards draw it.
+ * KO-910's connect page: `&agents=brancher` before any agent calls (FinAgentsBrancher), `&agents=autoriser` with Awa's
+ * Claude Code asking from her MacBook Pro (FinAgentsAutoriser), `&agents=branche` once it is connected
+ * (FinAgentsBranche). Pausing, resuming, unplugging and answering are not played: the demo's state stays as the boards
+ * draw it.
  */
-export type AgentsDemo = "list" | "lea" | "fiche" | "pause" | "sombre" | "loading" | "failed";
+export type AgentsDemo =
+  | "list"
+  | "lea"
+  | "fiche"
+  | "pause"
+  | "sombre"
+  | "brancher"
+  | "autoriser"
+  | "branche"
+  | "loading"
+  | "failed";
 
-const DEMOS: readonly AgentsDemo[] = ["lea", "fiche", "pause", "sombre", "loading", "failed"];
+const DEMOS: readonly AgentsDemo[] = [
+  "lea",
+  "fiche",
+  "pause",
+  "sombre",
+  "brancher",
+  "autoriser",
+  "branche",
+  "loading",
+  "failed",
+];
 
 export const agentsDemoOf = (value: string | null): AgentsDemo =>
   DEMOS.find((demo) => demo === value) ?? "list";
@@ -25,6 +48,9 @@ export const agentsDemoAt = (demo: AgentsDemo): string | undefined =>
     fiche: `/agent/${MOUSSA}`,
     pause: `/agent/${MOUSSA}`,
     sombre: `/agent/${KARIM}`,
+    brancher: "/connect",
+    autoriser: "/connect",
+    branche: "/connect",
   })[demo as string];
 
 const at = (iso: string) => new Date(iso);
@@ -76,20 +102,53 @@ function listOf(demo: AgentsDemo) {
   const lea = demo === "lea";
   return {
     agents: agentsOf(demo),
+    people: [
+      { id: "awa", name: "Awa Diallo", role: "owner" },
+      { id: "moussa", name: "Moussa Keita", role: "dev" },
+      { id: "karim", name: "Karim Haddad", role: "dev" },
+      { id: "lea", name: "Léa Martin", role: "designer" },
+    ],
+    mcpUrl: "https://mcp.koklo.atelier-lumiere.fr",
     you: lea
       ? {
           role: "designer",
           hasAgent: false,
           rights: ["readSpec", "propose", "editMockup"],
           reach: "design",
+          canConnect: true,
         }
       : {
           role: "owner",
           hasAgent: true,
           rights: ["readSpec", "takeTicket", "pullRequest", "propose", "editMockup"],
           reach: "build",
+          canConnect: true,
         },
   };
+}
+
+/**
+ * `agents.authorizations` on the connect page: none before the agent calls, Awa's Claude Code asking from her MacBook
+ * Pro a few seconds before the boards' moment, then connected as her agent (the list's third line).
+ */
+function authorizationsOf(demo: AgentsDemo) {
+  const asking = {
+    id: "8d2f4c1a-6b3e-4a9d-9c21-5e7f0a1b2c03",
+    flow: "code",
+    client: "claude-code",
+    name: "Claude Code",
+    machine: "MacBook Pro d’Awa",
+    place: "Paris",
+    createdAt: at("2026-02-12T10:49:52Z"),
+    expiresAt: at("2026-02-12T10:59:52Z"),
+    state: "pending",
+    tokenId: null,
+  };
+  if (demo === "autoriser") return { canConnect: true, requests: [asking] };
+  if (demo === "branche") {
+    return { canConnect: true, requests: [{ ...asking, state: "connected", tokenId: AWA }] };
+  }
+  return { canConnect: true, requests: [] };
 }
 
 /** `tickets.agentActivity` of the board's project: what Moussa's and Karim's agents are at. */
@@ -163,13 +222,16 @@ export function withDemoAgents(host: ModuleHost, demo: AgentsDemo | null): Modul
     if (demo === "failed") return Promise.reject(new Error("The demo cannot read the agents."));
     if (operation === "agents.list") return Promise.resolve(listOf(demo) as Output);
     if (operation === "tickets.agentActivity") return Promise.resolve(ACTIVITY as Output);
+    if (operation === "agents.authorizations") {
+      return Promise.resolve(authorizationsOf(demo) as Output);
+    }
     if (operation === "agents.get") {
       const sheet = sheetOf(demo, input);
       return sheet
         ? Promise.resolve(sheet as Output)
         : Promise.reject({ key: "agents.error.notFound" });
     }
-    // Pausing, resuming or unplugging is not played in the demo.
+    // Pausing, resuming, unplugging or answering an agent is not played in the demo.
     return Promise.reject(new Error("The demo changes no agent."));
   };
   const read = host.read?.bind(host);
