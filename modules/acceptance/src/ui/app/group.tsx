@@ -141,18 +141,20 @@ function matching(rows: readonly Row[], query: string): Row[] {
 
 /**
  * A group's checks (board FinRecetteParcours, KO-1004): its title, its checks passed and its description, `Rechercher`,
- * and one row per feature (its scenarios) and per trial of the client, 10 a page. A feature's row opens its scenarios;
- * a trial's row opens the trial's page with KO-1006.
+ * and one row per feature (its scenarios) and per trial of the client, 10 a page. A feature's row opens its scenarios,
+ * a trial's row the trial's page (KO-1006).
  */
 export function GroupPage({
   group,
   onBack,
   onFeature,
+  onTrial,
   m,
 }: {
   group: string;
   onBack(): void;
   onFeature(id: string): void;
+  onTrial(key: string): void;
   m: Messages;
 }) {
   const { state, reload } = usePageRead<GroupRead>("acceptance.group", { group });
@@ -232,6 +234,7 @@ export function GroupPage({
         columns={columns(m, data)}
         onRowClick={(row) => {
           if (row.kind === "feature") onFeature(row.feature.id);
+          else onTrial(row.trial.key);
         }}
       />
       {shown.length > 0 ? (

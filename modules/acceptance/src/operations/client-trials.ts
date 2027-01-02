@@ -13,10 +13,12 @@ import {
   type RowOf,
   z,
 } from "@koklo/kit";
-import { acceptanceCampaigns, acceptanceTrials } from "../db/tables.ts";
+import { acceptanceCampaigns, acceptanceReturns, acceptanceTrials } from "../db/tables.ts";
 import { campaignKey, followedVersion } from "../domain/campaign.ts";
 import { trialKey } from "../domain/proposal.ts";
 import {
+  ANSWER_KINDS,
+  answerOf,
   CLIENT_TRIAL_STATES,
   clientGroupState,
   clientTrialState,
@@ -58,6 +60,19 @@ export async function herTrials(ctx: OperationContext, campaign: Campaign): Prom
   });
 }
 
+/** Her latest return on each trial of the campaign, by the trial's id (KO-1006). */
+async function herReturns(ctx: OperationContext, campaign: Campaign) {
+  const returns = await ctx.db.unscoped().select(acceptanceReturns, {
+    where: { organizationId: ctx.organizationId, campaignId: campaign.id, origin: "trial" },
+    orderBy: [{ column: "createdAt", direction: "desc" }],
+  });
+  const latest = new Map<string, RowOf<typeof acceptanceReturns>>();
+  for (const row of returns) {
+    if (row.trialId && !latest.has(row.trialId)) latest.set(row.trialId, row);
+  }
+  return latest;
+}
+
 const TrialOut = z.object({
   /** `E-07`: how she names it to the team, and the key `acceptance.markWorks` takes. */
   key: z.string(),
@@ -67,6 +82,13 @@ const TrialOut = z.object({
   steps: z.array(z.string()),
   expected: z.array(z.string()),
   state: z.enum(CLIENT_TRIAL_STATES),
+  /**
+   * Her latest return on it while it counts (KO-1006): her words, the answer she reads (the team looks at it, corrects
+   * it, noted it for the next version, fixed it) and the team's note to her when it wrote one. Null once it works again.
+   */
+  answer: z
+    .object({ words: z.string(), kind: z.enum(ANSWER_KINDS), note: z.string().nullable() })
+    .nullable(),
 });
 
 export const TrialsOut = z.object({
@@ -99,15 +121,17 @@ export const TrialsOut = z.object({
   ),
   /** She may answer now (`acceptance.clientTry`, the campaign still open): a viewer of her company only reads. */
   canTry: z.boolean(),
+  /** The agency's name, who reads her returns (`L’équipe d’Atelier Lumière reçoit votre message`); empty if unknown. */
+  agency: z.string(),
 });
 export type TrialsRead = z.infer<typeof TrialsOut>;
 
-const NOTHING = { campaign: null, played: 0, total: 0, groups: [] };
+const NOTHING = { campaign: null, played: 0, total: 0, groups: [], agency: "" };
 
 export const readTrials = defineOperation({
   id: "acceptance.trials",
   summary:
-    "What the client reads of her acceptance campaign in Vos essais (KO-1005): its last day, the test version (name, address and the note she reads on it) and its state, her trials played out of all, and the groups holding trials in the signed version's order (folder, title, description, trials played, state: done, returned or to do), each with its trials (key E-07, title, minutes, steps, what should happen, state: to do, works, idea sent when her return went to the next version, returned, to replay), and whether she may answer now (acceptance.markWorks). Null campaign before the team opened one. Never a scenario, a ticket, a person of the team nor a commit. The client's only: the agency reads the Acceptance app.",
+    "What the client reads of her acceptance campaign in Vos essais (KO-1005): its last day, the test version (name, address and the note she reads on it) and its state, her trials played out of all, and the groups holding trials in the signed version's order (folder, title, description, trials played, state: done, returned or to do), each with its trials (key E-07, title, minutes, steps, what should happen, state: to do, works, idea sent when her return went to the next version, returned, to replay; and her latest return's words with the answer she reads: looking, fixing, next_version or fixed, and the team's note to her), whether she may answer now (acceptance.markWorks, acceptance.sendReturn), and the agency's name. Null campaign before the team opened one. Never a scenario, a ticket, a person of the team nor a commit. The client's only: the agency reads the Acceptance app.",
   permission: "acceptance.clientRead",
   effect: "read",
   input: z.object({ projectId: z.uuid() }),
@@ -118,18 +142,35 @@ export const readTrials = defineOperation({
       ctx.can("acceptance.clientTry"),
     ]);
     if (!campaign) return { ...NOTHING, canTry: false };
-    const trials = await herTrials(ctx, campaign);
-    const shown = trials.map((trial) => ({
-      group: trial.groupId,
-      trial: {
-        key: trialKey(trial.number),
-        title: trial.title,
-        minutes: trial.minutes,
-        steps: [...trial.steps],
-        expected: [...trial.expected],
-        state: clientTrialState(trial.state, null),
-      },
-    }));
+    const [trials, returns, agency] = await Promise.all([
+      herTrials(ctx, campaign),
+      herReturns(ctx, campaign),
+      ctx.people.organizationName(),
+    ]);
+    const shown = trials.map((trial) => {
+      const latest = returns.get(trial.id);
+      const fact = latest ? { class: latest.class, closed: latest.closedAt != null } : null;
+      const state = clientTrialState(trial.state, fact);
+      return {
+        group: trial.groupId,
+        trial: {
+          key: trialKey(trial.number),
+          title: trial.title,
+          minutes: trial.minutes,
+          steps: [...trial.steps],
+          expected: [...trial.expected],
+          state,
+          answer:
+            latest && fact && state !== "works" && state !== "to_do"
+              ? {
+                  words: latest.words,
+                  kind: answerOf(trial.state, fact),
+                  note: latest.clientNote ?? null,
+                }
+              : null,
+        },
+      };
+    });
     const groups = campaign.groups.flatMap((group) => {
       const own = shown.filter((item) => item.group === group.id).map((item) => item.trial);
       if (own.length === 0) return [];
@@ -160,6 +201,7 @@ export const readTrials = defineOperation({
       total: groups.reduce((sum, group) => sum + group.total, 0),
       groups,
       canTry: canAnswer && campaign.state === "open",
+      agency,
     };
   },
 });

@@ -11,7 +11,10 @@ export type PageRead<Data> =
  * something of the acceptance changed (KO-1280: only Acceptance's queries); what was read stays when a later read fails.
  * `failed` carries the refusal's key (`acceptance.error.noGroup`).
  */
-export function usePageRead<Data>(operation: string, input: Readonly<Record<string, string>>) {
+export function usePageRead<Data>(
+  operation: string,
+  input: Readonly<Record<string, string | boolean>>,
+) {
   const host = useModuleHost();
   const { projectId, onChanged, errorOf, version } = host;
   const read = readOf(host);
@@ -24,7 +27,7 @@ export function usePageRead<Data>(operation: string, input: Readonly<Record<stri
     read<Data>(operation, {
       projectId,
       ...(version ? { versionId: version } : {}),
-      ...(JSON.parse(asked) as Record<string, string>),
+      ...(JSON.parse(asked) as Record<string, string | boolean>),
     }).then(
       (data) => mine === latest.current && setState({ kind: "read", data }),
       (error: unknown) => {

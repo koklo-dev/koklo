@@ -3,16 +3,32 @@ import type { ModuleHost } from "@koklo/shell";
 /**
  * Marie's `Vos essais` on /dev/shell?who=marie&stage=recette&open=acceptance (KO-1005, boards FinMarieEssaisAccueil,
  * FinMarieEssaisGroupe, FinMarieEssai): campaign R-1 on the test version until 3 March, 7 trials done out of 12, one
- * return sent on Rappels, her idea on the deposit sent to the next version. There is no API: the host answers
- * `acceptance.trials` from this data; her answers are accepted and change nothing (no event reaches the demo).
+ * return sent on Rappels (`&at=/group/rappels/1`, board FinMarieEssaiReponse: her words and the team's answer), her idea
+ * on the deposit sent to the next version. There is no API: the host answers `acceptance.trials` from this data; her
+ * answers and returns are accepted and change nothing (no event reaches the demo).
  */
 
 const STEPS_OPEN = "Ouvrez la version de test : recette.salon-lumiere.fr.";
 const STEPS_LOOK = "Regardez si tout se passe comme écrit ci-dessous.";
 
 type State = "to_do" | "works" | "idea_sent" | "returned" | "to_replay";
+type Answer = {
+  words: string;
+  kind: "looking" | "fixing" | "next_version" | "fixed";
+  note: string | null;
+};
 
-/** A trial of the board's project: its title, its middle step, what should happen and her state. */
+/** What she wrote on a trial and the answer she reads (KO-1006, board FinMarieEssaiReponse). */
+const ANSWERS: Readonly<Record<string, Answer>> = {
+  "E-05": {
+    words: "J’aimerais aussi pouvoir payer par virement.",
+    kind: "next_version",
+    note: null,
+  },
+  "E-07": { words: "Le rappel est arrivé à 17 h, pas à 18 h.", kind: "fixing", note: null },
+};
+
+/** A trial of the board's project: its title, its middle step, what should happen, her state and her return's answer. */
 const trial = (key: string, title: string, step: string, expected: string[], state: State) => ({
   key,
   title,
@@ -20,6 +36,7 @@ const trial = (key: string, title: string, step: string, expected: string[], sta
   steps: [STEPS_OPEN, step, STEPS_LOOK],
   expected,
   state,
+  answer: ANSWERS[key] ?? null,
 });
 
 /** The six groups of the board, two trials each (board FinMarieEssaisAccueil). */
@@ -190,6 +207,7 @@ export function demoTrials() {
     total: groups.reduce((sum, group) => sum + group.total, 0),
     groups,
     canTry: true,
+    agency: "Atelier Lumière",
   };
 }
 
@@ -203,6 +221,15 @@ export function withDemoTrials(host: ModuleHost): ModuleHost {
         trial: key,
         state: "works",
         at: "2027-02-27T09:00:00.000Z",
+      } as Output);
+    }
+    if (operation === "acceptance.sendReturn") {
+      const key = String((input as { trial?: unknown }).trial ?? "");
+      return Promise.resolve({
+        trial: key,
+        state: "returned",
+        at: "2027-02-27T09:00:00.000Z",
+        notified: 2,
       } as Output);
     }
     return next<Output>(operation, input);

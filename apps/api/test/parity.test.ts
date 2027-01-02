@@ -455,6 +455,12 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.rpcRoutes).toContain("/rpc/acceptance/markWorks");
     expect(inventory.humanOnly ?? []).toContain("acceptance.markWorks");
     expect(inventory.mcpTools).not.toContain("acceptance_markWorks");
+    // KO-1006: the team reads her trial on every door; "Ça ne marche pas" is her own answer too.
+    expect(inventory.mcpTools).toContain("acceptance_trial");
+    expect(inventory.agentTools).toContain("acceptance_trial");
+    expect(inventory.rpcRoutes).toContain("/rpc/acceptance/sendReturn");
+    expect(inventory.humanOnly ?? []).toContain("acceptance.sendReturn");
+    expect(inventory.mcpTools).not.toContain("acceptance_sendReturn");
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets"],
@@ -462,7 +468,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.operations.filter((id) => id.startsWith("acceptance."))).toEqual([]);
   });
 
-  it("refuses the client's own answers on the trials to any agent token, hers included (KO-1005)", async () => {
+  it("refuses the client's own answers on the trials to any agent token, hers included (KO-1005, KO-1006)", async () => {
     const options = {
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets", "acceptance"],
@@ -478,7 +484,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     const human = (inventoryOf(options).humanOnly ?? []).filter((id) =>
       id.startsWith("acceptance."),
     );
-    expect(human).toEqual(["acceptance.markWorks"]);
+    expect(human).toEqual(["acceptance.markWorks", "acceptance.sendReturn"]);
     for (const id of human) {
       for (const door of ["mcp", "screen", "agent"] as const) {
         const refused = await invoker.invoke(door, id, {}, hers).catch(keyOf);

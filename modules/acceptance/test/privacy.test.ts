@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  acceptanceAttachments,
   acceptanceCampaigns,
   acceptanceProposals,
   acceptanceReturns,
@@ -14,7 +15,9 @@ const person = { userId: "karim", email: "karim@atelier-lumiere.fr", name: "Kari
 function contextOf(rows: Map<unknown, Record<string, unknown>[]>) {
   const select = vi.fn(async (table: unknown, options?: { where?: Record<string, unknown> }) =>
     (rows.get(table) ?? []).filter((row) =>
-      Object.entries(options?.where ?? {}).every(([key, value]) => row[key] === value),
+      Object.entries(options?.where ?? {}).every(([key, value]) =>
+        Array.isArray(value) ? value.includes(row[key]) : row[key] === value,
+      ),
     ),
   );
   const update = vi.fn(async () => undefined);
@@ -37,6 +40,13 @@ describe("what the Acceptance module holds about a person (KO-027)", () => {
         [acceptanceTrials, [{ id: "t1" }]],
         [acceptanceRuns, [{ id: "r1", reportedBy: "karim" }]],
         [acceptanceReturns, [{ id: "x1", foundBy: "karim" }]],
+        [
+          acceptanceAttachments,
+          [
+            { id: "a1", returnId: "x1" },
+            { id: "a2", returnId: "x2" },
+          ],
+        ],
       ]),
     );
     expect(await privacy.exportPerson?.({ person, ctx })).toEqual({
@@ -45,6 +55,7 @@ describe("what the Acceptance module holds about a person (KO-027)", () => {
       acceptanceScenarios: [{ id: "s1", recordedBy: "karim" }],
       acceptanceRuns: [{ id: "r1", reportedBy: "karim" }],
       acceptanceReturns: [{ id: "x1", foundBy: "karim" }],
+      acceptanceAttachments: [{ id: "a1", returnId: "x1" }],
     });
     await privacy.erasePerson?.({ person, ctx });
     expect(update).toHaveBeenCalledWith(
@@ -75,6 +86,7 @@ describe("what the Acceptance module holds about a person (KO-027)", () => {
       "acceptanceTrials",
       "acceptanceRuns",
       "acceptanceReturns",
+      "acceptanceAttachments",
     ]);
   });
 

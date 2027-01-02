@@ -69,10 +69,11 @@ describe("the Acceptance module (KO-1001)", () => {
       "/campaign",
       "/group/$group",
       "/feature/$feature",
+      "/trial/$trial",
     ]);
   });
 
-  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages)", () => {
+  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns)", () => {
     expect(acceptance.tables?.map((table) => table.name)).toEqual([
       "acceptance_campaigns",
       "acceptance_proposals",
@@ -80,6 +81,7 @@ describe("the Acceptance module (KO-1001)", () => {
       "acceptance_trials",
       "acceptance_runs",
       "acceptance_returns",
+      "acceptance_attachments",
     ]);
     expect(
       acceptance.operations.map((operation) => [
@@ -102,6 +104,8 @@ describe("the Acceptance module (KO-1001)", () => {
       ["acceptance.search", "acceptance.read", "read"],
       ["acceptance.trials", "acceptance.clientRead", "read"],
       ["acceptance.markWorks", "acceptance.clientTry", "write"],
+      ["acceptance.trial", "acceptance.read", "read"],
+      ["acceptance.sendReturn", "acceptance.clientTry", "irreversible"],
     ]);
     expect(Object.keys(acceptance.events ?? {})).toEqual(["acceptance.changed"]);
   });
@@ -123,7 +127,7 @@ describe("the Acceptance module (KO-1001)", () => {
     ]);
     expect(
       acceptance.operations.filter((operation) => operation.humanOnly).map((op) => op.id),
-    ).toEqual(["acceptance.markWorks"]);
+    ).toEqual(["acceptance.markWorks", "acceptance.sendReturn"]);
   });
 
   it("gives read and comment to the agency, manage to all but the Designer, the client's verbs to the client only", () => {

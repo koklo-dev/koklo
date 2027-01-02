@@ -11,6 +11,7 @@ import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { acceptanceMessages } from "../../messages.ts";
 import type { TrialsRead } from "../../operations/client-trials.ts";
+import { type Capture, ReturnDialog } from "./return-dialog.tsx";
 import { TrialPage } from "./trial-page.tsx";
 import { GroupPage, OverviewPage } from "./trials-pages.tsx";
 import { type Messages, MUTED, PAGE, type TrialsGroup } from "./trials-parts.tsx";
@@ -91,8 +92,9 @@ function GroupsSidebar({
 
 /**
  * Marie's `Vos essais` (KO-1005, boards FinMarieEssaisAccueil, FinMarieEssaisGroupe, FinMarieEssai): her trials on the
- * test version, in her words, group by group; a trial's steps and what should happen, and her answer "Ça marche". Never
- * a scenario, a ticket, a person of the team nor a commit.
+ * test version, in her words, group by group; a trial's steps and what should happen, her answer "Ça marche" or "Ça ne
+ * marche pas" with her words and a capture (KO-1006), and the team's answer. Never a scenario, a ticket, a person of the
+ * team nor a commit.
  */
 export default function TrialsScreen({ path, navigate }: AppWindowProps) {
   const format = useFormat();
@@ -102,6 +104,7 @@ export default function TrialsScreen({ path, navigate }: AppWindowProps) {
   const { state, reload } = useTrials();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
+  const [returning, setReturning] = useState(false);
   const place = placeOf(path);
   const data = state.kind === "read" ? state.data : undefined;
   const group =
@@ -188,6 +191,27 @@ export default function TrialsScreen({ path, navigate }: AppWindowProps) {
       setBusy(false);
     }
   };
+  const sendReturn = async (key: string, words: string, capture: Capture | null) => {
+    await host.call("acceptance.sendReturn", {
+      projectId: host.projectId,
+      trial: key,
+      words,
+      ...(capture ? { capture: { type: capture.type, data: capture.data } } : {}),
+    });
+    setReturning(false);
+    setSaid(m["acceptance.client.returnSaved"]());
+    reload();
+  };
+  /** Her refusal in her words: the capture's size or type, the campaign closed; else the generic line. */
+  const refusal = (error: unknown): string | undefined => {
+    const key = host.errorOf(error)?.key;
+    if (key === "acceptance.error.captureTooLarge") {
+      return m["acceptance.error.captureTooLarge"]({ limit: "2" });
+    }
+    if (key === "acceptance.error.captureNotImage") return m["acceptance.error.captureNotImage"]();
+    if (key === "acceptance.error.trialsClosed") return m["acceptance.client.closed"]();
+    return undefined;
+  };
   const gone = place.kind !== "overview" && (!group || (place.kind === "trial" && !trial));
   const closed =
     campaign.state === "open" ? null : (
@@ -220,6 +244,7 @@ export default function TrialsScreen({ path, navigate }: AppWindowProps) {
             onOpen={(index) => navigate(trialRoute(group.id, index))}
             onAsk={() => openPanel("koklo")}
             onWorks={() => void works(trial.key)}
+            onNotWorks={() => setReturning(true)}
             before={closed}
             m={m}
           />
@@ -233,6 +258,16 @@ export default function TrialsScreen({ path, navigate }: AppWindowProps) {
           />
         )}
       </div>
+      {returning && trial ? (
+        <ReturnDialog
+          title={trial.title}
+          agency={data.agency}
+          onClose={() => setReturning(false)}
+          onSend={(words, capture) => sendReturn(trial.key, words, capture)}
+          errorText={refusal}
+          m={m}
+        />
+      ) : null}
     </>
   );
 }

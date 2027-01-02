@@ -7,7 +7,8 @@ import type { ModuleHost } from "@koklo/shell";
  * campaign R-1 is open on the test environment (board FinRecette: its six groups, 90 checks passed out of 96, 5 trials
  * of Marie to play and 1 blocking defect, KO-1004); `&acceptance=ready` once everything is played (FinRecettePret);
  * `&acceptance=group` on Rappels' checks (FinRecetteParcours); `&acceptance=feature` on F-016's scenarios
- * (FinRecetteScenarios); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
+ * (FinRecetteScenarios); `&acceptance=trial` on Marie's trial E-07, her return and its class (FinRecetteAnomalie,
+ * KO-1006); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
  * signed; `loading` never answers; `failed` cannot read.
  */
 export type AcceptanceDemo =
@@ -16,6 +17,7 @@ export type AcceptanceDemo =
   | "ready"
   | "group"
   | "feature"
+  | "trial"
   | "notbuilt"
   | "none"
   | "loading"
@@ -26,6 +28,7 @@ const DEMOS: readonly AcceptanceDemo[] = [
   "ready",
   "group",
   "feature",
+  "trial",
   "notbuilt",
   "none",
   "loading",
@@ -39,6 +42,7 @@ export const acceptanceDemoOf = (value: string | null): AcceptanceDemo =>
 export function acceptanceDemoAt(demo: AcceptanceDemo): string | undefined {
   if (demo === "group") return "/group/rappels";
   if (demo === "feature") return "/feature/F-016";
+  if (demo === "trial") return "/trial/E-07";
   return undefined;
 }
 
@@ -129,6 +133,41 @@ const TRIALS = [
   ["connexion", "F-027", "Se connecter comme coiffeuse"],
   ["connexion", "F-028", "Retrouver son mot de passe"],
 ] as const;
+
+/** `acceptance.trial` for E-07 (board FinRecetteAnomalie): Marie's return, classified as a blocking defect. */
+function reminderTrialOf() {
+  return {
+    campaign: CAMPAIGN,
+    group: { id: "rappels", title: "Rappels" },
+    trial: {
+      key: "E-07",
+      title: "Recevoir le rappel la veille",
+      minutes: 3,
+      steps: [
+        "Ouvrez la version de test : recette.salon-lumiere.fr.",
+        "Réservez pour demain : le rappel arrive la veille à 18 h.",
+        "Regardez si tout se passe comme écrit ci-dessous.",
+      ],
+      expected: [
+        "Le SMS arrive la veille à 18 h.",
+        "Il rappelle l’heure du rendez-vous et l’adresse du salon.",
+      ],
+      state: "returned",
+      playedAt: "2027-02-27T10:00:00.000Z",
+    },
+    client: "Marie",
+    return: {
+      words: "Le rappel est arrivé à 17 h, pas à 18 h.",
+      at: "2027-02-27T10:00:00.000Z",
+      by: { name: "Marie Lefèvre", initials: "ML" },
+      class: "blocking",
+      closed: false,
+      note: null,
+      hasCapture: false,
+      capture: null,
+    },
+  };
+}
 
 /** `acceptance.proposal` as the module answers it for the board's project, the proposal waiting. */
 function proposalOf() {
@@ -248,6 +287,7 @@ export function withDemoAcceptance(host: ModuleHost, demo: AcceptanceDemo): Modu
     if (operation === "acceptance.proposal") return Promise.resolve(proposalOf() as Output);
     if (operation === "acceptance.group") return Promise.resolve(rappelsOf() as Output);
     if (operation === "acceptance.feature") return Promise.resolve(depositOf() as Output);
+    if (operation === "acceptance.trial") return Promise.resolve(reminderTrialOf() as Output);
     // Editing the trials and opening the campaign are not played in the demo: the board's state stays as it is.
     return Promise.reject(new Error("The demo changes no campaign."));
   };

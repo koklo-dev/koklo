@@ -2,6 +2,7 @@ import { Button, Icon } from "@koklo/ui";
 import { type CSSProperties, type ReactNode, useEffect } from "react";
 import {
   BOX,
+  type ClientTrial,
   H1,
   H2,
   type Messages,
@@ -26,6 +27,20 @@ const STEP: CSSProperties = {
   fontSize: 15,
   lineHeight: 1.45,
 };
+const ANSWER: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+  boxSizing: "border-box",
+  marginBlockStart: 17.5,
+  padding: "15px 18px",
+  borderRadius: 16,
+  background: "var(--ko-blue-bg)",
+  fontSize: 15,
+  lineHeight: 1.45,
+};
+/** Her two answers: their words sit a pixel higher than the shared button's (board FinMarieEssai). */
+const ANSWER_BUTTON: CSSProperties = { paddingBlockEnd: 2 };
 const EXPECTED: CSSProperties = {
   display: "flex",
   alignItems: "baseline",
@@ -36,9 +51,33 @@ const EXPECTED: CSSProperties = {
 };
 
 /**
+ * Her words once she sent a return, and the answer that follows its class (board FinMarieEssaiReponse, KO-1006): the
+ * team looks at it, corrects it, noted it for the next version, or fixed it; and the team's note when it wrote one.
+ */
+export function AnswerBox({
+  answer,
+  m,
+}: {
+  answer: NonNullable<ClientTrial["answer"]>;
+  m: Messages;
+}) {
+  return (
+    <div style={ANSWER}>
+      <p style={{ margin: 0, overflowWrap: "anywhere" }}>
+        <strong style={{ fontWeight: 600 }}>{m["acceptance.client.wrote"]()}</strong>{" "}
+        {m["acceptance.client.wroteWords"]({ words: answer.words })}
+      </p>
+      <p style={MUTED}>{m["acceptance.client.answer"]({ kind: answer.kind })}</p>
+      {answer.note ? <p style={{ ...MUTED, overflowWrap: "anywhere" }}>{answer.note}</p> : null}
+    </div>
+  );
+}
+
+/**
  * A trial (board FinMarieEssai): its place in its group and its state, the previous and next trials (keys k and j), its
- * title and minutes, "Comment faire" numbered from 1, "Ce qui doit se passer" checked, then `Ça marche`, `Ça ne marche
- * pas` (KO-1006) and `Un mot pas clair ?`. `before` holds what comes above the steps (her words once she sent a return).
+ * title and minutes, her words and the team's answer once she sent a return (KO-1006), "Comment faire" numbered from 1,
+ * "Ce qui doit se passer" checked, then `Ça marche`, `Ça ne marche pas` (KO-1006) and `Un mot pas clair ?`. `before`
+ * holds what comes above the steps (that the answers no longer change).
  */
 export function TrialPage({
   group,
@@ -64,8 +103,8 @@ export function TrialPage({
   onOpen(index: number): void;
   onAsk(): void;
   onWorks(): void;
-  /** Opens "Ça ne marche pas"; absent until her returns come (KO-1006). */
-  onNotWorks?: (() => void) | undefined;
+  /** Opens "Ça ne marche pas" (KO-1006). */
+  onNotWorks(): void;
   before?: ReactNode;
   m: Messages;
 }) {
@@ -91,7 +130,15 @@ export function TrialPage({
           label={m["acceptance.client.backTo"]({ group: group.title })}
           onClick={onBack}
         />
-        <span style={{ ...MUTED, fontSize: 14, flex: "1 1 200px", marginInlineStart: -0.5 }}>
+        <span
+          style={{
+            ...MUTED,
+            fontSize: 14,
+            flex: "1 1 200px",
+            marginInlineStart: -2,
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
           {m["acceptance.client.position"]({
             index: index + 1,
             total: group.trials.length,
@@ -119,6 +166,7 @@ export function TrialPage({
         {m["acceptance.client.duration"]({ minutes: trial.minutes })}
       </p>
       {before}
+      {trial.answer ? <AnswerBox answer={trial.answer} m={m} /> : null}
       {trial.steps.length > 0 ? (
         <>
           <h2 style={{ ...H2, marginBlockStart: 18 }}>{m["acceptance.client.how"]()}</h2>
@@ -149,13 +197,20 @@ export function TrialPage({
       <div style={{ ...ROW, gap: 8, flexWrap: "wrap", marginBlockStart: 15, paddingInlineEnd: 10 }}>
         {canTry ? (
           <>
-            <Button variant="primary" icon="check" disabled={busy} onClick={onWorks}>
+            <Button
+              variant="primary"
+              icon="check"
+              disabled={busy}
+              onClick={onWorks}
+              style={ANSWER_BUTTON}
+            >
               {m["acceptance.client.works"]()}
             </Button>
             <Button
               variant="secondary"
-              disabled={busy || !onNotWorks}
-              onClick={() => onNotWorks?.()}
+              disabled={busy}
+              onClick={onNotWorks}
+              style={{ ...ANSWER_BUTTON, fontWeight: 500 }}
             >
               {m["acceptance.client.notWorks"]()}
             </Button>

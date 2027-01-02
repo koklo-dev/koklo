@@ -51,7 +51,8 @@ export function clientGroupState(states: readonly ClientTrialState[]): ClientGro
  * classified yet), corrects it (a defect), noted it for the next version (a change request), or fixed it so she may
  * try again (the defect's ticket done, the trial back to replay).
  */
-export type AnswerKind = "looking" | "fixing" | "next_version" | "fixed";
+export const ANSWER_KINDS = ["looking", "fixing", "next_version", "fixed"] as const;
+export type AnswerKind = (typeof ANSWER_KINDS)[number];
 
 export function answerOf(state: string, latest: TrialReturnFact): AnswerKind {
   if (latest.class === "change") return "next_version";
