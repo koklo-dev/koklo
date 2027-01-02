@@ -13,6 +13,7 @@ import {
   elementsSpec,
   firstNameOf,
   getSpec,
+  markBuildingSpec,
   numberRefusal,
   remindRefusal,
   remindSpec,
@@ -56,7 +57,12 @@ describe("the Versions module (KO-506)", () => {
       dynamicSidebar: true,
       desktop: { page: "journey", order: 4 },
     });
-    expect(versions.permissions).toEqual(["versions.read", "versions.manage", "versions.validate"]);
+    expect(versions.permissions).toEqual([
+      "versions.read",
+      "versions.manage",
+      "versions.validate",
+      "versions.build",
+    ]);
     // Signing is the client's (KO-605): the client template's roles get it, the team's never.
     expect(versions.clientOnly).toEqual(["versions.validate"]);
   });
@@ -65,6 +71,19 @@ describe("the Versions module (KO-506)", () => {
     expect([getSpec.effect, getSpec.permission]).toEqual(["read", "versions.read"]);
     expect([submitSpec.effect, submitSpec.permission]).toEqual(["irreversible", "versions.manage"]);
     expect([remindSpec.effect, remindSpec.permission]).toEqual(["irreversible", "versions.manage"]);
+  });
+
+  it("marks a signed version as being built with versions.build, logged only when it moved (KO-902)", () => {
+    expect([markBuildingSpec.effect, markBuildingSpec.permission]).toEqual([
+      "write",
+      "versions.build",
+    ]);
+    expect(
+      markBuildingSpec.log({ output: { version: "0.1.0", state: "construction", changed: true } }),
+    ).toEqual({ key: "versions.log.building", params: { version: "0.1.0" } });
+    expect(
+      markBuildingSpec.log({ output: { version: "0.1.0", state: "construction", changed: false } }),
+    ).toBeNull();
   });
 
   it("keeps the note's paragraphs and drops the other control characters", () => {

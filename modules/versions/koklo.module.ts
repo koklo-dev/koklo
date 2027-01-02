@@ -27,10 +27,12 @@ export {
   elementsSpec,
   followSpec,
   getSpec,
+  markBuildingSpec,
   remindSpec,
   submitSpec,
   updateSpec,
   type VersionApproved,
+  type VersionBuilding,
   type VersionChanged,
   type VersionDeleted,
   type VersionDiffRead,
@@ -61,7 +63,9 @@ export const versions = defineModule({
   spaces: ["product", "client"],
   // Read: the agency's roles. Manage (create a version, submit it, remind the client): Owner and Admin (ADR 0003).
   // Validate (sign a version, KO-605): the client only.
-  permissions: ["versions.read", "versions.manage", "versions.validate"],
+  // Build (mark a signed version as being built when its tickets are created, KO-902): the team that builds, not the
+  // Designer (the product space's `DESIGNER_NOT_CODE`).
+  permissions: ["versions.read", "versions.manage", "versions.validate", "versions.build"],
   // The client's own signature: no role of the agency holds it, `*` included (ADR 0002).
   clientOnly: ["versions.validate"],
   // What is frozen for the version, and what is set aside, comes from the framing.
