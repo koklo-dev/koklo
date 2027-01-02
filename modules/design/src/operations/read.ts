@@ -21,7 +21,13 @@ import {
   SYSTEM_KIND,
   screenCounts,
 } from "../domain/spec.ts";
-import { evolutionsOf, journeyCounts, rankOf, screensOfVersion } from "../domain/versions.ts";
+import {
+  evolutionsOf,
+  journeyCounts,
+  type PlannedScreen,
+  rankOf,
+  screensOfVersion,
+} from "../domain/versions.ts";
 import { designVersionOf, frozenOf } from "./frozen.ts";
 import {
   defaultVersionOf,
@@ -337,10 +343,37 @@ const VersionOut = z.object({
   frozen: z.boolean(),
 });
 
+/**
+ * The screens of a signed version as the client signed them (KO-605): each row's screen read from the version's
+ * snapshot, so a change planned for a later version never shows in it (the Tickets app breaks it down from here,
+ * KO-902). Unsigned versions, and versions signed before snapshots existed, keep the working copy.
+ */
+async function signedRows<Row extends { screen: PlannedScreen }>(
+  ctx: OperationContext,
+  versions: readonly { number: string; signed: boolean }[],
+  number: string,
+  rows: readonly Row[],
+): Promise<Row[]> {
+  if (!versions.find((version) => version.number === number)?.signed) return [...rows];
+  const snapshot = await ctx.spec.snapshot(SCREEN_KIND, number);
+  if (snapshot.length === 0) return [...rows];
+  const signed = new Map(
+    snapshot.map((item) => [(item.data as unknown as Screen).id, item.data as unknown as Screen]),
+  );
+  return rows.map((row) => {
+    const held = signed.get(row.screen.id);
+    if (!held) return row;
+    return {
+      ...row,
+      screen: { ...held, plannedFor: row.screen.plannedFor, version: row.screen.version },
+    };
+  });
+}
+
 export const listScreens = defineOperation({
   id: "design.screens",
   summary:
-    "Lists the project's screens (design/screens/S-nn.yaml) by number: title, one-line purpose, journey, linked features, state (proposed, to_draw, to_review, with_client, validated), the version each is planned for and, for a screen set aside from the list, why. `versionId` (a version number such as 0.2.0, KO-708) keeps the screens that version touches, each in its state there: those planned for it (`change` new unless it is the first version) and those whose change is planned for it (`change` modified, with the change's `revision`); set-aside screens are then left out. Without it, every screen in its own version, `changedIn` naming the later versions that change it. `journey` (P-<slug>) keeps that journey's screens. Also gives where the list of screens stands (proposed, accepted, validated by the client), the project's versions and `version`, the one the person's desktop follows (else the current one), and the journeys in order with how many of the screens (before `journey` applies) each holds and how many are validated.",
+    "Lists the project's screens (design/screens/S-nn.yaml) by number: title, one-line purpose, journey, linked features, state (proposed, to_draw, to_review, with_client, validated), the version each is planned for and, for a screen set aside from the list, why. `versionId` (a version number such as 0.2.0, KO-708) keeps the screens that version touches, each in its state there: those planned for it (`change` new unless it is the first version) and those whose change is planned for it (`change` modified, with the change's `revision`); set-aside screens are then left out, and a signed version is read as the client signed it. Without it, every screen in its own version, `changedIn` naming the later versions that change it. `journey` (P-<slug>) keeps that journey's screens. Also gives where the list of screens stands (proposed, accepted, validated by the client), the project's versions and `version`, the one the person's desktop follows (else the current one), and the journeys in order with how many of the screens (before `journey` applies) each holds and how many are validated.",
   permission: "design.read",
   effect: "read",
   input: ProjectInput.extend({
@@ -393,7 +426,12 @@ export const listScreens = defineOperation({
               changedIn: evolutionsOf(screen, evolutions, versions).map((item) => item.at),
               revision: 0,
             }))
-        : screensOfVersion(screens, evolutions, versions, input.versionId);
+        : await signedRows(
+            ctx,
+            versions,
+            input.versionId,
+            screensOfVersion(screens, evolutions, versions, input.versionId),
+          );
     return {
       canWrite,
       list: list ? await stepsOut(ctx, list) : null,
