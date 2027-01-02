@@ -552,7 +552,7 @@ side is a `full-width-rule` drift and Moussa's avatar an `avatar-tone` drift.
 
 ### KO-907 · Link the ticket's pull request and run its checks, without ever merging
 
-**Module** `tickets`, `connectors/github`, `apps/api` · **Size** L · **Status** To do · **Depends on** KO-906
+**Module** `tickets`, `connectors/github`, `apps/api` · **Size** L · **Status** In review · **Depends on** KO-906
 
 **Screens**: `FinTicketsPR`, `FinTicketsEcart` (the header and the checks; the comparison is KO-908).
 
@@ -602,6 +602,30 @@ connected, dark.
 **Data**: `tickets_pull_requests` (migration); the contract's normalized webhooks for the four events.
 
 **Out of scope**: the screen comparison itself (KO-908), GitLab.
+
+**Built** (in review): the contract gains typed webhooks (`PullRequestWebhook`, `PullRequestReviewWebhook`,
+`CheckWebhook`, with the repository's id and full name) and `normalizeWebhook` fills them, keeping no body, email or
+commit, only logins (a review left through a GitHub App, or by a `Bot`, is a bot's). `/webhooks/github` hands them, and
+pushes, to the tickets module when it is on (`applyGithubEvent`, exported by the module, run as the platform in one
+transaction per project with `ctx.emit`, never holding back the spec's sync): the project whose repository it is links
+a pull request by its branch or title; the projects of the same installation only update one already linked with that
+repository, which is how a pull request of another code repository an agent reported keeps its checks (a project knows
+only its spec's repository: KO-1289). Who opened it is the agent whose session is open on the ticket (else the GitHub
+login); a pull request linked to one ticket stays with it. The state moves the ticket only when it changes (a person
+may move it back by hand while it stays open). The checks are stored with the facts they come from (the CI's report,
+the head commit's check runs, the reviewers' standing reviews); a new head commit forgets the report and the runs; a
+comment leaves an approval standing, a dismissal removes it. `Version signée` is read again from `versions.get` at
+each read of the tab (signed and its tag set; the tag pending waits, unsigned fails) since GitHub's events cannot call
+another module. `Relecture humaine` waits naming the team's owners, admins and devs but the pull request's own person
+(`Awa ou Karim, sur GitHub`). `Écran conforme` stays waiting (`Pas encore d’écran construit.`) until KO-908;
+publishing the check run `Koklo · écran conforme` needs the worker's git port and KO-908's verdict: KO-1287.
+`tickets.reportTests` takes the tests as a list (name, outcome, tags, those of the name counting): the JUnit command is
+KO-1288. The link's log line is `a relié la pull request #42 à TK-110`; a report and GitHub's events write none. No
+operation merges: a test over the module's operations and sources, and the parity test, say so. The tab's states
+"repository not connected" and "GitHub unreachable" wait for KO-1289 (the read keeps the last known checks and their
+`checkedAt`); dark is KO-913's. Board FinTicketsPR is compared on the card, the checks and the footer (shifted by the
+one-window rule; the card and the checks with a 2 % tolerance, their text landing a fraction of a pixel from the
+board's); the screen check's row is `pending` for KO-908 and the end side a `full-width-rule` drift.
 
 ---
 

@@ -17992,10 +17992,184 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "built in sprint 9 (Tickets and Agents)",
+      "tolerance": 0.01,
+      "demoState": "ticketsPullRequest",
+      "status": "compared",
+      "reason": "Built in sprint 9 (Tickets and Agents): the frame by KO-901, the ticket's page by KO-905, its Pull request tab by KO-907.",
       "ticket": "KO-907",
-      "tolerance": 0.01
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb, badge and the app",
+          "x": 20,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Tickets: v0.1.0, Sprints 2 with Sprint 1 and Sprint 2 (current, the ticket's sprint), Équipe › Agents 2 au travail",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Sprint 2 › TK-110",
+          "x": 305,
+          "y": 96,
+          "width": 160,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "back button",
+          "x": 327,
+          "y": 185,
+          "width": 46,
+          "height": 46,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Payer l’acompte, its state À relire, its number, sprint and who builds it",
+          "x": 380,
+          "y": 172,
+          "width": 300,
+          "height": 70,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "tabs À construire, Session, Pull request, Historique",
+          "x": 328,
+          "y": 257,
+          "width": 368,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "the pull request's card: its merge glyph, #42 · Payer l’acompte (TK-110), its branch, who opened it and when",
+          "x": 335,
+          "y": 313,
+          "width": 460,
+          "height": 66,
+          "status": "compared",
+          "tolerance": 0.02,
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands; its text lands a fraction of a pixel from the board's, so the letters' edges take a 2 % tolerance"
+        },
+        {
+          "name": "checks Tests and Scénarios du ticket, with their glyphs and counts",
+          "x": 335,
+          "y": 395,
+          "width": 460,
+          "height": 121,
+          "status": "compared",
+          "tolerance": 0.02,
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands; its text lands a fraction of a pixel from the board's, so the letters' edges take a 2 % tolerance"
+        },
+        {
+          "name": "check Écran conforme à l’écran validé",
+          "x": 335,
+          "y": 517,
+          "width": 460,
+          "height": 60,
+          "status": "pending",
+          "ticket": "KO-908",
+          "reason": "the screen check is computed from the built screen KO-908 pushes: until then the row waits (`Pas encore d’écran construit.`, a clock) where the board draws it passed with its drift"
+        },
+        {
+          "name": "checks Version signée and Relecture humaine, with their glyphs",
+          "x": 335,
+          "y": 578,
+          "width": 460,
+          "height": 121,
+          "status": "compared",
+          "tolerance": 0.02,
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands; its text lands a fraction of a pixel from the board's, so the letters' edges take a 2 % tolerance"
+        },
+        {
+          "name": "footer: Koklo runs the checks and never merges",
+          "x": 325,
+          "y": 710,
+          "width": 560,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "the end side of the card (Ouvrir sur GitHub) and of the checks' list",
+          "x": 800,
+          "y": 311,
+          "width": 490,
+          "height": 390,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 960 px, so what stands at its end side (or spreads across it) moved or wraps elsewhere; the rule wins over the board until the boards are redrawn"
+        }
+      ]
     },
     "FinTicketsEcart": {
       "title": "Tickets · écart à l’écran validé",

@@ -80,7 +80,18 @@ known step: the branch, the tests written, the tests passing, the pull request; 
 most) until `tickets.endSession`. The ticket's `Session` tab shows `Agent de Moussa · Claude Code, branché par MCP`, the
 rights it acts with and that it never merges, then each step with its time, adding a reported one live; the card
 carries the robot while the session is open. The agent's product is read from its token's name until KO-909 stores it
-on the token; GitHub's pushes on the ticket's branch add their step with KO-907's webhooks.
+on the token; a first push of the ticket's branch adds `A créé la branche tk-110-acompte` (KO-907).
+
+A ticket's pull request (KO-907, board `FinTicketsPR`) is found by its head branch (`tk-110-…`) or its title
+(`(TK-110)`) when GitHub's webhooks reach the API (`/webhooks/github` hands the normalized `pull_request`,
+`pull_request_review`, `check_run`, `check_suite` and `push` to `applyGithubEvent`, as the platform), or reported by the
+agent with `tickets.linkPullRequest`. Opened, the ticket goes to `À relire` and the open session notes it; merged on
+GitHub by a person, `Terminé`; closed unmerged, back to `En cours`. Its five checks are recomputed on each event:
+`Tests` from the CI's report (`tickets.reportTests`), else GitHub's check runs of the head commit; `Scénarios du
+ticket` from the tests tagged with the ticket's `@TS-nnn`; `Écran conforme à l’écran validé`, waiting for KO-908's
+screen push; `Version signée` from `versions.get` (signed and tagged); `Relecture humaine` from a person's review on
+GitHub, never a bot's or an app's, naming who may review while it waits. The `Pull request` tab shows the card, the
+checks and that Koklo never merges: no operation merges a pull request, a person merges on GitHub.
 
 In Versions, the signed version's card shows `Générer les tickets` to those who may create them (`tickets.manage`)
 while the version has no tickets, where the Tickets app is on; it opens the app on the breakdown. Once the tickets
@@ -109,6 +120,7 @@ Tickets are work tracking, in the module's tables, never in the spec: a ticket r
 | `tickets_tickets`       | `TK-` + number (from 101, never reused), state, place in its column, blocked reason, assignee    |
 | `tickets_sessions`      | an agent's session on a ticket: its token, its person, its product, started, ended, state        |
 | `tickets_session_steps` | a session's steps: when, who added it (agent, GitHub, Koklo), a message key or the agent's words |
+| `tickets_pull_requests` | a ticket's pull request: repository, number, branches, head commit, state, opener, checks, facts |
 
 A ticket has four states, the board's columns: `to_do`, `in_progress`, `in_review`, `done`. Blocked is a flag with its
 reason, not a state.
@@ -136,16 +148,20 @@ reason, not a state.
 | `tickets.report`           | write  | `tickets.manage` | adds a step to the calling agent's session: a known step with its facts, or its own words                                                                             |
 | `tickets.endSession`       | write  | `tickets.manage` | ends the calling agent's session; the ticket stays where it is                                                                                                        |
 | `tickets.session`          | read   | `tickets.read`   | the ticket's open (else latest) session: the agent's product, its person and role, its steps in the reader's language                                                 |
+| `tickets.pullRequest`      | read   | `tickets.read`   | the ticket's open (else latest) pull request: its card, its five checks in the reader's language, whether one blocks                                                  |
+| `tickets.linkPullRequest`  | write  | `tickets.manage` | links a pull request the agent opened; opening it moves the ticket to in review and notes it in the session                                                           |
+| `tickets.reportTests`      | write  | `tickets.manage` | the CI's tests of the open pull request: recomputes `Tests` and `Scénarios du ticket`                                                                                 |
 
 ## Screens
 
-| Board                 | Demo state          | What                                                                      |
-| --------------------- | ------------------- | ------------------------------------------------------------------------- |
-| `FinTicketsDecoupage` | `ticketsDecoupage`  | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets |
-| `FinTickets`          | `ticketsSprints`    | the sidebar, what needs a look now, the sprints' table and the search     |
-| `FinVersionsSignee`   | `versionsSigned`    | `Générer les tickets` on the signed card                                  |
-| `FinTicketsSprint`    | `ticketsSprint`     | sprint 2 in columns: the counts, the cards, the robot, the blocked line   |
-| `FinTicketsListe`     | `ticketsSprintList` | sprint 2 as a list with the state's chips                                 |
-| `FinTicketsSombre`    | `ticketsSprintDark` | sprint 2 in columns, dark                                                 |
-| `FinTicketsTicket`    | `ticketsTicket`     | TK-110 to build: its features, scenarios, when it is done, its screen     |
-| `FinTicketsSession`   | `ticketsSession`    | TK-110's session: Moussa's Claude Code and its five steps                 |
+| Board                 | Demo state           | What                                                                      |
+| --------------------- | -------------------- | ------------------------------------------------------------------------- |
+| `FinTicketsDecoupage` | `ticketsDecoupage`   | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets |
+| `FinTickets`          | `ticketsSprints`     | the sidebar, what needs a look now, the sprints' table and the search     |
+| `FinVersionsSignee`   | `versionsSigned`     | `Générer les tickets` on the signed card                                  |
+| `FinTicketsSprint`    | `ticketsSprint`      | sprint 2 in columns: the counts, the cards, the robot, the blocked line   |
+| `FinTicketsListe`     | `ticketsSprintList`  | sprint 2 as a list with the state's chips                                 |
+| `FinTicketsSombre`    | `ticketsSprintDark`  | sprint 2 in columns, dark                                                 |
+| `FinTicketsTicket`    | `ticketsTicket`      | TK-110 to build: its features, scenarios, when it is done, its screen     |
+| `FinTicketsSession`   | `ticketsSession`     | TK-110's session: Moussa's Claude Code and its five steps                 |
+| `FinTicketsPR`        | `ticketsPullRequest` | TK-110's pull request #42 and its five checks                             |
