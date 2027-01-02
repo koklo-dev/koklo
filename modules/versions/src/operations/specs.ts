@@ -387,6 +387,8 @@ export const approveSpec = {
     "The client signs the version handed to her (KO-605; `version` names it, such as 0.1.0, else the one waiting for her): its content is copied with its fingerprint and no longer changes, the version moves to validated, the changes planned for the next version become the working copy, the team is told and Koklo then sets the tag on the spec repository. Only the client signs, in her own name. Refused unless the version waits for her, every part she receives is validated, and every lower version is signed. It cannot be undone.",
   permission: "versions.validate",
   effect: "irreversible",
+  // Signing is a human gesture (KO-911): no agent token signs, whatever its person's role.
+  humanOnly: true,
   input: z.object({ projectId: z.uuid(), version: VersionNumber.optional() }),
   output: approved,
   log: ({ output }: { output: VersionApproved }) =>
