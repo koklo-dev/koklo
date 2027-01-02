@@ -119,14 +119,14 @@ const CONNECT: CSSProperties = {
 const COMMAND: CSSProperties = {
   flex: 1,
   minInlineSize: 0,
-  overflowX: "auto",
   padding: "10px 14px",
   border: "1px solid var(--ko-border)",
   borderRadius: 12,
   background: "var(--ko-sunken)",
   fontFamily: "var(--ko-font-mono)",
   fontSize: 14,
-  whiteSpace: "nowrap",
+  // One line where it fits; on a phone it wraps rather than scroll a box no keyboard reaches (KO-913).
+  overflowWrap: "anywhere",
 };
 
 type Read =
