@@ -66,18 +66,14 @@ const ROW: CSSProperties = {
   lineHeight: "21px",
 };
 const LIST: CSSProperties = { ...BOX, margin: 0, padding: 0, listStyle: "none" };
-const COLUMN: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 10,
-  flex: "1 1 300px",
-  minInlineSize: 0,
-};
+/** One of the two columns of rights, side by side, one under the other in a narrow window. */
+const COLUMN: CSSProperties = { flex: "1 1 300px", minInlineSize: 0 };
+const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: 10 };
 
 /** A list of rights, one a line: green checks for what it can do, red signs for what it never will. */
 function Rights({ label, items, can }: { label: string; items: readonly string[]; can: boolean }) {
   return (
-    <section aria-label={label} style={COLUMN}>
+    <section aria-label={label} style={SECTION}>
       <h2 style={LABEL}>{label}</h2>
       <ul style={LIST}>
         {items.map((item, index) => (
@@ -158,7 +154,12 @@ function Actions({ agent, m }: { agent: AgentSheetRead; m: Messages }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2 style={LABEL}>{title}</h2>
         {/* The whole log is KO-911's page: shown, it opens nothing yet. */}
-        <button type="button" aria-disabled="true" title={m["agents.word.soon"]()} style={PLAIN_LINK}>
+        <button
+          type="button"
+          aria-disabled="true"
+          title={m["agents.word.soon"]()}
+          style={PLAIN_LINK}
+        >
           {m["agents.actions.all"]()}
           <Icon name="chevron_right" size={18} directional />
         </button>
@@ -202,41 +203,48 @@ function Status({
       style={{
         ...BOX,
         display: "flex",
-        alignItems: "center",
-        gap: 16,
-        padding: "18px 20px",
+        flexDirection: "column",
+        gap: 10,
+        padding: "20px 20px 16px",
       }}
     >
-      <div style={{ flex: 1, minInlineSize: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-        <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
-          <span aria-hidden="true" style={dot(working)} />
-          <strong style={{ fontSize: 15, fontWeight: 600 }}>
-            {paused
-              ? m["agents.sheet.paused"]()
-              : working
-                ? m["agents.sheet.working"]()
-                : m["agents.sheet.idle"]()}
-          </strong>
-          <span style={MUTED}>{last}</span>
-        </p>
-        {paused ? (
-          <p style={LEAD}>{m["agents.sheet.pausedLead"]()}</p>
-        ) : activity ? (
-          <>
-            <p style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>
-              {m["agents.sheet.ticket"]({ key: activity.key, title: activity.title })}
-            </p>
-            <p style={LEAD}>{activity.detail}</p>
-          </>
-        ) : (
-          <p style={LEAD}>{m["agents.sheet.idleLead"]()}</p>
-        )}
+      <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+        <span aria-hidden="true" style={dot(working)} />
+        <strong style={{ fontSize: 15, fontWeight: 600 }}>
+          {paused
+            ? m["agents.sheet.paused"]()
+            : working
+              ? m["agents.sheet.working"]()
+              : m["agents.sheet.idle"]()}
+        </strong>
+        <span style={MUTED}>{last}</span>
+      </p>
+      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div
+          style={{ flex: 1, minInlineSize: 0, display: "flex", flexDirection: "column", gap: 2 }}
+        >
+          {paused ? (
+            <p style={LEAD}>{m["agents.sheet.pausedLead"]()}</p>
+          ) : activity ? (
+            <>
+              <p style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>
+                {m["agents.sheet.ticket"]({ key: activity.key, title: activity.title })}
+              </p>
+              <p style={LEAD}>{activity.detail}</p>
+            </>
+          ) : (
+            <p style={LEAD}>{m["agents.sheet.idleLead"]()}</p>
+          )}
+        </div>
+        {!paused && activity && hasApp(TICKETS_APP) ? (
+          <Button
+            variant="secondary"
+            onClick={() => openApp(TICKETS_APP, `/ticket/${activity.key}`)}
+          >
+            {m["agents.sheet.openTicket"]()}
+          </Button>
+        ) : null}
       </div>
-      {!paused && activity && hasApp(TICKETS_APP) ? (
-        <Button variant="secondary" onClick={() => openApp(TICKETS_APP, `/ticket/${activity.key}`)}>
-          {m["agents.sheet.openTicket"]()}
-        </Button>
-      ) : null}
     </div>
   );
 }
@@ -365,7 +373,7 @@ export function AgentSheet({
               can
             />
           ) : (
-            <section aria-label={m["agents.sheet.can"]()} style={COLUMN}>
+            <section aria-label={m["agents.sheet.can"]()} style={SECTION}>
               <h2 style={LABEL}>{m["agents.sheet.can"]()}</h2>
               <p style={SMALL}>{m["agents.sheet.noRights"]()}</p>
             </section>

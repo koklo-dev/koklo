@@ -77,9 +77,10 @@ function columns(
     {
       id: "person",
       header: <span>{m["agents.list.person"]()}</span>,
-      width: "22%",
+      width: "25%",
       cell: (agent) => (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+        // Two pixels above and below the avatar give the rows the board's 49 px.
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 10, paddingBlock: 2 }}>
           <Person name={agent.person.name} />
           <span style={{ fontSize: 15, fontWeight: 600 }}>{agent.person.name}</span>
         </span>
@@ -88,7 +89,7 @@ function columns(
     {
       id: "agent",
       header: <span>{m["agents.list.agent"]()}</span>,
-      width: "13%",
+      width: "14%",
       cell: (agent) => (
         <span style={CELL}>{m["agents.word.client"]({ client: clientKey(agent.client) })}</span>
       ),
@@ -96,7 +97,7 @@ function columns(
     {
       id: "machine",
       header: <span>{m["agents.list.machine"]()}</span>,
-      width: "19%",
+      width: "20%",
       cell: (agent) => (
         <span style={{ ...CELL, ...MUTED }}>{agent.machine ?? m["agents.list.noMachine"]()}</span>
       ),
@@ -104,7 +105,7 @@ function columns(
     {
       id: "now",
       header: <span>{m["agents.list.now"]()}</span>,
-      width: "24%",
+      width: "25%",
       cell: (agent) => {
         const now = nowOf(agent, activities);
         return (
@@ -202,7 +203,7 @@ export function AgentsList({
   return (
     <>
       <div style={HEAD}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, minInlineSize: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2, minInlineSize: 0 }}>
           <h1 style={H1}>{none ? m["agents.list.titleNone"]() : m["agents.list.title"]()}</h1>
           <p style={LEAD}>{m["agents.list.lead"]()}</p>
         </div>

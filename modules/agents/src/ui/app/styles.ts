@@ -61,8 +61,8 @@ export const LABEL: CSSProperties = {
 export const dot = (on: boolean): CSSProperties => ({
   display: "inline-block",
   flex: "none",
-  inlineSize: 7,
-  blockSize: 7,
+  inlineSize: 8,
+  blockSize: 8,
   borderRadius: "50%",
   background: on ? "var(--ko-green)" : "var(--ko-border-strong)",
 });
