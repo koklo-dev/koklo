@@ -11,14 +11,14 @@ function Part({ title, body }: { readonly title: string; readonly body: string }
   if (!body) return null;
   const lines = body.split("\n").filter((line) => line.trim() !== "");
   return (
-    <section className="ko-decision__part" aria-label={title}>
-      <h2 className="ko-decision__heading">{title}</h2>
+    <section className="ko-adr__part" aria-label={title}>
+      <h2 className="ko-adr__heading">{title}</h2>
       {lines.map((line) => {
         const trimmed = line.trim();
         const mark = /^([-+−•])\s+(.*)$/.exec(trimmed);
         if (!mark) {
           return (
-            <p key={line} className="ko-decision__text">
+            <p key={line} className="ko-adr__text">
               {trimmed}
             </p>
           );
@@ -26,7 +26,7 @@ function Part({ title, body }: { readonly title: string; readonly body: string }
         return (
           <p
             key={line}
-            className={`ko-decision__point ko-decision__point--${mark[1] === "+" ? "plus" : "minus"}`}
+            className={`ko-adr__point ko-adr__point--${mark[1] === "+" ? "plus" : "minus"}`}
           >
             <span aria-hidden="true">{mark[1] === "+" ? "+" : "–"}</span>
             {mark[2]}
@@ -67,11 +67,11 @@ export function DecisionPage({
     (schema ? componentsOf(schema).find((entry) => entry.id === id)?.title : undefined) ?? id;
   const path = `architecture/adr/${item.item.id}.md`;
   return (
-    <div className="ko-decision">
-      <div className="ko-decision__bar">
-        <span className="ko-decision__code">{item.item.id}</span>
-        <span className="ko-decision__status">{statusOf(t, data.status)}</span>
-        <span className="ko-decision__path">{file.loading ? path : (file.file?.path ?? path)}</span>
+    <div className="ko-adr">
+      <div className="ko-adr__bar">
+        <span className="ko-adr__code">{item.item.id}</span>
+        <span className="ko-adr__status">{statusOf(t, data.status)}</span>
+        <span className="ko-adr__path">{file.loading ? path : (file.file?.path ?? path)}</span>
         <Segmented
           label={t("architecture.panel.views")}
           options={[
@@ -83,7 +83,7 @@ export function DecisionPage({
         />
         {actions}
       </div>
-      <h1 className="ko-decision__title">{item.item.title}</h1>
+      <h1 className="ko-adr__title">{item.item.title}</h1>
       {place.yaml ? (
         <DiagramFile
           path={file.loading ? path : (file.file?.path ?? path)}
@@ -97,17 +97,17 @@ export function DecisionPage({
           }}
         />
       ) : (
-        <div className="ko-decision__columns">
-          <div className="ko-decision__main">
+        <div className="ko-adr__columns">
+          <div className="ko-adr__main">
             <Part title={t("architecture.sheet.context")} body={text(data.context)} />
             <Part title={t("architecture.sheet.decision")} body={text(data.decision)} />
             <Part title={t("architecture.sheet.consequences")} body={text(data.consequences)} />
             {alternatives.length > 0 ? (
               <section
-                className="ko-decision__part"
+                className="ko-adr__part"
                 aria-label={t("architecture.decision.alternatives")}
               >
-                <h2 className="ko-decision__heading">{t("architecture.decision.alternatives")}</h2>
+                <h2 className="ko-adr__heading">{t("architecture.decision.alternatives")}</h2>
                 <div className="ko-table">
                   <table aria-label={t("architecture.decision.alternatives")}>
                     <thead className="ko-visually-hidden">
@@ -131,16 +131,16 @@ export function DecisionPage({
               </section>
             ) : null}
           </div>
-          <aside className="ko-decision__aside">
+          <aside className="ko-adr__aside">
             {text(data.plain) ? (
-              <section className="ko-decision__plain" aria-label={t("architecture.decision.plain")}>
-                <h2 className="ko-decision__small">{t("architecture.decision.plain")}</h2>
-                <p className="ko-decision__text">{text(data.plain)}</p>
+              <section className="ko-adr__plain" aria-label={t("architecture.decision.plain")}>
+                <h2 className="ko-adr__small">{t("architecture.decision.plain")}</h2>
+                <p className="ko-adr__text">{text(data.plain)}</p>
               </section>
             ) : null}
             {concerned.length > 0 ? (
               <section aria-label={t("architecture.decision.components")}>
-                <h2 className="ko-decision__small">{t("architecture.decision.components")}</h2>
+                <h2 className="ko-adr__small">{t("architecture.decision.components")}</h2>
                 <p className="ko-diagram-panel__chips">
                   {concerned.map((id) => (
                     <button
