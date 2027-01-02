@@ -354,7 +354,7 @@ assignees are named so their avatars take the board's tones.
 
 ### KO-904 · Follow a sprint in columns or as a list, move a ticket, flag it blocked
 
-**Module** `tickets` · **Size** L · **Status** To do · **Depends on** KO-903
+**Module** `tickets` · **Size** L · **Status** In review · **Depends on** KO-903
 
 **Screens**: `FinTicketsSprint` (columns), `FinTicketsListe` (list), `FinTicketsSombre` (columns, dark).
 
@@ -394,6 +394,23 @@ time, a column picker).
 **Data**: `tickets_tickets` (state, position, sprint, assignee, blocked reason).
 
 **Out of scope**: the pull request's automatic moves (KO-907), custom columns.
+
+**Built** (in review): the moves are pure in the module's domain (`moveTicket`, `changedPlaces`): a ticket takes its
+place in the target column (clamped), both columns are renumbered and only the places that changed are written.
+`tickets.move` takes a state, a position, a sprint, or several; entering `done` dates the ticket, leaving it clears the
+date; a reorder inside a column writes no log line, a move does (`… a passé TK-113 en « En cours »`). `tickets.assign`
+accepts only a member of the project (`ctx.people.names`) and its log names no one; `tickets.block` takes a trimmed
+reason of 1 to 120 characters (the shared `ReasonDialog` gained a `maxLength`); `tickets.unblock` on a ticket that is
+not blocked changes nothing and emits nothing. Every write emits `tickets.changed`; the page reads through
+`readOf(host)`, shows each change at once and reads again after it (or puts the ticket back and says why). The people to
+give a ticket to come from `team.members`, only for those who may manage. The `Colonnes` / `Liste` choice is kept in
+the browser's storage, since Koklo has no per-person store (KO-1284). The robot, the drift line and the pull request are
+fields of `tickets.sprint` that stay empty until KO-906 to KO-908 store them; the confirmation before `Terminé` already
+reads the pull request. Native drag and drop, plus the card's menu for the keyboard; below 620 px one column with a
+picker. Cards and list rows open nothing until the ticket's page (KO-905). The three boards are compared on their whole
+content (the one-window rule's shifts as on FinTickets); the avatars are `avatar-tone` drifts (board FinTicketsSprint
+paints Karim's green brighter than board FinTickets), and the `Colonnes` / `Liste` switch and the list's left part carry
+a region tolerance of 2 %.
 
 ---
 

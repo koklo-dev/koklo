@@ -1898,6 +1898,25 @@ creates the tickets, so two people in different zones would plan different days.
 - Given a project in `Africa/Lome` and Awa in `America/Toronto` creating the tickets at 21:00 her time, then the first
   sprint starts the day after in Lomé.
 
+### KO-1284 · Remember a person's sprint view on every device
+
+**Module** `platform`, `tickets` · **Size** S · **Status** To do · **Depends on** KO-904
+
+**Screens**: `FinTicketsSprint`, `FinTicketsListe` (the `Colonnes` / `Liste` switch).
+
+**Why**: found while building KO-904. The ticket keeps the choice between `Colonnes` and `Liste` "per person", but
+Koklo has no store for a person's preferences, so the sprint's page keeps it in the browser: the same person on her
+phone or another computer opens the columns again.
+
+**To build**
+
+- A small per-person preference store read and written by the modules through the context (a key, a short value).
+- The sprint's page reads and writes its view there, the browser's copy only while it loads.
+
+**Acceptance criteria**
+
+- Given Karim picks `Liste` on his computer, when he opens the same sprint on his phone, then it shows as a list.
+
 ---
 
 ## Spaces on screen

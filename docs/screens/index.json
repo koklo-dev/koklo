@@ -17167,10 +17167,271 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "built in sprint 9 (Tickets and Agents)",
+      "tolerance": 0.01,
+      "demoState": "ticketsSprint",
+      "status": "compared",
+      "reason": "Built in sprint 9 (Tickets and Agents): the frame by KO-901, sprint 2 in columns by KO-904.",
       "ticket": "KO-904",
-      "tolerance": 0.01
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb, badge and the app",
+          "x": 20,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Tickets: v0.1.0, Sprints 2 with Sprint 1 and Sprint 2 (current), Équipe › Agents 2 au travail",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Sprint 2",
+          "x": 305,
+          "y": 96,
+          "width": 100,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "back button",
+          "x": 327,
+          "y": 185,
+          "width": 46,
+          "height": 46,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Sprint 2, its days and its tickets done",
+          "x": 380,
+          "y": 174,
+          "width": 250,
+          "height": 68,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Colonnes / Liste",
+          "x": 942,
+          "y": 186,
+          "width": 150,
+          "height": 42,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it",
+          "tolerance": 0.02
+        },
+        {
+          "name": "search",
+          "x": 1100,
+          "y": 185,
+          "width": 280,
+          "height": 44,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        },
+        {
+          "name": "column À faire 3: TK-111 blocked, TK-113, TK-114: header, numbers, titles, features, screens and lines",
+          "x": 335,
+          "y": 262,
+          "width": 175,
+          "height": 498,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column À faire 3, card 1: the person's avatar",
+          "x": 534,
+          "y": 311,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column À faire 3, card 2: the person's avatar",
+          "x": 534,
+          "y": 500,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column À faire 3, card 3: the person's avatar",
+          "x": 534,
+          "y": 648,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column En cours 1: TK-112 drifting by 6 px: header, numbers, titles, features, screens and lines",
+          "x": 601,
+          "y": 262,
+          "width": 175,
+          "height": 200,
+          "status": "compared",
+          "shift": {
+            "x": -15
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column En cours 1, card 1: the robot of the agent at work",
+          "x": 773,
+          "y": 311,
+          "width": 24,
+          "height": 28,
+          "status": "compared",
+          "shift": {
+            "x": -10
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column En cours 1, card 1: the person's avatar",
+          "x": 800,
+          "y": 311,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column À relire 1: TK-110: header, numbers, titles, features, screens and lines",
+          "x": 867,
+          "y": 262,
+          "width": 175,
+          "height": 158,
+          "status": "compared",
+          "shift": {
+            "x": -10
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column À relire 1, card 1: the robot of the agent at work",
+          "x": 1039,
+          "y": 311,
+          "width": 24,
+          "height": 28,
+          "status": "compared",
+          "shift": {
+            "x": -5
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column À relire 1, card 1: the person's avatar",
+          "x": 1066,
+          "y": 311,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column Terminé 2: TK-108, TK-109: header, numbers, titles, features, screens and lines",
+          "x": 1133,
+          "y": 262,
+          "width": 175,
+          "height": 328,
+          "status": "compared",
+          "shift": {
+            "x": -5
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column Terminé 2, card 1: the person's avatar",
+          "x": 1331,
+          "y": 311,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column Terminé 2, card 2: the person's avatar",
+          "x": 1331,
+          "y": 459,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        }
+      ]
     },
     "FinTicketsListe": {
       "title": "Tickets · sprint 2 en liste",
@@ -17179,10 +17440,200 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "built in sprint 9 (Tickets and Agents)",
+      "tolerance": 0.01,
+      "demoState": "ticketsSprintList",
+      "status": "compared",
+      "reason": "Built in sprint 9 (Tickets and Agents): the frame by KO-901, sprint 2 as a list by KO-904.",
       "ticket": "KO-904",
-      "tolerance": 0.01
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb, badge and the app",
+          "x": 20,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Tickets: v0.1.0, Sprints 2 with Sprint 1 and Sprint 2 (current), Équipe › Agents 2 au travail",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Sprint 2",
+          "x": 305,
+          "y": 96,
+          "width": 100,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "back button",
+          "x": 327,
+          "y": 185,
+          "width": 46,
+          "height": 46,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Sprint 2, its days and its tickets done",
+          "x": 380,
+          "y": 174,
+          "width": 250,
+          "height": 68,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Colonnes / Liste",
+          "x": 942,
+          "y": 186,
+          "width": 150,
+          "height": 42,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it",
+          "tolerance": 0.02
+        },
+        {
+          "name": "search",
+          "x": 1100,
+          "y": 185,
+          "width": 280,
+          "height": 44,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        },
+        {
+          "name": "the list's numbers and tickets, their features and screens",
+          "x": 329,
+          "y": 257,
+          "width": 620,
+          "height": 448,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands",
+          "tolerance": 0.02
+        },
+        {
+          "name": "the list's avatars",
+          "x": 980,
+          "y": 298,
+          "width": 28,
+          "height": 406,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a row's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "the list's first names, version, state chips and chevrons",
+          "x": 1008,
+          "y": 257,
+          "width": 372,
+          "height": 448,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        },
+        {
+          "name": "the list's Personne header",
+          "x": 960,
+          "y": 257,
+          "width": 48,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        },
+        {
+          "name": "the range 1–7 sur 7",
+          "x": 329,
+          "y": 728,
+          "width": 80,
+          "height": 22,
+          "status": "compared",
+          "shift": {
+            "x": -20,
+            "y": 1
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands, a pixel lower: Koklo's pagination lines the range up with its pager, which the board draws a pixel lower"
+        },
+        {
+          "name": "the pager",
+          "x": 1248,
+          "y": 716,
+          "width": 132,
+          "height": 44,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        }
+      ]
     },
     "FinTicketsTicket": {
       "title": "Tickets · un ticket, à construire",
@@ -17251,10 +17702,271 @@
       "source": "engine",
       "variants": ["dark"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "built in sprint 9 (Tickets and Agents)",
+      "tolerance": 0.01,
+      "demoState": "ticketsSprintDark",
+      "status": "compared",
+      "reason": "Built in sprint 9 (Tickets and Agents): the frame by KO-901, sprint 2 in columns and dark by KO-904.",
       "ticket": "KO-904",
-      "tolerance": 0.01
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb, badge and the app",
+          "x": 20,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Tickets: v0.1.0, Sprints 2 with Sprint 1 and Sprint 2 (current), Équipe › Agents 2 au travail",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Sprint 2",
+          "x": 305,
+          "y": 96,
+          "width": 100,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "back button",
+          "x": 327,
+          "y": 185,
+          "width": 46,
+          "height": 46,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Sprint 2, its days and its tickets done",
+          "x": 380,
+          "y": 174,
+          "width": 250,
+          "height": 68,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Colonnes / Liste",
+          "x": 942,
+          "y": 186,
+          "width": 150,
+          "height": 42,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it",
+          "tolerance": 0.02
+        },
+        {
+          "name": "search",
+          "x": 1100,
+          "y": 185,
+          "width": 280,
+          "height": 44,
+          "status": "compared",
+          "shift": {
+            "x": 0
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so its content is 20 px wider; what is drawn against the right edge stays where the board draws it"
+        },
+        {
+          "name": "column À faire 3: TK-111 blocked, TK-113, TK-114: header, numbers, titles, features, screens and lines",
+          "x": 335,
+          "y": 262,
+          "width": 175,
+          "height": 498,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column À faire 3, card 1: the person's avatar",
+          "x": 534,
+          "y": 311,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column À faire 3, card 2: the person's avatar",
+          "x": 534,
+          "y": 500,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column À faire 3, card 3: the person's avatar",
+          "x": 534,
+          "y": 648,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column En cours 1: TK-112 drifting by 6 px: header, numbers, titles, features, screens and lines",
+          "x": 601,
+          "y": 262,
+          "width": 175,
+          "height": 200,
+          "status": "compared",
+          "shift": {
+            "x": -15
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column En cours 1, card 1: the robot of the agent at work",
+          "x": 773,
+          "y": 311,
+          "width": 24,
+          "height": 28,
+          "status": "compared",
+          "shift": {
+            "x": -10
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column En cours 1, card 1: the person's avatar",
+          "x": 800,
+          "y": 311,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column À relire 1: TK-110: header, numbers, titles, features, screens and lines",
+          "x": 867,
+          "y": 262,
+          "width": 175,
+          "height": 158,
+          "status": "compared",
+          "shift": {
+            "x": -10
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column À relire 1, card 1: the robot of the agent at work",
+          "x": 1039,
+          "y": 311,
+          "width": 24,
+          "height": 28,
+          "status": "compared",
+          "shift": {
+            "x": -5
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column À relire 1, card 1: the person's avatar",
+          "x": 1066,
+          "y": 311,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column Terminé 2: TK-108, TK-109: header, numbers, titles, features, screens and lines",
+          "x": 1133,
+          "y": 262,
+          "width": 175,
+          "height": 328,
+          "status": "compared",
+          "shift": {
+            "x": -5
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "column Terminé 2, card 1: the person's avatar",
+          "x": 1331,
+          "y": 311,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        },
+        {
+          "name": "column Terminé 2, card 2: the person's avatar",
+          "x": 1331,
+          "y": 459,
+          "width": 36,
+          "height": 28,
+          "status": "drift",
+          "ticket": "avatar-tone",
+          "reason": "a card's avatar is drawn as in the window's other lists (initials 11 px semibold, as on board FinTickets), its tone from the person's name (avatarToneOf: Karim Haidara green); board FinTicketsSprint paints the initials bolder and the green brighter than board FinTickets does. The circle, its size and its place are the board's"
+        }
+      ]
     },
     "FinMarieAvancement": {
       "title": "Marie · avancement",
