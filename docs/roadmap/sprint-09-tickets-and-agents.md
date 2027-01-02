@@ -631,7 +631,7 @@ board's); the screen check's row is `pending` for KO-908 and the end side a `ful
 
 ### KO-908 · Block a built screen that drifts from the validated one, and compare them
 
-**Module** `tickets`, `apps/cli`, `mockups` · **Size** L · **Status** To do · **Depends on** KO-907, KO-803
+**Module** `tickets`, `apps/cli`, `mockups` · **Size** L · **Status** In review · **Depends on** KO-907, KO-803
 
 **Screens**: `FinTicketsEcart` (the failed check), `FinTicketsComparer`.
 
@@ -680,6 +680,37 @@ dark, phone (the two screens one under the other).
 **Data**: `tickets_screen_checks` (migration).
 
 **Out of scope**: comparing texts and colours (the boxes only), accepting a drift (it goes through Mockups and Marie).
+
+**Built** (in review): the comparison is pure in the module's domain (`compareScreens`): for each key of the mockup its
+box's move and resize on the built page (largest of the four, rounded to the pixel, with its way: lower, higher, left,
+right, wider, narrower, taller, shorter), a key missing fails, a key drawn twice counts by its first box; it fails past
+the Design's `driftLimit` (strictly more than 4 px). `tickets.pushScreen` takes, per validated support, the viewport and
+both sets of boxes (key, box, role and text, so the check names `le bouton « Continuer »`) and an optional PNG capture
+(2 MB at most, else refused, as a support the screen is not validated on); the supports to push are those the client
+validated (`mockups.mockup`), else those drawn. One row per support in `tickets_screen_checks` with the head commit and
+the mockup's revision at the ticket's version; the capture is kept apart in `tickets_screen_captures` (the Kit's
+`ctx.storage` is not wired in the API yet: KO-1291), so that lists never read it. The open pull request's check follows
+the pushes made for its head commit (a new head commit forgets them): it fails on the largest drift or the first key
+missing, waits while a validated support is not pushed (`S-01 · pas encore poussé sur téléphone`), passes with the
+largest drift; while it fails, `Relecture humaine` reads `Après la correction` and the card's subline says `un contrôle
+bloque` in place of who opened it, with `Comparer avec l’écran validé` instead of GitHub (board FinTicketsEcart). A
+screen pushed before the pull request opens is stored and drawn on the card, but the check waits for a push made once
+it is open (KO-1290). The card's and the Sprints page's drift is the largest of the last failed pushes. The comparison
+page is `/ticket/TK-112/compare` (trail `Sprint 2 › TK-112 › Comparer`), read with `tickets.screenCheck` and
+`captures: true`: the mockup in the shared sandbox's rules and the capture at the same scale, the built frame red with
+`6 px` beside each drifting element, `Superposé` laying the capture over the mockup with a slider for its opacity, the
+frames wrapping one under the other in a narrow window; a mockup changed since the push says to push again. `tickets.requestFix` marks the
+last failed pushes and adds `Correction demandée sur l’écran S-04 : 1 écart avec l’écran validé` to the open session;
+`tickets.mine` and `tickets.brief` give the agent `fix` (each element, its support, way and pixels) until a
+push passes; asking again changes nothing. `koklo tickets screen push TK-112 --url <built page> [--head <commit>]` reads
+the validated supports and mockups through `tickets.screenCheck`, lays both pages out in Playwright's Chromium (loaded
+when the command runs; the repository's CI installs it) at each support's width (height 800, 844 on a phone, 1024 on a
+tablet), reads every `data-k` box in the page, captures the built page (sent without it past 2 MB) and exits 2 when it
+drifts. Publishing the check run `Koklo · écran conforme` stays KO-1287 (it needs the worker's jobs, not wired for
+operations). Boards FinTicketsEcart and FinTicketsComparer are compared (the one-window rule's shifts; on
+FinTicketsComparer the two frames share the window's whole width, so they, the segments and the banner are a
+`full-width-rule` drift), and FinTicketsPR's screen row now passes with `S-06 · écart maximal 1 px, seuil 4 px`. Dark is
+KO-913's.
 
 ---
 

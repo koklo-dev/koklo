@@ -2033,6 +2033,47 @@ sending (the last known ones are kept, `checkedAt`, but not said).
   relire" without the agent reporting it.
 - Given a project without a connected repository, then the tab says so instead of the conventions alone.
 
+### KO-1290 · Count a screen pushed before its pull request opens
+
+**Module** `tickets` · **Size** S · **Status** To do · **Depends on** KO-908
+
+**Screens**: `FinTicketsPR`, `FinTicketsEcart` (the `Écran conforme` row).
+
+**Why**: found while building KO-908. The pull request's check follows the screens pushed for its head commit while it
+is open; a screen pushed earlier (the agent pushes, then opens the pull request) is stored and drawn on the card, but
+the check waits for a new push.
+
+**To build**
+
+- When a pull request is linked or opened, take the last screens pushed for its head commit (or without a commit, once)
+  into its check.
+
+**Acceptance criteria**
+
+- Given the built S-04 pushed with a 6 px drift on commit abc, when #44 opens on abc, then its `Écran conforme` row fails
+  at once.
+
+### KO-1291 · Keep the built screens' captures in the organization's file storage
+
+**Module** `platform`, `tickets` · **Size** S · **Status** To do · **Depends on** KO-908
+
+**Screens**: `FinTicketsComparer`.
+
+**Why**: found while building KO-908. The Kit declares `ctx.storage`, but the API does not wire it yet, so a built
+page's capture (a PNG of 2 MB at most) is kept in base64 in `tickets_screen_captures` and `tickets.screenCheck` sends it
+as a `data:` address.
+
+**To build**
+
+- Wire `ctx.storage` in the API (local disk for a self-hosted instance, an S3-compatible bucket for the hosted one).
+- Store the captures there and give the comparison page a short-lived link instead of the image's bytes; move the
+  stored ones.
+
+**Acceptance criteria**
+
+- Given a pushed screen, then its capture is a file of the organization and the comparison page shows it through a
+  link that expires.
+
 ---
 
 ## Spaces on screen

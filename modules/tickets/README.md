@@ -33,8 +33,7 @@ The Sprints page (KO-903, board `FinTickets`) reads `Tickets de v0.1.0`, its tic
 the version was signed. `À regarder maintenant` lists the tickets that wait for a person, most urgent first, one row
 each with its number, its person's avatar, its title and why: `Pull request à relire` (its pull request waits for a human
 review), `Bloqué : …` with the blocked reason (red), `Écart de 6 px avec l’écran validé` (a failed screen check,
-orange); hidden when nothing waits. Today only the blocked reason is stored: the pull request and the screen checks feed
-the two other reasons with KO-907 and KO-908 (`waitingTickets` already orders them). The sprints' table gives each
+orange, the largest drift of the ticket's last failed screen pushes, KO-908); hidden when nothing waits. The sprints' table gives each
 sprint's dates (`Du 10 au 17 févr.`), its tickets done out of all with a bar (green once complete) and its state:
 `Terminé` once all its tickets are done, `À venir` before its first day, else `En cours`; `1–2 sur 2` below, the pager
 past 10 sprints; on a phone its rows stack. The search (`/` jumps to it, Escape clears it) finds the version's tickets by
@@ -88,10 +87,21 @@ A ticket's pull request (KO-907, board `FinTicketsPR`) is found by its head bran
 agent with `tickets.linkPullRequest`. Opened, the ticket goes to `À relire` and the open session notes it; merged on
 GitHub by a person, `Terminé`; closed unmerged, back to `En cours`. Its five checks are recomputed on each event:
 `Tests` from the CI's report (`tickets.reportTests`), else GitHub's check runs of the head commit; `Scénarios du
-ticket` from the tests tagged with the ticket's `@TS-nnn`; `Écran conforme à l’écran validé`, waiting for KO-908's
-screen push; `Version signée` from `versions.get` (signed and tagged); `Relecture humaine` from a person's review on
+ticket` from the tests tagged with the ticket's `@TS-nnn`; `Écran conforme à l’écran validé` from the screens pushed
+for the head commit (below); `Version signée` from `versions.get` (signed and tagged); `Relecture humaine` from a person's review on
 GitHub, never a bot's or an app's, naming who may review while it waits. The `Pull request` tab shows the card, the
 checks and that Koklo never merges: no operation merges a pull request, a person merges on GitHub.
+
+The screen check (KO-908, boards `FinTicketsEcart`, `FinTicketsComparer`): `koklo tickets screen push TK-112 --url
+<built page>` lays out the validated mockup and the built page in Playwright's Chromium at each validated support's
+width, reads every `data-k` box and sends them with a capture to `tickets.pushScreen`. The comparison is pure
+(`compareScreens`): an element's drift is the largest move or resize of its box, a key missing fails, and a screen fails
+past the Design's drift limit (4 px). While the open pull request's screen fails, its check names the element (`S-04 ·
+le bouton « Continuer » est 6 px trop bas, seuil 4 px`), `Relecture humaine` reads `Après la correction`, and the card
+offers `Comparer avec l’écran validé`: the page `/ticket/TK-112/compare` lays the mockup and the capture side by side
+(drifts marked in red) or one over the other, and `Demander la correction` (`tickets.requestFix`) gives the agent the
+elements to fix in `tickets.mine` and `tickets.brief` (`fix`) until a push passes. A screen pushed before the pull
+request opens is not counted in its check (KO-1290); GitHub's check run waits for KO-1287.
 
 In Versions, the signed version's card shows `Générer les tickets` to those who may create them (`tickets.manage`)
 while the version has no tickets, where the Tickets app is on; it opens the app on the breakdown. Once the tickets
@@ -113,14 +123,16 @@ It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODUL
 Tickets are work tracking, in the module's tables, never in the spec: a ticket refers to the spec by its ids (`S-06`,
 `F-016`) and to the signed version (`0.1.0`).
 
-| Table                   | Holds                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `tickets_breakdowns`    | what Koklo proposed for a signed version (tickets in order), named by the rules or by Koklo      |
-| `tickets_sprints`       | the version's one-week sprints, numbered from 1, first and last days in the project's time zone  |
-| `tickets_tickets`       | `TK-` + number (from 101, never reused), state, place in its column, blocked reason, assignee    |
-| `tickets_sessions`      | an agent's session on a ticket: its token, its person, its product, started, ended, state        |
-| `tickets_session_steps` | a session's steps: when, who added it (agent, GitHub, Koklo), a message key or the agent's words |
-| `tickets_pull_requests` | a ticket's pull request: repository, number, branches, head commit, state, opener, checks, facts |
+| Table                     | Holds                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `tickets_breakdowns`      | what Koklo proposed for a signed version (tickets in order), named by the rules or by Koklo       |
+| `tickets_sprints`         | the version's one-week sprints, numbered from 1, first and last days in the project's time zone   |
+| `tickets_tickets`         | `TK-` + number (from 101, never reused), state, place in its column, blocked reason, assignee     |
+| `tickets_sessions`        | an agent's session on a ticket: its token, its person, its product, started, ended, state         |
+| `tickets_session_steps`   | a session's steps: when, who added it (agent, GitHub, Koklo), a message key or the agent's words  |
+| `tickets_pull_requests`   | a ticket's pull request: repository, number, branches, head commit, state, opener, checks, facts  |
+| `tickets_screen_checks`   | one pushed screen per support: head commit, mockup's revision, both boxes, drifts, limit, verdict |
+| `tickets_screen_captures` | the built page's PNG capture of a pushed screen, apart so that lists never read it (KO-1291)      |
 
 A ticket has four states, the board's columns: `to_do`, `in_progress`, `in_review`, `done`. Blocked is a flag with its
 reason, not a state.
@@ -151,17 +163,22 @@ reason, not a state.
 | `tickets.pullRequest`      | read   | `tickets.read`   | the ticket's open (else latest) pull request: its card, its five checks in the reader's language, whether one blocks                                                  |
 | `tickets.linkPullRequest`  | write  | `tickets.manage` | links a pull request the agent opened; opening it moves the ticket to in review and notes it in the session                                                           |
 | `tickets.reportTests`      | write  | `tickets.manage` | the CI's tests of the open pull request: recomputes `Tests` and `Scénarios du ticket`                                                                                 |
+| `tickets.pushScreen`       | write  | `tickets.manage` | stores a built screen's boxes and capture per validated support, compares them with the mockup, recomputes the open pull request's `Écran conforme`                   |
+| `tickets.screenCheck`      | read   | `tickets.read`   | the ticket's last pushed screens per support: mockup, built boxes, drifts, verdict, whether a fix was asked; captures on demand                                       |
+| `tickets.requestFix`       | write  | `tickets.manage` | asks the agent to fix the last failed screens: notes it in the open session, the agent reads `fix` in `tickets.mine` and `tickets.brief`                              |
 
 ## Screens
 
-| Board                 | Demo state           | What                                                                      |
-| --------------------- | -------------------- | ------------------------------------------------------------------------- |
-| `FinTicketsDecoupage` | `ticketsDecoupage`   | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets |
-| `FinTickets`          | `ticketsSprints`     | the sidebar, what needs a look now, the sprints' table and the search     |
-| `FinVersionsSignee`   | `versionsSigned`     | `Générer les tickets` on the signed card                                  |
-| `FinTicketsSprint`    | `ticketsSprint`      | sprint 2 in columns: the counts, the cards, the robot, the blocked line   |
-| `FinTicketsListe`     | `ticketsSprintList`  | sprint 2 as a list with the state's chips                                 |
-| `FinTicketsSombre`    | `ticketsSprintDark`  | sprint 2 in columns, dark                                                 |
-| `FinTicketsTicket`    | `ticketsTicket`      | TK-110 to build: its features, scenarios, when it is done, its screen     |
-| `FinTicketsSession`   | `ticketsSession`     | TK-110's session: Moussa's Claude Code and its five steps                 |
-| `FinTicketsPR`        | `ticketsPullRequest` | TK-110's pull request #42 and its five checks                             |
+| Board                 | Demo state           | What                                                                         |
+| --------------------- | -------------------- | ---------------------------------------------------------------------------- |
+| `FinTicketsDecoupage` | `ticketsDecoupage`   | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets    |
+| `FinTickets`          | `ticketsSprints`     | the sidebar, what needs a look now, the sprints' table and the search        |
+| `FinVersionsSignee`   | `versionsSigned`     | `Générer les tickets` on the signed card                                     |
+| `FinTicketsSprint`    | `ticketsSprint`      | sprint 2 in columns: the counts, the cards, the robot, the blocked line      |
+| `FinTicketsListe`     | `ticketsSprintList`  | sprint 2 as a list with the state's chips                                    |
+| `FinTicketsSombre`    | `ticketsSprintDark`  | sprint 2 in columns, dark                                                    |
+| `FinTicketsTicket`    | `ticketsTicket`      | TK-110 to build: its features, scenarios, when it is done, its screen        |
+| `FinTicketsSession`   | `ticketsSession`     | TK-110's session: Moussa's Claude Code and its five steps                    |
+| `FinTicketsPR`        | `ticketsPullRequest` | TK-110's pull request #42 and its five checks                                |
+| `FinTicketsEcart`     | `ticketsEcart`       | TK-112's pull request #44 blocked by its screen drifting 6 px                |
+| `FinTicketsComparer`  | `ticketsComparer`    | TK-112's built screen beside the validated one, its drift and the fix to ask |
