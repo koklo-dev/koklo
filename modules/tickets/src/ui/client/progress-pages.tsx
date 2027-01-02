@@ -24,22 +24,34 @@ const STEPS: CSSProperties = {
   gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
   gap: "12px 12px",
   margin: 0,
-  padding: "16px 18px 18px",
+  padding: "16px 18px 16px",
   listStyle: "none",
   border: "1px solid var(--ko-border)",
   borderRadius: 18,
 };
-const STEP_BAR = { blockSize: 5, borderRadius: 3, marginBlockEnd: 12 } as const;
+const STEP_BAR = { blockSize: 5, borderRadius: 3, marginBlockEnd: 9 } as const;
+/** The boards' engine tables: their head in regular weight, set in by two more pixels. */
+const HEAD_WORD: CSSProperties = { fontWeight: 400, paddingInlineStart: 2 };
+const head = (word: string) => <span style={HEAD_WORD}>{word}</span>;
 const CELL_LINE: CSSProperties = { display: "block", fontSize: 14, color: "var(--ko-muted)" };
 const CHEVRON = (
-  <Icon name="chevron_right" size={20} directional style={{ color: "var(--ko-muted)" }} />
+  <Icon
+    name="chevron_right"
+    size={20}
+    directional
+    style={{ display: "block", color: "var(--ko-muted)" }}
+  />
 );
 
 /** A step's bar, glyph and words by where it stands: done green with a check, current black, to come grey. */
 const STEP_LOOK = {
   done: { bar: "var(--ko-green)", icon: "check_circle", color: "var(--ko-green-text)" },
   current: { bar: "var(--ko-text)", icon: "radio_button_checked", color: "var(--ko-text)" },
-  coming: { bar: "var(--ko-sunken)", icon: "radio_button_unchecked", color: "var(--ko-muted)" },
+  coming: {
+    bar: "var(--ko-sunken)",
+    icon: "radio_button_unchecked",
+    color: "var(--ko-border-strong)",
+  },
 } as const;
 
 /**
@@ -66,7 +78,7 @@ export function OverviewPage({
   return (
     <div style={{ ...NARROW, display: "flex", flexDirection: "column" }}>
       <h1 style={{ ...H1, marginBlockStart: 2 }}>{m["tickets.progress.title"]()}</h1>
-      <p style={{ ...ROW, gap: 8, margin: "8px 0 0", fontSize: 15 }}>
+      <p style={{ ...ROW, gap: 8, margin: "6px 0 0", fontSize: 15 }}>
         <Icon name={lead.all ? "check_circle" : "event"} size={18} />
         {lead.all ? (
           <strong style={STRONG}>{m["tickets.progress.allReady"]()}</strong>
@@ -77,7 +89,7 @@ export function OverviewPage({
           </span>
         )}
       </p>
-      <ol style={{ ...STEPS, marginBlockStart: 20 }} aria-label={m["tickets.progress.steps"]()}>
+      <ol style={{ ...STEPS, marginBlockStart: 17 }} aria-label={m["tickets.progress.steps"]()}>
         {steps.map((step) => {
           const look = STEP_LOOK[step.state];
           return (
@@ -89,7 +101,7 @@ export function OverviewPage({
               <span
                 style={{
                   ...ROW,
-                  gap: 6,
+                  gap: 4,
                   fontSize: 15,
                   color: look.color,
                   fontWeight: step.state === "current" ? 600 : 400,
@@ -103,14 +115,12 @@ export function OverviewPage({
                 </span>
                 <span className="ko-visually-hidden">{`, ${stateWord[step.state]}`}</span>
               </span>
-              <span style={{ ...CELL_LINE, fontSize: 13, marginBlockStart: 10 }}>
-                {step.detail}
-              </span>
+              <span style={{ ...CELL_LINE, fontSize: 13, marginBlockStart: 7 }}>{step.detail}</span>
             </li>
           );
         })}
       </ol>
-      <h2 style={{ ...H2, marginBlockStart: 26, marginBlockEnd: 12 }}>
+      <h2 style={{ ...H2, marginBlockStart: 16, marginBlockEnd: 10 }}>
         {m["tickets.progress.groups"]()}
       </h2>
       <Table<ProgressGroup>
@@ -121,42 +131,46 @@ export function OverviewPage({
         columns={[
           {
             id: "group",
-            header: m["tickets.progress.colGroup"](),
-            width: "60%",
+            header: head(m["tickets.progress.colGroup"]()),
+            width: "50%",
             cell: (group) => (
-              <span style={{ display: "block", minInlineSize: 0 }}>
-                <strong style={{ ...STRONG, display: "block", fontSize: 15 }}>{group.title}</strong>
-                <span style={CELL_LINE}>{group.description}</span>
+              <span style={{ display: "block", minInlineSize: 0, paddingInlineStart: 2 }}>
+                <strong style={{ ...STRONG, display: "block", fontSize: 15, lineHeight: "18px" }}>
+                  {group.title}
+                </strong>
+                <span style={{ ...CELL_LINE, lineHeight: "17px" }}>{group.description}</span>
               </span>
             ),
           },
           {
             id: "ready",
-            header: m["tickets.progress.colReady"](),
-            width: "22%",
+            header: head(m["tickets.progress.colReady"]()),
+            width: "24.5%",
             cell: (group) => (
               <span
-                style={{ display: "flex", flexDirection: "column", gap: 8, paddingInlineEnd: 16 }}
+                style={{ display: "flex", flexDirection: "column", gap: 8, marginInlineEnd: -16 }}
               >
-                <span style={{ fontSize: 14 }}>{m["tickets.progress.groupReady"](group)}</span>
+                <span style={{ fontSize: 14, color: "var(--ko-muted)" }}>
+                  {m["tickets.progress.groupReady"](group)}
+                </span>
                 <ReadyBar ready={group.ready} total={group.total} />
               </span>
             ),
           },
           {
             id: "state",
-            header: m["tickets.progress.colState"](),
+            header: head(m["tickets.progress.colState"]()),
             cell: (group) => <ReadinessWord state={group.state} group m={m} />,
           },
           {
             id: "open",
             header: <span className="ko-visually-hidden">{m["tickets.progress.colOpen"]()}</span>,
-            width: "48px",
+            width: "56px",
             cell: () => CHEVRON,
           },
         ]}
       />
-      <p style={{ ...MUTED, fontSize: 14, marginBlockStart: 12 }}>
+      <p style={{ ...MUTED, fontSize: 14, marginBlockStart: 12, paddingInlineStart: 4 }}>
         {m["tickets.progress.range"]({
           from: data.groups.length === 0 ? 0 : 1,
           to: data.groups.length,
@@ -222,15 +236,15 @@ export function GroupPage({
           />
         </span>
         <div style={{ flex: "1 1 320px", minInlineSize: 0 }}>
-          <h1 style={H1}>{group.title}</h1>
-          <p style={{ ...MUTED, fontSize: 15, marginBlockStart: 8 }}>
+          <h1 style={{ ...H1, marginBlockStart: 3 }}>{group.title}</h1>
+          <p style={{ ...MUTED, fontSize: 15, marginBlockStart: 5 }}>
             <span style={{ color: "var(--ko-text)" }}>
               {m["tickets.progress.groupLead"](group)}
             </span>
             {group.description ? ` · ${group.description}` : ""}
           </p>
         </div>
-        <div style={{ inlineSize: 276, maxInlineSize: "100%", marginBlockStart: 8 }}>
+        <div style={{ inlineSize: 276, maxInlineSize: "100%", marginBlockStart: 11 }}>
           <SearchField
             value={query}
             onChange={setQuery}
@@ -240,7 +254,7 @@ export function GroupPage({
           />
         </div>
       </div>
-      <div style={{ marginBlockStart: 18 }}>
+      <div style={{ marginBlockStart: 14 }}>
         <Table<(typeof found)[number]>
           label={m["tickets.progress.featuresTable"]()}
           rows={shown}
@@ -250,10 +264,10 @@ export function GroupPage({
           columns={[
             {
               id: "feature",
-              header: m["tickets.progress.colFeature"](),
+              header: head(m["tickets.progress.colFeature"]()),
               width: "62%",
               cell: ({ feature }) => (
-                <span style={{ fontSize: 15 }}>
+                <span style={{ fontSize: 15, paddingInlineStart: 2 }}>
                   <strong style={STRONG}>{feature.title}</strong>
                   {feature.summary ? (
                     <span style={{ color: "var(--ko-muted)", fontSize: 14 }}>
@@ -265,7 +279,7 @@ export function GroupPage({
             },
             {
               id: "checks",
-              header: m["tickets.progress.colChecks"](),
+              header: head(m["tickets.progress.colChecks"]()),
               width: "18%",
               cell: ({ feature }) => (
                 <span style={{ fontSize: 14, color: "var(--ko-muted)" }}>
@@ -275,7 +289,7 @@ export function GroupPage({
             },
             {
               id: "state",
-              header: m["tickets.progress.colState"](),
+              header: head(m["tickets.progress.colState"]()),
               cell: ({ feature }) => <ReadinessWord state={feature.state} m={m} />,
             },
             {
@@ -288,7 +302,7 @@ export function GroupPage({
         />
       </div>
       {found.length > 0 ? (
-        <div style={{ marginBlockStart: 14 }}>
+        <div style={{ marginBlockStart: 10 }}>
           <Pagination
             total={view.total}
             page={view.page}
@@ -386,7 +400,7 @@ export function FeaturePage({
           label={m["tickets.progress.back"]({ page: group.title })}
           onClick={onBack}
         />
-        <span style={{ ...MUTED, fontSize: 14, flex: "1 1 200px" }}>
+        <span style={{ ...MUTED, fontSize: 14, flex: "1 1 200px", marginInlineStart: 2 }}>
           {m["tickets.progress.position"]({
             index: index + 1,
             total: group.features.length,
@@ -409,18 +423,18 @@ export function FeaturePage({
           onClick={() => next !== null && onOpen(next)}
         />
       </div>
-      <h1 style={{ ...H1, fontSize: 30, marginBlockStart: 28 }}>{feature.title}</h1>
+      <h1 style={{ ...H1, fontSize: 30, marginBlockStart: 25 }}>{feature.title}</h1>
       {feature.summary ? (
         <p style={{ ...MUTED, fontSize: 17, lineHeight: 1.5, marginBlockStart: 10 }}>
           {feature.summary}
         </p>
       ) : null}
-      <h2 style={{ ...H2, marginBlockStart: 26 }}>{m["tickets.progress.mustWork"]()}</h2>
-      <p style={{ ...MUTED, fontSize: 14, marginBlockStart: 6 }}>
+      <h2 style={{ ...H2, marginBlockStart: 20 }}>{m["tickets.progress.mustWork"]()}</h2>
+      <p style={{ ...MUTED, fontSize: 14, marginBlockStart: 2 }}>
         {m["tickets.progress.mustWorkNote"]()}
       </p>
       {feature.criteria.length > 0 ? (
-        <ol style={{ ...BOX, marginBlockStart: 12 }} aria-label={m["tickets.progress.criteria"]()}>
+        <ol style={{ ...BOX, marginBlockStart: 10 }} aria-label={m["tickets.progress.criteria"]()}>
           {feature.criteria.map((text, at) => (
             // Two criteria may read the same: the place is the key, and the list never reorders here.
             // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list of criteria
@@ -435,9 +449,9 @@ export function FeaturePage({
       ) : (
         <p style={{ ...MUTED, marginBlockStart: 12 }}>{m["tickets.progress.noCriteria"]()}</p>
       )}
-      <div style={{ ...ROW, flexWrap: "wrap", marginBlockStart: 20, paddingInlineEnd: 14 }}>
+      <div style={{ ...ROW, flexWrap: "wrap", marginBlockStart: 23, paddingInlineEnd: 10 }}>
         {canRequest ? (
-          <Button variant="secondary" onClick={onRequestChange}>
+          <Button variant="secondary" onClick={onRequestChange} style={{ paddingInline: 14 }}>
             {m["tickets.progress.requestChange"]()}
           </Button>
         ) : null}
