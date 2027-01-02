@@ -13,6 +13,7 @@
   "kit.error.unexpected": "Une erreur inattendue s'est produite. Réessayez.",
   "kit.error.permissionHeldBy": "Il faut la permission {permission}, qui appartient à : {roles}.",
   "kit.error.personOnly": "Seule la personne peut faire cette action, dans Koklo, pas son agent.",
+  "kit.error.humanOnly": "Seule une personne peut faire cela, dans Koklo ou sur GitHub. Aucun agent ne le fait.",
   "kit.error.suggestionGone": "Koklo ne propose plus ce changement : il a déjà été fait, ou la conversation a continué.",
   "kit.error.outsideTokenSpace": "Ce jeton d'agent est limité à un autre espace.",
   "kit.error.outsideTokenOrganization": "Ce jeton d'agent appartient à une autre organisation.",

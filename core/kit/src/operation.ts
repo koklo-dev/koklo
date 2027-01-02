@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { MessageRef, OperationContext } from "./context.ts";
-import { Invalid } from "./errors.ts";
+import type { Actor, MessageRef, OperationContext } from "./context.ts";
+import { Forbidden, Invalid } from "./errors.ts";
 
 /**
  * - `read`: changes nothing;
@@ -63,6 +63,12 @@ export interface OperationDefinition<
    * Koklo there fails with `kit.error.agentNested` instead of nesting one run in another (ADR 0005).
    */
   readonly asksKoklo?: boolean;
+  /**
+   * A gesture that stays human whatever the role (KO-911): signing a version, freezing a deliverable, minting or
+   * approving a token or a confirmation, reading a secret's value. An agent acting for its person is refused it on every
+   * door (`kit.error.humanOnly`) and the MCP door does not list it; only the person, in Koklo, does it.
+   */
+  readonly humanOnly?: boolean;
 }
 
 export interface OperationLogArgs<Input, Output> {
@@ -91,6 +97,21 @@ export function defineOperation<
   Output extends z.ZodType,
 >(definition: OperationDefinition<Id, Input, Output>): Operation<Id, Input, Output> {
   return Object.freeze({ ...definition, kind: "operation" as const });
+}
+
+/** The operation is a human gesture (KO-911): no agent runs it, whatever its person's role. */
+export const isHumanOnly = (operation: AnyOperation): boolean => operation.humanOnly === true;
+
+/**
+ * Refuses a human-only operation to an agent acting for its person, whatever the person's role (KO-911), with
+ * `kit.error.humanOnly`. A person, an app of the platform and the platform itself go on.
+ */
+export function refuseHumanOnly(operation: AnyOperation, actor: Actor): void {
+  if (!isHumanOnly(operation) || actor.kind !== "agent") return;
+  throw new Forbidden({
+    key: "kit.error.humanOnly",
+    message: `${operation.id} is human-only: no agent runs it`,
+  });
 }
 
 /** Parses a caller's input the way every door does: malformed input becomes `Invalid`. */
