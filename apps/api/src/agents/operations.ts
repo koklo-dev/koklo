@@ -1,5 +1,6 @@
-import { coreAgentConfirmations, coreAgentTokens } from "@koklo/db";
+import { AGENT_CLIENTS, coreAgentConfirmations, coreAgentTokens } from "@koklo/db";
 import {
+  type AnyModule,
   type AnyOperation,
   defineOperation,
   Forbidden,
@@ -7,16 +8,25 @@ import {
   type OperationContext,
   z,
 } from "@koklo/kit";
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import { kitMessage } from "../messages.ts";
 import { executorOf } from "../operations/context.ts";
 import { OWN_PERMISSION } from "../operations/registry.ts";
 import { CONFIRMATION_TTL_MS } from "./confirmations.ts";
+import {
+  clientOfName,
+  getAgentOperation,
+  listAgents,
+  pauseAgent,
+  resumeAgent,
+  revokeToken,
+} from "./team-agents.ts";
 import { newToken } from "./tokens.ts";
 
 /**
  * The platform's own operations for local agents (KO-004): personal tokens and the confirmations agents ask for. Each
- * acts on the caller's own rows only (`person.self`). The Agents app (sprint 9, `FinAgentsBrancher`) is their screen.
+ * acts on the caller's own rows only (`person.self`). The Agents app (sprint 9) is their screen, with the team's agents
+ * (`team-agents.ts`, KO-909).
  */
 
 /** The person, never their agent: an agent cannot mint tokens or approve what it asked for. */
@@ -36,12 +46,17 @@ function ownerOf(ctx: OperationContext): string {
 const tokenView = z.object({
   id: z.uuid(),
   name: z.string(),
+  /** The agent's product (KO-909). */
+  client: z.enum(AGENT_CLIENTS),
+  /** The machine it runs on; null when not told. */
+  machine: z.string().nullable(),
   /** The first characters of the token, e.g. `koklo_pat_Ab12`. */
   prefix: z.string(),
   spaceId: z.uuid().nullable(),
   createdAt: z.date(),
   lastUsedAt: z.date().nullable(),
   revokedAt: z.date().nullable(),
+  pausedAt: z.date().nullable(),
 });
 
 export const createToken = defineOperation({
@@ -51,6 +66,10 @@ export const createToken = defineOperation({
   permission: OWN_PERMISSION,
   input: z.object({
     name: z.string().trim().min(1).max(80),
+    /** The agent's product (KO-909); read from its name when left out. */
+    client: z.enum(AGENT_CLIENTS).optional(),
+    /** The machine it runs on ("MacBook Pro de Moussa"). */
+    machine: z.string().trim().min(1).max(80).optional(),
     /** Limits the token to this space; the caller must reach it. */
     spaceId: z.uuid().optional(),
   }),
@@ -72,6 +91,8 @@ export const createToken = defineOperation({
         userId,
         spaceId: input.spaceId ?? null,
         name: input.name,
+        client: input.client ?? clientOfName(input.name),
+        machine: input.machine ?? null,
         tokenHash: hash,
         tokenPrefix: prefix,
       })
@@ -95,11 +116,14 @@ export const listTokens = defineOperation({
       .select({
         id: coreAgentTokens.id,
         name: coreAgentTokens.name,
+        client: coreAgentTokens.client,
+        machine: coreAgentTokens.machine,
         prefix: coreAgentTokens.tokenPrefix,
         spaceId: coreAgentTokens.spaceId,
         createdAt: coreAgentTokens.createdAt,
         lastUsedAt: coreAgentTokens.lastUsedAt,
         revokedAt: coreAgentTokens.revokedAt,
+        pausedAt: coreAgentTokens.pausedAt,
       })
       .from(coreAgentTokens)
       .where(
@@ -110,33 +134,6 @@ export const listTokens = defineOperation({
       )
       .orderBy(asc(coreAgentTokens.createdAt));
   },
-});
-
-export const revokeToken = defineOperation({
-  id: "agents.revokeToken",
-  summary:
-    "Revokes one of the caller's agent tokens: any agent using it is refused from its next call.",
-  permission: OWN_PERMISSION,
-  input: z.object({ tokenId: z.uuid() }),
-  output: z.object({ id: z.uuid(), name: z.string() }),
-  effect: "write",
-  async run({ input, ctx }) {
-    const [row] = await executorOf(ctx)
-      .update(coreAgentTokens)
-      .set({ revokedAt: new Date() })
-      .where(
-        and(
-          eq(coreAgentTokens.id, input.tokenId),
-          eq(coreAgentTokens.organizationId, ctx.organizationId),
-          eq(coreAgentTokens.userId, ownerOf(ctx)),
-          isNull(coreAgentTokens.revokedAt),
-        ),
-      )
-      .returning({ id: coreAgentTokens.id, name: coreAgentTokens.name });
-    if (!row) throw new NotFound({ message: `Agent token ${input.tokenId} not found` });
-    return row;
-  },
-  log: ({ output }) => kitMessage("kit.log.agentTokenRevoked", { name: output.name }),
 });
 
 export const listConfirmations = defineOperation({
@@ -257,12 +254,22 @@ function decisionOperation(approve: boolean, replay: ConfirmationReplay | undefi
   });
 }
 
-/** Served on the three doors next to the modules' operations (ADR 0005); `replay` is the Koklo conversation's. */
-export function agentOperationsOf(replay?: ConfirmationReplay): readonly AnyOperation[] {
+/**
+ * Served on the three doors next to the modules' operations (ADR 0005); `replay` is the Koklo conversation's, `modules`
+ * name the apps an agent's actions happened in.
+ */
+export function agentOperationsOf(
+  replay?: ConfirmationReplay,
+  modules: readonly AnyModule[] = [],
+): readonly AnyOperation[] {
   return [
     createToken,
     listTokens,
     revokeToken,
+    listAgents,
+    getAgentOperation(modules),
+    pauseAgent,
+    resumeAgent,
     listConfirmations,
     decisionOperation(true, replay),
     decisionOperation(false, replay),

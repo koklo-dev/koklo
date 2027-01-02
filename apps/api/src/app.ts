@@ -177,8 +177,9 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   const registry = createOperationRegistry(
     modules,
     [
-      ...agentOperationsOf((ctx, confirmationId, approve) =>
-        turns.decide(kokloScopeOf(ctx), confirmationId, approve),
+      ...agentOperationsOf(
+        (ctx, confirmationId, approve) => turns.decide(kokloScopeOf(ctx), confirmationId, approve),
+        modules.modules,
       ),
       ...kokloOperations(turns, () => registry),
       ...coreOperations({

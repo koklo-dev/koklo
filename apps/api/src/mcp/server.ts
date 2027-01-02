@@ -1,4 +1,4 @@
-import { isKitError, RateLimited, type Translator } from "@koklo/kit";
+import { createFormatter, Forbidden, isKitError, RateLimited, type Translator } from "@koklo/kit";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
@@ -7,6 +7,7 @@ import {
   ListToolsRequestSchema,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
+import type { AgentSession } from "../agents/tokens.ts";
 import { logger } from "../logger.ts";
 import {
   ConfirmationPending,
@@ -116,13 +117,33 @@ export interface McpDoorOptions {
   /** For messages in the person's language. */
   readonly translator: Translator;
   /** The agent token's session; undefined for a missing, unknown or revoked token. */
-  readonly authenticate: (request: Request) => Promise<OperationSession | undefined>;
+  readonly authenticate: (request: Request) => Promise<AgentSession | undefined>;
+}
+
+/**
+ * A paused agent's refusal (KO-909), in its person's language: since when and by whom, and where to resume it. Its
+ * tools stay listed, so it knows what it will do again once resumed.
+ */
+function pausedRefusal(
+  paused: NonNullable<AgentSession["paused"]>,
+  session: OperationSession,
+  translator: Translator,
+) {
+  const t = translator.forLocale(session.locale);
+  return new Forbidden({
+    key: "agents.error.paused",
+    params: {
+      date: createFormatter(session.locale, session.timeZone).dateTime(paused.at),
+      name: paused.by ?? t("kit.actor.formerMember"),
+    },
+    message: "This agent is paused: its person resumes it in Koklo's Agents app.",
+  });
 }
 
 /** An MCP server for one request of one agent: stateless, so a revoked token is refused from the next request. */
 function serverFor(
   tools: ReadonlyMap<string, McpTool>,
-  session: OperationSession,
+  session: AgentSession,
   { invoker, translator }: McpDoorOptions,
 ): Server {
   const server = new Server(SERVER_INFO, {
@@ -137,8 +158,16 @@ function serverFor(
       const data = { code: "NOT_FOUND", key: "kit.error.notFound", params: { tool: params.name } };
       return textResult(`Unknown tool ${params.name}`, { error: data }, true);
     }
-    const input = operationInputOf(found.input, params.arguments);
     const operationId = found.entry.operation.id;
+    if (session.paused) {
+      return failureOf(
+        pausedRefusal(session.paused, session, translator),
+        session,
+        translator,
+        operationId,
+      );
+    }
+    const input = operationInputOf(found.input, params.arguments);
     try {
       const output = await invoker.invoke("mcp", operationId, input, session);
       // Dates and other values become JSON, as the screen's client would see them.

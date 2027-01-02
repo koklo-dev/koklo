@@ -213,6 +213,12 @@ function gives(definition: RoleDefinition, permission: string, named: boolean): 
   return covers(granted) && !covers(definition.except ?? []);
 }
 
+/** Whether one of the six roles gives a permission (`tickets.manage`), as its definition says (KO-909). */
+export function roleGives(role: Role, permission: string): boolean {
+  const definition = definitionOf(role);
+  return definition ? gives(definition, permission, false) : false;
+}
+
 const teamRoles = defineOperation({
   ...coreOperationSpecs.teamRoles,
   async run() {

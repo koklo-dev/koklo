@@ -1,6 +1,7 @@
 import { type AddressInfo, createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
+import { agentsMessages } from "@koklo/agents";
 import {
   coreActivity,
   coreAgentConfirmations,
@@ -18,6 +19,7 @@ import {
   projectCreations,
   projects,
   sessions,
+  users,
 } from "@koklo/db";
 import { notifyPerson } from "@koklo/events";
 import { example, exampleMessages } from "@koklo/example";
@@ -69,7 +71,7 @@ beforeEach(async () => {
   const { app, creations: queued } = harness(db, {
     as: byHeader,
     modules: loadModules([example]),
-    messages: [exampleMessages],
+    messages: [exampleMessages, agentsMessages],
     conversationModel: () => simulatedConversationModel(),
   });
   const port = await freePort();
@@ -208,6 +210,10 @@ describe("the MCP door (KO-004)", () => {
       "agents_createToken",
       "agents_listTokens",
       "agents_revokeToken",
+      "agents_list",
+      "agents_get",
+      "agents_pause",
+      "agents_resume",
       "agents_listConfirmations",
       "agents_approveConfirmation",
       "agents_denyConfirmation",
@@ -379,6 +385,12 @@ describe("the MCP door (KO-004)", () => {
     expect(minted.structuredContent).toMatchObject({ error: { key: "kit.error.personOnly" } });
     expect(await db.select().from(coreAgentTokens)).toHaveLength(1);
 
+    // Unplugging cannot be undone (KO-909): the agent asks its person first, then revokes its own token.
+    const asked = await call(lea, "agents_revokeToken", { tokenId: id });
+    expect(asked.isError).toBeFalsy();
+    const [confirmation] = await db.select().from(coreAgentConfirmations);
+    if (!confirmation) throw new Error("no confirmation");
+    await screen("lea", "agents/approveConfirmation", { confirmationId: confirmation.id });
     expect((await call(lea, "agents_revokeToken", { tokenId: id })).isError).toBeFalsy();
     await expect(lea.listTools()).rejects.toMatchObject(authenticationError);
   });
@@ -1205,6 +1217,168 @@ describe("the MCP door (KO-004)", () => {
     expect(hello.structuredContent).toEqual({ projectId: site.id, greeting: "Hello Léa!" });
     const refused = await call(local, "example_seal", { projectId: site.id, name: "Léa" });
     expect(textOf(refused)).toContain("belongs to: Owner and Admin.");
+  });
+});
+
+describe("the team's agents, paused and unplugged (KO-909)", () => {
+  /** Karim joins Agence Lune as a Developer; Awa and Karim plug in their agents, Léa has none. */
+  async function team() {
+    const built = await world();
+    await seedMember(db, { id: "karim", name: "Karim Haddad" }, { id: "lune", role: "dev" });
+    await grantLegacyRole(db, { organizationId: "lune", userId: "karim", role: "dev" });
+    people.karim = {
+      ...(people.awa as Actor & object),
+      id: "karim",
+      name: "karim",
+      email: "karim@example.com",
+    } as Actor;
+    const awa = await screen<{ id: string; token: string }>("awa", "agents/createToken", {
+      name: "Claude Code",
+      client: "claude-code",
+      machine: "MacBook Pro d’Awa",
+    });
+    const karim = await screen<{ id: string; token: string }>("karim", "agents/createToken", {
+      name: "Codex",
+      client: "codex",
+      machine: "Poste fixe de Karim",
+    });
+    return { ...built, awa, karim };
+  }
+
+  interface Listed {
+    agents: {
+      id: string;
+      client: string;
+      machine: string | null;
+      person: { name: string; role: string | null };
+      paused: { by: string | null } | null;
+      mine: boolean;
+      canManage: boolean;
+    }[];
+    you: { role: string | null; hasAgent: boolean; rights: string[]; reach: string };
+  }
+
+  it("lists the team's agents to Léa without agent, never a token, and refuses the client", async () => {
+    const { awa, karim } = await team();
+    const listed = await screen<Listed>("lea", "agents/list", {});
+    expect(listed.agents).toMatchObject([
+      {
+        id: awa.id,
+        client: "claude-code",
+        machine: "MacBook Pro d’Awa",
+        person: { name: "Awa", role: "owner" },
+        paused: null,
+        mine: false,
+        canManage: false,
+      },
+      { id: karim.id, client: "codex", person: { role: "dev" }, canManage: false },
+    ]);
+    expect(listed.you).toEqual({
+      role: "designer",
+      hasAgent: false,
+      rights: ["readSpec", "propose", "editMockup"],
+      reach: "design",
+    });
+    const said = JSON.stringify(listed);
+    expect(said).not.toContain(awa.token);
+    expect(said).not.toContain(awa.token.slice(0, 14));
+    // Awa may pause any agent; her own is hers.
+    const owner = await screen<Listed>("awa", "agents/list", {});
+    expect(owner.agents.map((agent) => [agent.mine, agent.canManage])).toEqual([
+      [true, true],
+      [false, true],
+    ]);
+    expect(owner.you).toMatchObject({ hasAgent: true, reach: "build" });
+    await expect(screen("marie", "agents/list", {})).rejects.toThrow(/FORBIDDEN/);
+  });
+
+  it("refuses a paused agent's calls in its person's language, naming who paused it, until it is resumed", async () => {
+    const { site, karim } = await team();
+    const codex = await agent(karim.token);
+    expect(
+      (await call(codex, "example_hello", { projectId: site.id, name: "K" })).isError,
+    ).toBeFalsy();
+
+    await screen("awa", "agents/pause", { agentId: karim.id });
+    const refused = await call(codex, "example_hello", { projectId: site.id, name: "K" });
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent).toMatchObject({
+      error: { code: "FORBIDDEN", key: "agents.error.paused", params: { name: "Awa" } },
+    });
+    expect(textOf(refused)).toMatch(
+      /^This agent has been paused since .+, paused by Awa\. Resume it in Agents\./,
+    );
+    // Its tools stay listed, and the refused call is no action of its.
+    expect((await codex.listTools()).tools.length).toBeGreaterThan(0);
+    const listed = await screen<Listed>("karim", "agents/list", {});
+    expect(listed.agents.find((line) => line.id === karim.id)?.paused).toMatchObject({ by: "Awa" });
+
+    await screen("awa", "agents/resume", { agentId: karim.id });
+    expect(
+      (await call(codex, "example_hello", { projectId: site.id, name: "K" })).isError,
+    ).toBeFalsy();
+  });
+
+  it("says the pause in French to a French person", async () => {
+    const { site, karim } = await team();
+    await db.update(users).set({ locale: "fr-FR" }).where(eq(users.id, "karim"));
+    await screen("karim", "agents/pause", { agentId: karim.id });
+    const refused = await call(await agent(karim.token), "example_hello", {
+      projectId: site.id,
+      name: "K",
+    });
+    expect(textOf(refused)).toMatch(
+      /^Cet agent est en pause depuis le .+, mis en pause par Karim Haddad\./,
+    );
+  });
+
+  it("does not let Karim pause or unplug Awa's agent, but his own", async () => {
+    const { awa, karim } = await team();
+    await expect(screen("karim", "agents/pause", { agentId: awa.id })).rejects.toThrow(
+      /agents\.error\.notYours/,
+    );
+    await expect(screen("karim", "agents/revokeToken", { tokenId: awa.id })).rejects.toThrow(
+      /agents\.error\.notYours/,
+    );
+    const sheet = await screen<{ canManage: boolean; rights: string[] }>("karim", "agents/get", {
+      agentId: awa.id,
+    });
+    expect(sheet).toMatchObject({ canManage: false });
+    expect(sheet.rights).toEqual([
+      "readSpec",
+      "takeTicket",
+      "pullRequest",
+      "propose",
+      "editMockup",
+    ]);
+    const own = await screen<{ pausedAt: string | null }>("karim", "agents/pause", {
+      agentId: karim.id,
+    });
+    expect(own.pausedAt).not.toBeNull();
+  });
+
+  it("unplugs an agent: it leaves the list, is refused, and what it did stays in the log", async () => {
+    const { site, awa } = await team();
+    const claude = await agent(awa.token);
+    await call(claude, "example_wave", { projectId: site.id, name: "Awa" });
+    const sheet = await screen<{ actions: { text: string; where: string | null }[] }>(
+      "lea",
+      "agents/get",
+      { agentId: awa.id },
+    );
+    expect(sheet.actions).toHaveLength(1);
+    expect(sheet.actions[0]?.text).toBe("Awa waved");
+
+    await screen("awa", "agents/revokeToken", { tokenId: awa.id });
+    const listed = await screen<Listed>("awa", "agents/list", {});
+    expect(listed.agents.map((line) => line.id)).not.toContain(awa.id);
+    await expect(screen("awa", "agents/get", { agentId: awa.id })).rejects.toThrow(
+      /agents\.error\.notFound/,
+    );
+    await expect(claude.listTools()).rejects.toMatchObject(authenticationError);
+    expect(
+      await db.select().from(coreActivity).where(eq(coreActivity.actorId, awa.id)),
+    ).toHaveLength(1);
   });
 });
 

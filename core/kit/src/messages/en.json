@@ -94,6 +94,8 @@
   "kit.actor.formerMember": "Former member",
   "kit.log.agentTokenCreated": "Agent token {name} created",
   "kit.log.agentTokenRevoked": "Agent token {name} revoked",
+  "kit.log.agentPaused": "Agent {name} paused",
+  "kit.log.agentResumed": "Agent {name} resumed",
   "kit.log.confirmationApproved": "Approved {operation} for their agent",
   "kit.log.confirmationDenied": "Refused {operation} for their agent",
   "kit.log.notificationsRead": "Marked notifications as read",
