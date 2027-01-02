@@ -183,6 +183,17 @@ describe("Modal", () => {
     expect(dialog.querySelector(".ko-modal__tile")).toBeNull();
   });
 
+  it("stacks a request to answer under its tile, without a close button (FinAgentsAutoriser)", () => {
+    render(
+      <Modal open onOpenChange={() => {}} title="Demande" closeLabel="Fermer" glyph="add" stacked>
+        Contenu
+      </Modal>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Demande" });
+    expect(dialog.classList.contains("ko-modal--stacked")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Fermer" })).toBeNull();
+  });
+
   it("keeps the window's own look without a tile when told it is not plain (FinParNouvelle)", () => {
     render(
       <Modal
