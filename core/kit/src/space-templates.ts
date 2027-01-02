@@ -59,7 +59,13 @@ const INSIDE_SPACE = ["organization.*", "team.manage", "agents.manage"] as const
  * The Designer takes tickets with their agent but neither manages the sprints, marks a version as being built (KO-902)
  * nor merges code (board FinEquipeRoles).
  */
-const DESIGNER_NOT_CODE = ["tickets.manage", "versions.build", "versions.merge"] as const;
+const DESIGNER_NOT_CODE = [
+  "tickets.manage",
+  "versions.build",
+  "versions.merge",
+  // Opening the acceptance campaign, recording its results and sending the report (sprint 10, KO-1001).
+  "acceptance.manage",
+] as const;
 
 /** Versions are created, renumbered and deleted by the Owner and Admin only (ADR 0003). */
 const OWNER_AND_ADMIN_VERSIONS = ["versions.manage"] as const;
@@ -85,6 +91,16 @@ const AGENCY_DELIVERABLES = ["data.read", "technical.read", "architecture.read"]
  * (`tickets.clientRead`, KO-912), never the tickets, the people or the agents.
  */
 const AGENCY_TICKETS = ["tickets.read", "tickets.manage"] as const;
+
+/**
+ * The acceptance is how the agency tries a built version (sprint 10): the client plays her own trials and signs the
+ * report with her own verbs (`acceptance.clientRead`, `acceptance.clientTry`, `acceptance.sign`, KO-1001), never the
+ * team's campaign, its scenarios or its classification.
+ */
+const AGENCY_ACCEPTANCE = ["acceptance.read", "acceptance.manage", "acceptance.comment"] as const;
+
+/** Her trials and her signature (sprint 10): the client plays and signs; a viewer of her company only reads. */
+const CLIENT_ACCEPTANCE = ["acceptance.clientTry", "acceptance.sign"] as const;
 
 /** Freezing a deliverable for a version, or setting it aside, is for the Owner, the Admin and the Developer (KO-402). */
 const DESIGNER_NOT_FRAMING = ["framing.manage"] as const;
@@ -139,6 +155,8 @@ export const productSpace = defineSpaceTemplate({
     // The Architecture app (KO-1310), likewise for architecture.read and architecture.write.
     "architecture",
     "tickets",
+    // The Acceptance app (KO-1001), likewise for acceptance.read and acceptance.manage.
+    "acceptance",
     "versions",
     "project-info",
   ],
@@ -155,7 +173,7 @@ export const clientSpace = defineSpaceTemplate({
     {
       id: "client",
       name: "kit.role.client",
-      permissions: ["*.read", "*.clientRead", "*.comment", "*.validate"],
+      permissions: ["*.read", "*.clientRead", "*.comment", "*.validate", ...CLIENT_ACCEPTANCE],
       except: [
         ...INSIDE_SPACE,
         ...AGENCY_VERSIONS,
@@ -163,6 +181,7 @@ export const clientSpace = defineSpaceTemplate({
         ...AGENCY_REVIEW,
         ...AGENCY_DELIVERABLES,
         ...AGENCY_TICKETS,
+        ...AGENCY_ACCEPTANCE,
       ],
     },
     {
@@ -176,6 +195,7 @@ export const clientSpace = defineSpaceTemplate({
         ...AGENCY_REVIEW,
         ...AGENCY_DELIVERABLES,
         ...AGENCY_TICKETS,
+        ...AGENCY_ACCEPTANCE,
       ],
     },
   ],
@@ -191,6 +211,8 @@ export const clientSpace = defineSpaceTemplate({
     "versions",
     // Her `Avancement` (`tickets.clientRead`, KO-912), held by her space since KO-913.
     "tickets",
+    // Her trials and her signature of the acceptance report (KO-1001, played from KO-1005).
+    "acceptance",
     "project-info",
   ],
 });

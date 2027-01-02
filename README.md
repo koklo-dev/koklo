@@ -58,7 +58,7 @@ The shipped image reads neither.
   Remove it to use the organization's own AI keys.
 - `KOKLO_DEV_SIGN_IN=1`: the `/api/dev/sign-in/<person>` links above. They exist only in development: with this flag
   and `NODE_ENV=production` or an `APP_ENV` other than `development`, the API refuses to start.
-- `KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,technical,architecture,tickets,agents`: turns on the modules of the version being built
+- `KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,technical,architecture,tickets,acceptance,agents`: turns on the modules of the version being built
   ([preview modules](docs/guides/preview-modules.md)) and, with `framing`, the `versions.list` and `versions.create`
   operations. Off unless listed.
 

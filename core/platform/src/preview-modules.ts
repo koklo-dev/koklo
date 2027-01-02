@@ -14,6 +14,7 @@ export const PREVIEW_MODULE_IDS = [
   "technical",
   "architecture",
   "tickets",
+  "acceptance",
   "agents",
 ] as const;
 export type PreviewModuleId = (typeof PREVIEW_MODULE_IDS)[number];

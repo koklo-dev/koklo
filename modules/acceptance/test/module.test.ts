@@ -1,0 +1,109 @@
+import {
+  CORE_PERMISSIONS,
+  createAccessPolicy,
+  defineModule,
+  manifestIssues,
+  SHIPPED_SPACE_TEMPLATES,
+} from "@koklo/kit";
+import { describe, expect, it } from "vitest";
+import { ACCEPTANCE_APP, acceptance } from "../koklo.module.ts";
+
+const framing = defineModule({
+  id: "framing",
+  name: "Framing",
+  color: "#334155",
+  spaces: ["product"],
+  permissions: ["framing.read"],
+  operations: [],
+});
+const versions = defineModule({
+  id: "versions",
+  name: "Versions",
+  color: "#d9363e",
+  spaces: ["product", "client"],
+  permissions: ["versions.read", "versions.build"],
+  requires: ["framing"],
+  operations: [],
+});
+const tickets = defineModule({
+  id: "tickets",
+  name: "Tickets",
+  color: "#e8590c",
+  spaces: ["product", "client"],
+  permissions: ["tickets.read", "tickets.manage"],
+  requires: ["versions"],
+  operations: [],
+});
+
+const options = { corePermissions: CORE_PERMISSIONS, templates: SHIPPED_SPACE_TEMPLATES };
+
+describe("the Acceptance module (KO-1001)", () => {
+  it("is a valid manifest that needs Versions and Tickets", () => {
+    expect(manifestIssues([framing, versions, tickets, acceptance], options)).toEqual([]);
+    expect(
+      manifestIssues([framing, versions, tickets, acceptance], {
+        ...options,
+        enabled: ["framing", "versions", "acceptance"],
+      }),
+    ).toContain("Module acceptance requires tickets, which is disabled.");
+  });
+
+  it("opens a green window with the rocket on the project's journey, after Tickets", () => {
+    const [app] = acceptance.apps;
+    expect(app).toMatchObject({
+      id: ACCEPTANCE_APP,
+      title: "acceptance.app.title",
+      subtitle: "acceptance.app.subtitle",
+      icon: "rocket_launch",
+      color: "#16a34a",
+      permission: "acceptance.read",
+      dynamicSidebar: true,
+      pathInUrl: true,
+      start: "/",
+      desktop: { page: "journey", order: 6 },
+    });
+    expect(app?.sidebar).toEqual([]);
+    expect(app?.routes.map((route) => route.path)).toEqual(["/", "/proposal", "/campaign"]);
+  });
+
+  it("declares its campaigns' table, acceptance.overview and its one event", () => {
+    expect(acceptance.tables?.map((table) => table.name)).toEqual(["acceptance_campaigns"]);
+    expect(
+      acceptance.operations.map((operation) => [
+        operation.id,
+        operation.permission,
+        operation.effect,
+      ]),
+    ).toEqual([["acceptance.overview", "acceptance.read", "read"]]);
+    expect(Object.keys(acceptance.events ?? {})).toEqual(["acceptance.changed"]);
+  });
+
+  it("gives read and comment to the agency, manage to all but the Designer, the client's verbs to the client only", () => {
+    const policy = createAccessPolicy({
+      ...options,
+      modules: [framing, versions, tickets, acceptance],
+    });
+    const of = (template: string, role: string) =>
+      policy
+        .rolePermissions({ scope: "space", template, role })
+        .filter((permission) => permission.startsWith("acceptance."))
+        .sort();
+    const owner = policy
+      .rolePermissions({ scope: "organization", role: "owner" })
+      .filter((permission) => permission.startsWith("acceptance."))
+      .sort();
+    expect(owner).toEqual(["acceptance.comment", "acceptance.manage", "acceptance.read"]);
+    expect(of("product", "developer")).toEqual([
+      "acceptance.comment",
+      "acceptance.manage",
+      "acceptance.read",
+    ]);
+    expect(of("product", "designer")).toEqual(["acceptance.comment", "acceptance.read"]);
+    expect(of("client", "client")).toEqual([
+      "acceptance.clientRead",
+      "acceptance.clientTry",
+      "acceptance.sign",
+    ]);
+    expect(of("client", "viewer")).toEqual(["acceptance.clientRead"]);
+  });
+});

@@ -20339,8 +20339,8 @@
       "variants": ["light"],
       "seedState": "default",
       "status": "pending",
-      "reason": "the Acceptance app is not built yet",
-      "ticket": "KO-1001",
+      "reason": "the window and its sidebar exist (KO-1001); the overview's card, checks and journeys come with KO-1004, which compares the board",
+      "ticket": "KO-1004",
       "tolerance": 0.01
     },
     "FinRecetteParcours": {

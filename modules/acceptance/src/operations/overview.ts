@@ -1,0 +1,162 @@
+import { defineOperation, type OperationContext, z } from "@koklo/kit";
+import { acceptanceCampaigns } from "../db/tables.ts";
+import {
+  CAMPAIGN_STATES,
+  type CheckFact,
+  campaignKey,
+  followedVersion,
+  groupCounts,
+  isBuilt,
+  PLAYERS,
+  REPORT_STATES,
+  reportStateOf,
+  type TicketCount,
+  type VersionFact,
+} from "../domain/campaign.ts";
+
+/** A version of the project (`0.2.0`, or `v0.2.0`). */
+export const VersionNumber = z
+  .string()
+  .regex(/^v?\d+\.\d+\.\d+$/)
+  .transform((value) => value.replace(/^v/, ""));
+
+export const SIGNED_STATES = ["validated", "construction", "acceptance", "delivered"] as const;
+
+export const OverviewOut = z.object({
+  /**
+   * The version the app follows: the one the person's desktop follows when it is being built or in acceptance, else the
+   * lowest one in acceptance or construction, else the lowest signed one not delivered. Null before any signature.
+   */
+  version: z.object({ number: z.string(), state: z.enum(SIGNED_STATES) }).nullable(),
+  /** Its tickets and those done (`tickets.overview`'s); the acceptance starts once all are done. */
+  tickets: z.object({ total: z.number().int(), done: z.number().int() }),
+  /** In construction with every ticket done, or further on: the campaign may be opened. */
+  built: z.boolean(),
+  /** A campaign Koklo proposed and nobody opened yet (`Campagne proposée`): its scenarios and trials; null when none. */
+  proposal: z.object({ scenarios: z.number().int(), trials: z.number().int() }).nullable(),
+  /** The version's latest campaign; null before one is opened. */
+  campaign: z
+    .object({
+      /** `R-1`. */
+      key: z.string(),
+      number: z.number().int(),
+      state: z.enum(CAMPAIGN_STATES),
+      startsOn: z.string(),
+      endsOn: z.string(),
+      environment: z.object({ name: z.string(), url: z.string() }),
+      repository: z.string(),
+      commit: z.string(),
+    })
+    .nullable(),
+  /** The campaign's groups in the spec's order, with their checks passed out of all and who plays them. */
+  groups: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      passed: z.number().int(),
+      total: z.number().int(),
+      playedBy: z.array(z.enum(PLAYERS)),
+    }),
+  ),
+  /** The returns still open (`2 ouverts`). */
+  returns: z.object({ open: z.number().int() }),
+  /** Where the acceptance report stands (`pas prêt`, `prêt`, `signé`). */
+  report: z.enum(REPORT_STATES),
+  /** Whether the person opens the campaign and records its results (`acceptance.manage`): a Designer reads only. */
+  canManage: z.boolean(),
+});
+export type OverviewRead = z.infer<typeof OverviewOut>;
+
+/** The checks of a campaign, the returns open and the proposal waiting: none until the tables hold them (KO-1002). */
+async function campaignFacts(
+  _ctx: OperationContext,
+  _projectId: string,
+  _version: string,
+  _campaignId: string | null,
+): Promise<{
+  checks: CheckFact[];
+  openReturns: number;
+  proposal: { scenarios: number; trials: number } | null;
+}> {
+  return { checks: [], openReturns: 0, proposal: null };
+}
+
+/** The version the app follows and its tickets, read through Versions and Tickets (no import of them). */
+export async function followedOf(ctx: OperationContext, projectId: string, asked?: string) {
+  const { versions } = await ctx.call<{ versions: VersionFact[] }>("versions.list", { projectId });
+  const followed = followedVersion(versions, asked);
+  if (!followed) return null;
+  const { tickets } = await ctx.call<{ tickets: TicketCount }>("tickets.overview", {
+    projectId,
+    versionId: followed.number,
+  });
+  return {
+    number: followed.number,
+    state: followed.state as (typeof SIGNED_STATES)[number],
+    tickets,
+    built: isBuilt(followed.state, tickets),
+  };
+}
+
+/** The version's latest campaign, if any. */
+export async function latestCampaign(ctx: OperationContext, projectId: string, version: string) {
+  const [campaign] = await ctx.db.select(acceptanceCampaigns, {
+    where: { projectId, version },
+    orderBy: [{ column: "number", direction: "desc" }],
+    limit: 1,
+  });
+  return campaign;
+}
+
+export const readOverview = defineOperation({
+  id: "acceptance.overview",
+  summary:
+    "What the Acceptance app shows of a project (KO-1001): the version it follows (`versionId` when that version is being built or in acceptance, else the lowest one in acceptance or construction, else the lowest signed one; null before the client signed any), its tickets and those done and whether it is built (in construction with every ticket done: the acceptance waits until then), the campaign Koklo proposed and nobody opened yet (its scenarios and trials), the version's latest campaign (R-n, state, days, test environment, repository and commit), its groups with their checks passed out of all and who plays them, the returns open, where the acceptance report stands, and whether the person may open the campaign and record results (acceptance.manage). The agency's: the client tries the version in her own app.",
+  permission: "acceptance.read",
+  effect: "read",
+  input: z.object({ projectId: z.uuid(), versionId: VersionNumber.optional() }),
+  output: OverviewOut,
+  async run({ input, ctx }) {
+    const [followed, canManage] = await Promise.all([
+      followedOf(ctx, input.projectId, input.versionId),
+      ctx.can("acceptance.manage"),
+    ]);
+    if (!followed) {
+      return {
+        version: null,
+        tickets: { total: 0, done: 0 },
+        built: false,
+        proposal: null,
+        campaign: null,
+        groups: [],
+        returns: { open: 0 },
+        report: "not_ready" as const,
+        canManage,
+      };
+    }
+    const campaign = await latestCampaign(ctx, input.projectId, followed.number);
+    const facts = await campaignFacts(ctx, input.projectId, followed.number, campaign?.id ?? null);
+    return {
+      version: { number: followed.number, state: followed.state },
+      tickets: followed.tickets,
+      built: followed.built,
+      proposal: campaign ? null : facts.proposal,
+      campaign: campaign
+        ? {
+            key: campaignKey(campaign.number),
+            number: campaign.number,
+            state: campaign.state as (typeof CAMPAIGN_STATES)[number],
+            startsOn: campaign.startsOn,
+            endsOn: campaign.endsOn,
+            environment: { name: campaign.environmentName, url: campaign.environmentUrl },
+            repository: campaign.repository,
+            commit: campaign.commit,
+          }
+        : null,
+      groups: campaign ? groupCounts(campaign.groups, facts.checks) : [],
+      returns: { open: facts.openReturns },
+      report: reportStateOf(campaign ?? null),
+      canManage,
+    };
+  },
+});
