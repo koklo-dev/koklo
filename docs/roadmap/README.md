@@ -53,8 +53,9 @@ A sprint lasts about a week (sprint 0 takes three). Sprints are detailed one spr
 | 6 · Versions | [sprint-06-versions.md](sprint-06-versions.md) | `FinVersionsSignee`, `FinVersionsSuivante`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner`, `FinMarieCeQuiChange*` | In review |
 | 7 · Design | [sprint-07-design.md](sprint-07-design.md) | `FinDesign*`, `FinMarieEcrans` | In review |
 | 8 · Mockups | [sprint-08-mockups.md](sprint-08-mockups.md) | `FinMaquettes*`, `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre` | In review |
+| 9 · Tickets and Agents | [sprint-09-tickets-and-agents.md](sprint-09-tickets-and-agents.md) | `FinTickets*`, `FinAgents*`, `FinMarieAvancement*` | In progress |
 | 13 · Data, Architecture and Technical | [sprint-13-data-architecture-technical.md](sprint-13-data-architecture-technical.md) | `FinDonnees*`, `FinTechnique*`, `FinLivrablesSombre`, `FinMarieDonnees`, `FinMarieTechnique` | In review |
-| 9 to 15 | [later-sprints.md](later-sprints.md) | See the file (order of work: 9, 10, 11, 12, 15, 14) | Overview |
+| 10 to 15 | [later-sprints.md](later-sprints.md) | See the file (order of work: 10, 11, 12, 15, 14) | Overview |
 
 ## Keeping this up to date
 

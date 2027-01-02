@@ -27,11 +27,11 @@ true; the order of this file is the order of work.
 
 ## v0.4.0 · Build and deliver
 
-| Sprint                   | Content                                                                                                                                                                                                                         | Modules               | Reference screens                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------- |
-| 9 · Tickets and Agents   | Breaking a signed version down, sprints, ticket linked to its screen and scenarios, session and pull request, drift from the mockup is blocking, comparison; Agents app (connect, authorize, permissions, pause, what they did) | `tickets`, `agents`   | `FinTickets*`, `FinMarieAvancement*`, `FinAgents*`                               |
-| 10 · Acceptance          | Campaign by groups, automated scenarios and Marie's tests, defects and change requests, acceptance report signed by Marie                                                                                                       | `acceptance`          | `FinRecette*`, `FinMarieEssai*`, `FinMariePV*`                                   |
-| 11 · Delivery and return | Deployment tracking through GitHub, going live, readable failure, history, wiring; Activity log; back to the desktop and next version; "Votre site" for Marie                                                                   | `delivery`, `journal` | `FinLivraison*`, `FinMarieSite*`, `FinJournal*`, `FinRetour*`, `FinMarieRetour*` |
+| Sprint                   | Content                                                                                                                                                                                                                                                                                                         | Modules               | Reference screens                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------- |
+| 9 · Tickets and Agents   | Detailed in [sprint-09-tickets-and-agents.md](sprint-09-tickets-and-agents.md): breaking a signed version down, sprints, ticket linked to its screen and scenarios, session and pull request, drift from the mockup is blocking, comparison; Agents app (connect, authorize, permissions, pause, what they did) | `tickets`, `agents`   | `FinTickets*`, `FinMarieAvancement*`, `FinAgents*`                               |
+| 10 · Acceptance          | Campaign by groups, automated scenarios and Marie's tests, defects and change requests, acceptance report signed by Marie                                                                                                                                                                                       | `acceptance`          | `FinRecette*`, `FinMarieEssai*`, `FinMariePV*`                                   |
+| 11 · Delivery and return | Deployment tracking through GitHub, going live, readable failure, history, wiring; Activity log; back to the desktop and next version; "Votre site" for Marie                                                                                                                                                   | `delivery`, `journal` | `FinLivraison*`, `FinMarieSite*`, `FinJournal*`, `FinRetour*`, `FinMarieRetour*` |
 
 When v0.4.0 ships, Koklo's own tracking moves into Koklo: this folder is frozen and points to the Tickets app.
 
@@ -422,9 +422,10 @@ module.
 
 - `FinVersionsSignee`: the board, drawn after signing, says "en construction" (badge, state, sidebar) and draws
   "Générer les tickets"; until the Tickets app (sprint 9) the screen says "validée" and has no button (sprint 6
-  decisions). Redraw the board for the "validée" state, or close with sprint 9. The tag line says "repère en attente"
-  until KO-606 sets the tag. The content table lists the deliverables as the Versions page does (KO-506): only the
-  Functional spec has counts this sprint.
+  decisions). Redraw the board for the "validée" state, or close with sprint 9. Sprint 9 takes this part: KO-901
+  shows "Générer les tickets" and KO-902 puts the version "en construction" once its tickets are created. The tag line
+  says "repère en attente" until KO-606 sets the tag. The content table lists the deliverables as the Versions page
+  does (KO-506): only the Functional spec has counts this sprint.
 - `FinMarieToutValide`, `FinMarieSigner`: the board says "les écrans aussi", "À quoi il ressemble" and "et ses écrans";
   the screens are validated with the Design module (sprint 8). The dialog's next-version line wraps and the dialog sits
   lower than the board's: redraw on the shared dialog's size.
@@ -828,7 +829,10 @@ nothing before its push, so the canvas shows the revision already pushed, else a
 
 ### KO-1234 · Launch a drawing on a teammate's local agent
 
-**Module** `mockups`, `agents` · **Size** M · **Status** To do · **Depends on** KO-804, the Agents app (sprint 9)
+**Module** `mockups`, `agents` · **Size** M · **Status** To do · **Depends on** KO-804, KO-909
+
+The Agents app's list shared with the team is built by KO-909 (sprint 9, `agents.list`); this ticket keeps the Mockups
+part: the select and `mockups.startDrawing` on a teammate's agent.
 
 **Why**: KO-804's select lists the person's own agent tokens (`agents.listTokens` gives no one else's), so Awa cannot
 launch the drawing on "Claude Code · poste de Léa", as KO-804's first criterion says.
@@ -1801,7 +1805,11 @@ diagram shows none, where the board draws `Rechercher dans Données` beside the 
 
 ### KO-1280 · Read less often while a person works
 
-**Module** `apps/web`, `core/shell` · **Size** M · **Status** To do · **Depends on** KO-1312
+**Module** `apps/web`, `core/shell` · **Size** M · **Status** Moved into sprint 9 · **Depends on** KO-1312
+
+Moved into [sprint 9](sprint-09-tickets-and-agents.md#ko-1280--read-less-often-while-a-person-works), as its first
+ticket: the Tickets and Agents apps add live module events (an agent's steps, a pull request's checks) that would
+multiply the desktop's reads. The text below is kept as it was found; the sprint's ticket is the one to build.
 
 **Screens**: none.
 
