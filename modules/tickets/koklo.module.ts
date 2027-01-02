@@ -155,8 +155,8 @@ const screen = () => import("./src/ui/app/tickets-screen.tsx");
 /** Her `Avancement`: one screen for its pages too. */
 const clientScreen = () => import("./src/ui/client/progress-screen.tsx");
 
-/** Her `Avancement`'s tile (board FinMarieAvancement): the rising line, in the Tickets' orange. */
-export const PROGRESS_ICON = "trending_up";
+/** Her `Avancement`'s tile (board FinMarieAvancement): the line of steps, in the Tickets' orange. */
+export const PROGRESS_ICON = "timeline";
 
 /**
  * The Tickets module (sprint 9, KO-901): a version Marie signed becomes the team's work in its own app, next to the
@@ -275,7 +275,7 @@ export const tickets = defineModule({
           { path: "/group/$group/$feature", load: clientScreen },
         ],
         sidebar: [
-          { id: "overview", label: "tickets.client.overview", icon: PROGRESS_ICON, route: "/" },
+          { id: "overview", label: "tickets.client.overview", icon: "trending_up", route: "/" },
         ],
         // The groups of her site and their features ready come from the screen.
         dynamicSidebar: true,
