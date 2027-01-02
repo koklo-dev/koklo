@@ -332,15 +332,17 @@ function sprintColumns(m: Messages, format: Formatter): TableColumn<Sprint>[] {
 
 /**
  * The sprints' table (board FinTickets): each sprint with its dates, its tickets done out of all with a bar (green
- * once complete) and its state, 10 a page. A sprint's own page comes with KO-904: until then a row opens nothing.
+ * once complete) and its state, 10 a page. A row opens the sprint's board (KO-904).
  */
 function SprintsTable({
   sprints,
   version,
+  onSprint,
   m,
 }: {
   sprints: readonly Sprint[];
   version: string;
+  onSprint(number: number): void;
   m: Messages;
 }) {
   const format = useFormat();
@@ -357,6 +359,7 @@ function SprintsTable({
         rows={sprints.slice(view.from - 1, view.to)}
         rowKey={(sprint) => String(sprint.number)}
         columns={sprintColumns(m, format)}
+        onRowClick={(sprint) => onSprint(sprint.number)}
       />
       {sprints.length > PER_PAGE ? (
         <Pagination
@@ -459,10 +462,12 @@ function leadOf(m: Messages, format: Formatter, data: SprintsRead): string {
 export function SprintsPage({
   version,
   onBreakdown,
+  onSprint,
   m,
 }: {
   version: string;
   onBreakdown(): void;
+  onSprint(number: number): void;
   m: Messages;
 }) {
   const format = useFormat();
@@ -519,7 +524,7 @@ export function SprintsPage({
       ) : (
         <>
           {data.waiting.length > 0 ? <WaitingList rows={data.waiting} m={m} /> : null}
-          <SprintsTable sprints={data.sprints} version={version} m={m} />
+          <SprintsTable sprints={data.sprints} version={version} onSprint={onSprint} m={m} />
         </>
       )}
     </div>

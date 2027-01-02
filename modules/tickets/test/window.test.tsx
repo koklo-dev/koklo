@@ -123,14 +123,16 @@ describe("the Tickets window (KO-901)", () => {
     expect(sprints.getAttribute("aria-current")).toBe("page");
     const lines = within(screen.getByRole("list", { name: "Sprints" })).getAllByRole("button");
     expect(lines.map((line) => line.textContent)).toEqual(["Sprint 17 sur 7", "Sprint 22 sur 7"]);
-    // A sprint's page comes with KO-904.
-    expect(lines[0]?.getAttribute("aria-disabled")).toBe("true");
+    // A sprint's line opens its board (KO-904).
+    expect(lines[0]?.getAttribute("aria-disabled")).toBeNull();
     const agents = within(screen.getByRole("list", { name: "Équipe" })).getByRole("button");
     expect(agents.textContent).toBe("smart_toyAgents2 au travail");
     // The Agents app comes with KO-909: until it is on, the line opens nothing.
     expect(agents.getAttribute("aria-disabled")).toBe("true");
     await user.click(sprints);
     expect(navigate).toHaveBeenCalledWith("/sprints");
+    await user.click(lines[1] as HTMLElement);
+    expect(navigate).toHaveBeenCalledWith("/sprint/2");
     await a11y(view.container);
   });
 

@@ -1,10 +1,25 @@
 import { defineApp, defineModule, z } from "@koklo/kit";
 import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "./src/db/tables.ts";
+import {
+  assignTicket,
+  blockTicket,
+  moveTicketOperation,
+  readSprint,
+  unblockTicket,
+} from "./src/operations/board.ts";
 import { createTickets, proposeBreakdown, readBreakdown } from "./src/operations/breakdown.ts";
 import { readOverview } from "./src/operations/overview.ts";
 import { readSprints, searchTicketsOperation } from "./src/operations/sprints.ts";
 import { privacy } from "./src/privacy.ts";
 
+export {
+  BLOCKED_REASON_MAX,
+  changedPlaces,
+  columnOf,
+  type Destination,
+  moveTicket,
+  type PlacedTicket,
+} from "./src/domain/board.ts";
 export {
   breakDown,
   chunkFeatures,
@@ -29,6 +44,7 @@ export {
   ticketKey,
 } from "./src/domain/tickets.ts";
 export { ticketsMessages } from "./src/messages.ts";
+export type { BoardTicketRead, SprintRead } from "./src/operations/board.ts";
 export type { BreakdownRead } from "./src/operations/breakdown.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
 export type { SearchRead, SprintsRead } from "./src/operations/sprints.ts";
@@ -69,9 +85,15 @@ export const tickets = defineModule({
     createTickets,
     readSprints,
     searchTicketsOperation,
+    readSprint,
+    moveTicketOperation,
+    assignTicket,
+    blockTicket,
+    unblockTicket,
   ],
   events: {
-    // A breakdown was proposed, or the version's tickets were created (KO-902): the open windows read again.
+    // A breakdown was proposed, the version's tickets were created (KO-902), or a ticket was moved, given, flagged or
+    // cleared (KO-904): the open windows read again.
     "tickets.changed": z.object({ version: z.string(), tickets: z.number().int() }),
   },
   tables: [ticketsBreakdowns, ticketsSprints, ticketsTickets],
@@ -90,6 +112,8 @@ export const tickets = defineModule({
         { path: "/", load: screen },
         { path: "/sprints", load: screen },
         { path: "/breakdown", load: screen },
+        // A sprint's board, in columns or as a list (KO-904).
+        { path: "/sprint/$sprint", load: screen },
       ],
       start: "/",
       // The version, its sprints and the team's agents are content the screen gives.
