@@ -65,25 +65,25 @@ describe("the Architecture deliverable's operations (KO-1310)", () => {
     expect(
       overview.sections.map((section: Json) => [section.id, section.kind, section.items]),
     ).toEqual([
-      ["schema", "diagram", 10],
-      ["components", "list", 10],
-      ["decisions", "list", 7],
+      ["schema", "diagram", 11],
+      ["components", "list", 11],
+      ["decisions", "list", 4],
       ["flows", "list", 3],
       ["summary", "summary", 0],
     ]);
     expect(overview.measures).toEqual(
       expect.arrayContaining([
-        { unit: "component", count: 10 },
-        { unit: "decision", count: 7 },
+        { unit: "component", count: 11 },
+        { unit: "decision", count: 4 },
         { unit: "flow", count: 3 },
       ]),
     );
     const groups = await w.call("groups", { section: "components" });
     expect(groups.groups.map((group: Json) => [group.id, group.title, group.count])).toEqual([
-      ["utilisateurs", "Utilisateurs", 2],
+      ["utilisateurs", "Utilisateurs", 3],
       ["applications", "Applications", 2],
       ["services", "Services", 2],
-      ["donnees", "Données et externes", 4],
+      ["donnees", "Données et services externes", 4],
     ]);
   });
 
@@ -93,15 +93,18 @@ describe("the Architecture deliverable's operations (KO-1310)", () => {
     const api = await w.call("item", { section: "components", id: "api" });
     expect(api.sheet.rows).toEqual([
       { label: "architecture.sheet.layer", value: "Services" },
-      { label: "architecture.sheet.role", value: "Les règles de réservation, un contrat typé" },
+      {
+        label: "architecture.sheet.role",
+        value: SALON_COMPONENTS.find((component) => component.id === "api")?.role,
+      },
       { label: "architecture.sheet.technology", value: "Hono + oRPC" },
     ]);
     expect(api.sheet.table).toMatchObject({
       title: "architecture.sheet.links",
       rows: [
-        ["→ base", "Lit et écrit", "architecture.mode.sync"],
-        ["→ stripe", "Crée le paiement de l’acompte", "architecture.mode.sync"],
-        ["→ taches", "Planifie le rappel", "architecture.mode.async"],
+        ["→ stripe", "crée, rembourse", "architecture.mode.sync"],
+        ["→ base", "SQL", "architecture.mode.sync"],
+        ["→ taches", "planifie", "architecture.mode.async"],
       ],
     });
     const listed = await w.call("items", { section: "components", group: "services" });
@@ -122,8 +125,8 @@ describe("the Architecture deliverable's operations (KO-1310)", () => {
         decision: "Une sauvegarde de la base chaque nuit, gardée 30 jours.",
       },
     });
-    expect(created.item.id).toBe("ADR-008");
-    const adr = await w.call("item", { section: "decisions", id: "ADR-008" });
+    expect(created.item.id).toBe("ADR-005");
+    const adr = await w.call("item", { section: "decisions", id: "ADR-005" });
     expect(adr.sheet.rows).toEqual([
       { label: "architecture.sheet.status", value: "architecture.status.proposed" },
       {
@@ -138,7 +141,7 @@ describe("the Architecture deliverable's operations (KO-1310)", () => {
     const listed = await w.call("items", { section: "decisions" });
     expect(listed.items[0]).toMatchObject({
       id: "ADR-001",
-      title: "Une API typée dont le contrat est généré",
+      title: "Une seule API typée pour le site et l’espace du salon",
       cells: ["architecture.status.accepted"],
     });
   });
@@ -150,20 +153,21 @@ describe("the Architecture deliverable's operations (KO-1310)", () => {
     expect(flow.sheet.rows).toEqual([
       {
         label: "architecture.sheet.description",
-        value: "La veille à 18 h, chaque cliente reçoit son rappel.",
+        value: "La veille à 18 h, chaque cliente reçoit son rappel avec le lien d’annulation.",
       },
-      { label: "architecture.sheet.participants", value: "taches, base, sms, clientes" },
+      { label: "architecture.sheet.participants", value: "taches, base, brevo, cliente" },
     ]);
     expect(flow.sheet.table.rows).toEqual([
-      ["1", "taches", "→ base", "Lit les rendez-vous du lendemain", "architecture.mode.sync"],
-      ["2", "taches", "→ sms", "Envoie le SMS", "architecture.mode.async"],
-      ["3", "sms", "→ clientes", "Reçoit le rappel", "architecture.mode.async"],
+      ["1", "taches", "→ base", "Rendez-vous de demain, non annulés", "architecture.mode.sync"],
+      ["2", "taches", "→ brevo", "Envoie le SMS", "architecture.mode.async"],
+      ["3", "brevo", "→ cliente", "SMS avec le lien d’annulation", "architecture.mode.async"],
+      ["4", "taches", "→ base", "Note le rappel envoyé", "architecture.mode.sync"],
     ]);
     const listed = await w.call("items", { section: "flows" });
     expect(listed.items.map((row: Json) => [row.id, row.cells])).toEqual([
       ["annuler", ["5"]],
-      ["rappel", ["3"]],
-      ["reserver", ["6"]],
+      ["rappel", ["4"]],
+      ["reserver", ["13"]],
     ]);
   });
 
@@ -186,8 +190,8 @@ describe("the Architecture deliverable's operations (KO-1310)", () => {
         data: {
           title: "Payer en boutique",
           steps: [
-            { from: "equipe", to: "salon", label: "Encaisse" },
-            { from: "salon", to: "caisse", label: "Imprime le ticket" },
+            { from: "gerante", to: "espace", label: "Encaisse" },
+            { from: "espace", to: "caisse", label: "Imprime le ticket" },
           ],
         },
       }),
@@ -211,19 +215,28 @@ describe("the Architecture deliverable's operations (KO-1310)", () => {
     expect(
       schema.layers.map((layer: Json) => [layer.title, layer.components.map((c: Json) => c.id)]),
     ).toEqual([
-      ["Utilisateurs", ["clientes", "equipe"]],
-      ["Applications", ["reservation", "salon"]],
+      ["Utilisateurs", ["cliente", "employee", "gerante"]],
+      ["Applications", ["espace", "site"]],
       ["Services", ["api", "taches"]],
-      ["Données et externes", ["base", "serveur", "sms", "stripe"]],
+      ["Données et services externes", ["base", "brevo", "sauvegardes", "stripe"]],
     ]);
     expect(schema.ungrouped).toEqual([
-      { id: "surveillance", title: "Surveillance", role: "", technology: "Uptime Kuma" },
+      {
+        id: "surveillance",
+        title: "Surveillance",
+        kind: "service",
+        role: "",
+        technology: "Uptime Kuma",
+        owns: [],
+        serves: [],
+        decisions: [],
+      },
     ]);
     expect(schema.links).toContainEqual({
       from: "taches",
-      to: "sms",
-      label: "Envoie le rappel",
-      async: true,
+      to: "brevo",
+      label: "SMS la veille",
+      async: false,
       known: true,
     });
     expect(schema.issues).toEqual({
@@ -238,13 +251,17 @@ describe("the Architecture deliverable's operations (KO-1310)", () => {
     });
 
     // The SMS service removed: the flows and the link that name it are flagged, never broken.
-    const sms = await w.call("item", { section: "components", id: "sms" });
-    await w.call("deleteItem", { section: "components", id: "sms", baseVersion: sms.item.version });
+    const sms = await w.call("item", { section: "components", id: "brevo" });
+    await w.call("deleteItem", {
+      section: "components",
+      id: "brevo",
+      baseVersion: sms.item.version,
+    });
     const after = await w.call("schema");
-    expect(after.issues.unknownLinks).toEqual([{ from: "taches", to: "sms" }]);
+    expect(after.issues.unknownLinks).toEqual([{ from: "taches", to: "brevo" }]);
     expect(after.issues.unknownSteps).toEqual([
-      { flow: "rappel", step: 2, component: "sms" },
-      { flow: "rappel", step: 3, component: "sms" },
+      { flow: "rappel", step: 2, component: "brevo" },
+      { flow: "rappel", step: 3, component: "brevo" },
     ]);
   });
 

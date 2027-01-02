@@ -77,7 +77,7 @@ function salonAnswer(extraFlowStep?: Json) {
         })),
       },
       decisions: {
-        items: SALON_DECISIONS.filter((decision) => decision.id !== "ADR-006").map((decision) => ({
+        items: SALON_DECISIONS.map((decision) => ({
           ...plain(decision),
           why: "Un choix tranché de la stack.",
         })),
@@ -181,14 +181,12 @@ describe("architecture.propose (KO-1310)", () => {
     const out = await perform("propose");
     expect(out.run.state).toBe("done");
     const kinds = (kind: string) => rows.filter((item) => item.kind === kind);
-    expect(kinds("architecture.component")).toHaveLength(10);
+    expect(kinds("architecture.component")).toHaveLength(11);
     expect(kinds("architecture.adr").map((item) => item.key)).toEqual([
       "ADR-001",
       "ADR-002",
       "ADR-003",
       "ADR-004",
-      "ADR-005",
-      "ADR-007",
     ]);
     expect(
       kinds("architecture.flow")
@@ -199,13 +197,13 @@ describe("architecture.propose (KO-1310)", () => {
     expect(api).toMatchObject({ group: "services", technology: "Hono + oRPC" });
     // A synchronous link keeps no `async`, an asynchronous one says it.
     expect(api?.links).toEqual([
-      { to: "base", label: "Lit et écrit" },
-      { to: "stripe", label: "Crée le paiement de l’acompte" },
-      { to: "taches", label: "Planifie le rappel", async: true },
+      { to: "stripe", label: "crée, rembourse" },
+      { to: "base", label: "SQL" },
+      { to: "taches", label: "planifie", async: true },
     ]);
     // The people of the Utilisateurs layer have no technology.
     expect(
-      kinds("architecture.component").find((item) => item.key === "clientes")?.data.technology,
+      kinds("architecture.component").find((item) => item.key === "cliente")?.data.technology,
     ).toBeUndefined();
     expect(
       rows
@@ -219,7 +217,7 @@ describe("architecture.propose (KO-1310)", () => {
       "services",
       "donnees",
     ]);
-    expect(await perform("overview")).toMatchObject({ items: 19, toReview: 19 });
+    expect(await perform("overview")).toMatchObject({ items: 18, toReview: 18 });
     expect(out.run.leftOut.map((entry: Json) => entry.title)).toContain("SMS");
   });
 
@@ -234,6 +232,6 @@ describe("architecture.propose (KO-1310)", () => {
         .map((item) => item.key)
         .sort(),
     ).toEqual(["rappel", "reserver"]);
-    expect(out.run.leftOut.map((entry: Json) => entry.title)).toContain("Annulation");
+    expect(out.run.leftOut.map((entry: Json) => entry.title)).toContain("Annuler un rendez-vous");
   });
 });

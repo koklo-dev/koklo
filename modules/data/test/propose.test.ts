@@ -201,11 +201,13 @@ describe("data.propose (KO-1305)", () => {
             ...table,
             why: "Pour la réservation.",
             sources: [],
-            fields: table.fields.map((field) => ({
+            // Koklo writes no list of values: an enum of the demo is proposed as text.
+            fields: table.fields.map(({ values: _values, ...field }: Json) => ({
               note: "",
               reference: "",
               primary: false,
               ...field,
+              ...(field.type === "enum" ? { type: "text" } : {}),
             })),
           })),
         },
@@ -214,16 +216,18 @@ describe("data.propose (KO-1305)", () => {
       leftOut: [],
     };
     const { perform } = setup(answer);
-    const out = await perform("propose");
+    // The 12 tables are more than "L'essentiel" holds: the whole model is asked.
+    const out = await perform("propose", { depth: "complete" });
     expect(out.items.map((item: Json) => item.id).sort()).toEqual(
-      ["acomptes", "clientes", "creneaux", "employees", "prestations", "rendez_vous"].sort(),
+      SALON_TABLES.map((table) => table.id).sort(),
     );
-    expect(out.groups).toBe(4);
+    expect(out.groups).toBe(5);
     const diagram = await perform("diagram");
     expect(diagram.domains.map((domain: Json) => domain.title)).toEqual([
-      "Réservations",
       "Clientes",
+      "Réservations",
       "Salon",
+      "Messages",
       "Paiements",
     ]);
   });

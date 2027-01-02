@@ -1,6 +1,6 @@
 import type { DeliverableItemPage, DeliverableOverview } from "@koklo/kit";
 import type { DeliverableCellKind } from "@koklo/ui";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 /**
  * How a module draws its deliverable in `DeliverableWindow` (KO-1303): the words and icons of its sections, the columns
@@ -72,6 +72,57 @@ export interface DeliverableSectionView {
    * KO-1309). Not on the YAML view.
    */
   readonly itemDetail?: ComponentType<DeliverableItemDetailProps>;
+  /**
+   * The section's page is a drawing that fills the window (boards DaDonnees, DaArchi): no head, no margin, its own
+   * line of tools. For a `diagram`, and for the items of a list drawn by `itemPage`.
+   */
+  readonly canvas?: boolean;
+  /**
+   * The section whose groups the sidebar lists under this one while it is open (Data's `Vue d’ensemble` lists the
+   * domains of `tables`): choosing one opens this section on that group.
+   */
+  readonly groupsFrom?: string;
+  /** A flat list whose items the sidebar lists under it while it is open (Architecture's flows). */
+  readonly listItems?: boolean;
+  /**
+   * Draws an item's page in place of the sheet (a flow as a sequence, a decision as a page, boards DaArchiFlux and
+   * DaArchiDecision). Its own `Fiche` and `YAML`.
+   */
+  readonly itemPage?: ComponentType<DeliverableItemPageProps>;
+}
+
+/** Where a drawn section or item page is, and how it moves (`?view=yaml` is the sheet's YAML tab). */
+export interface DeliverablePlace {
+  /** The group the section is open on (a domain of the diagram). */
+  readonly group: string | undefined;
+  /** The item selected (its sheet is open beside the drawing). */
+  readonly item: string | undefined;
+  readonly yaml: boolean;
+}
+
+/** Moves within the section: `null` closes what it names (`{ item: null }` closes the sheet). */
+export type DeliverableGo = (
+  next: { readonly group?: string | null; readonly item?: string | null; readonly yaml?: boolean },
+  options?: { readonly replace?: boolean },
+) => void;
+
+/** What an item page drawn by the module receives (`DeliverableSectionView.itemPage`). */
+export interface DeliverableItemPageProps {
+  readonly module: string;
+  readonly section: DeliverableSectionView;
+  /** The item's page as `<module>.item` gave it (its data and its exact file). */
+  readonly item: DeliverableItemPage;
+  readonly t: DeliverableTranslate;
+  readonly place: DeliverablePlace;
+  readonly go: DeliverableGo;
+  call<Output = unknown>(operation: string, input?: Record<string, unknown>): Promise<Output>;
+  openItem(section: string, group: string | null, id: string): void;
+  openSection(section: string): void;
+  /** Opens another app at a path (the Data app on a table, from a component's sheet). */
+  openApp(app: string, path?: string): void;
+  hasApp(app: string): boolean;
+  /** The window's status and actions, as for a drawn section (`DeliverableKindProps.actions`). */
+  readonly actions?: ReactNode;
 }
 
 /** What an item's detail receives (`DeliverableSectionView.itemDetail`). */
@@ -118,6 +169,17 @@ export interface DeliverableKindProps {
   openItem(section: string, group: string | null, id: string): void;
   /** Opens another section. */
   openSection(section: string): void;
+  /** Where the section is (the group it is open on, the item selected). */
+  readonly place: DeliverablePlace;
+  readonly go: DeliverableGo;
+  /** Opens another app at a path (the Architecture app on a component, from a table's sheet). */
+  openApp(app: string, path?: string): void;
+  hasApp(app: string): boolean;
+  /**
+   * The window's status and actions (`Figé le…`, `Figer pour v0.1.0`) for a drawn section, which has no header: the
+   * drawing shows them in its tools.
+   */
+  readonly actions?: ReactNode;
 }
 
 /**

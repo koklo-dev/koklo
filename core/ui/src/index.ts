@@ -108,6 +108,30 @@ export {
   DeliverableSummaryPoints,
 } from "./deliverable/summary.tsx";
 export {
+  DIAGRAM_ZOOM_STEPS,
+  type DiagramBox,
+  DiagramCanvas,
+  type DiagramCanvasLabels,
+  type DiagramCanvasProps,
+  type DiagramMiniItem,
+  fitScale,
+  nextZoom,
+} from "./diagram/canvas.tsx";
+export {
+  type DiagramLine,
+  DiagramLines,
+  type DiagramPoint,
+  DiagramTag,
+  type DiagramTagProps,
+} from "./diagram/lines.tsx";
+export {
+  DiagramFile,
+  type DiagramFileProps,
+  DiagramPanel,
+  DiagramPanelPart,
+  type DiagramPanelProps,
+} from "./diagram/panel.tsx";
+export {
   hasWebFont,
   loadWebFonts,
   useWebFonts,

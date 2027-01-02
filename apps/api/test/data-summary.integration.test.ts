@@ -112,11 +112,24 @@ function instance() {
 
 type Api = ReturnType<typeof instance>;
 
-const ORDER = ["clientes", "employees", "prestations", "creneaux", "rendez_vous", "acomptes"];
+const ORDER = [
+  "clientes",
+  "consentements",
+  "categories",
+  "prestations",
+  "employees",
+  "horaires",
+  "creneaux",
+  "fermetures",
+  "rendez_vous",
+  "rappels_sms",
+  "acomptes",
+  "remboursements",
+];
 
 /** The salon's 6 tables in 4 domains, written by hand (nothing to review). */
 async function salon({ ok }: Api) {
-  for (const title of ["Réservations", "Clientes", "Salon", "Paiements"]) {
+  for (const title of ["Clientes", "Réservations", "Salon", "Messages", "Paiements"]) {
     await ok("data.createGroup", { section: "tables", title });
   }
   for (const id of ORDER) {
@@ -178,8 +191,8 @@ describe("Marie's summary of the Data (KO-1307)", () => {
       lead: "Ce que le site garde sur vos clientes, et ce qu’il ne garde pas.",
       byKoklo: true,
       measures: [
-        { unit: "table", count: 6 },
-        { unit: "field", count: 31 },
+        { unit: "table", count: 12 },
+        { unit: "field", count: 63 },
       ],
     });
     expect(hers.summary.frozenAt).toEqual(expect.any(String));

@@ -1657,12 +1657,12 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
    * groups of v0.1.0, four validated, one left (KO-507).
    */
   /** FinDonnees: the Data's diagram, 6 tables in 4 domains and their links (KO-1304). */
-  dataDiagramme: deliverable("data", "/diagram", "Diagramme", {
-    shows: (window) => window.getByRole("table", { name: "Liens entre les tables" }).waitFor(),
+  dataDiagramme: deliverable("data", "/diagram", "Vue d’ensemble", {
+    shows: (window) => window.getByRole("button", { name: /^rendez_vous / }).waitFor(),
   }),
   /** FinDonneesTables: the tables by domain (KO-1303, KO-1304). */
   dataTables: deliverable("data", "/tables", "Tables", { shows: rowsDrawn }),
-  /** FinDonneesGroupe: the domain Réservations and its two tables. */
+  /** FinDonneesGroupe: the domain Réservations and its three tables. */
   dataGroupe: deliverable("data", "/tables/reservations", "Réservations", { shows: rowsDrawn }),
   /** FinDonneesTable: the sheet of `rendez_vous`, its fields. */
   dataTable: deliverable("data", "/tables/reservations/rendez_vous", "Rendez-vous", {
@@ -1695,9 +1695,9 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   technicalSms: deliverable("technical", "/stack/externes/sms", "SMS", {
     shows: (window) => window.getByRole("definition").first().waitFor(),
   }),
-  /** The Architecture (KO-1310) has no board (KO-1252): its pages for the dark and phone checks. */
+  /** The Architecture (KO-1310): the schema, a list, a decision and a flow (boards DaArchi*), for the dark and phone checks. */
   architectureSchema: deliverable("architecture", "/schema", "Schéma", {
-    shows: (window) => window.getByRole("table").first().waitFor(),
+    shows: (window) => window.getByRole("button", { name: /^API\W+Service$/ }).waitFor(),
   }),
   architectureComposants: deliverable("architecture", "/components", "Composants", {
     shows: rowsDrawn,
@@ -1705,13 +1705,9 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   architectureDecision: deliverable(
     "architecture",
     "/decisions/-/ADR-001",
-    "Une API typée dont le contrat est généré",
+    "Une seule API typée pour le site et l’espace du salon",
   ),
-  architectureFlux: deliverable(
-    "architecture",
-    "/flows/-/reserver",
-    "Réserver un créneau avec acompte",
-  ),
+  architectureFlux: deliverable("architecture", "/flows/-/reserver", "Réserver un créneau"),
   /** FinMarieDonnees: her Data, in plain words (KO-1307); the dark twin for the dark check. */
   "client-data": clientDeliverable("Vos données"),
   "client-data-dark": clientDeliverable("Vos données", { theme: "dark" }),

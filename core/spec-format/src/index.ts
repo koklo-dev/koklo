@@ -22,6 +22,7 @@ export {
   summaryFormat,
 } from "./deliverable.ts";
 export {
+  ARCHITECTURE_COMPONENT_KINDS,
   type ArchitectureAdr,
   ArchitectureAdrSchema,
   type ArchitectureComponent,

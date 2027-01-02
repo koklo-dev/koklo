@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SALON_DOMAINS, SALON_SAMPLES, SALON_TABLES } from "../src/demo/salon.ts";
 import { fieldsFor } from "../src/domain/fields-for.ts";
 import {
+  cardinalityEnds,
   linkedTables,
   linksOf,
   missingSampleTables,
@@ -13,10 +14,10 @@ import {
 const ids = SALON_TABLES.map((table) => table.id);
 const rendezVous = SALON_TABLES.find((table) => table.id === "rendez_vous")!;
 
-describe("the salon's data model (boards FinDonnees*)", () => {
-  it("holds 6 tables and 31 fields in 4 domains, and 3 sample sets", () => {
-    expect(SALON_TABLES).toHaveLength(6);
-    expect(SALON_TABLES.reduce((sum, table) => sum + table.fields.length, 0)).toBe(31);
+describe("the salon's data model (boards DaDonnees*)", () => {
+  it("holds 12 tables and 63 fields in 5 domains, and 3 sample sets", () => {
+    expect(SALON_TABLES).toHaveLength(12);
+    expect(SALON_TABLES.reduce((sum, table) => sum + table.fields.length, 0)).toBe(63);
     expect(new Set(SALON_TABLES.map((table) => table.group))).toEqual(
       new Set(SALON_DOMAINS.map((domain) => domain.id)),
     );
@@ -52,19 +53,55 @@ describe("referenceIssues (the old rule 4 of the spec format)", () => {
 describe("linksOf and linkedTables", () => {
   it("gives each relation with its cardinality, optional when its field may stay empty", () => {
     const links = linksOf(SALON_TABLES);
-    expect(links).toHaveLength(6);
+    expect(links).toHaveLength(13);
     expect(links.filter((link) => link.from === "rendez_vous")).toEqual([
-      { from: "rendez_vous", to: "clientes", cardinality: "n-1", optional: false },
-      { from: "rendez_vous", to: "creneaux", cardinality: "n-1", optional: false },
-      { from: "rendez_vous", to: "prestations", cardinality: "n-1", optional: false },
-      { from: "rendez_vous", to: "employees", cardinality: "n-1", optional: true },
+      {
+        from: "rendez_vous",
+        field: "cliente_id",
+        to: "clientes",
+        cardinality: "n-1",
+        optional: false,
+      },
+      {
+        from: "rendez_vous",
+        field: "creneau_id",
+        to: "creneaux",
+        cardinality: "1-1",
+        optional: false,
+      },
+      {
+        from: "rendez_vous",
+        field: "prestation_id",
+        to: "prestations",
+        cardinality: "n-1",
+        optional: false,
+      },
+      {
+        from: "rendez_vous",
+        field: "employee_id",
+        to: "employees",
+        cardinality: "n-1",
+        optional: true,
+      },
     ]);
     expect(links).toContainEqual({
       from: "acomptes",
+      field: "rendez_vous_id",
       to: "rendez_vous",
       cardinality: "1-1",
       optional: false,
     });
+    // A many to many no field holds: who does which service.
+    expect(links).toContainEqual({
+      from: "employees",
+      field: null,
+      to: "prestations",
+      cardinality: "n-n",
+      optional: false,
+    });
+    expect(cardinalityEnds({ cardinality: "n-1", optional: true })).toEqual(["n", "0..1"]);
+    expect(cardinalityEnds({ cardinality: "1-0..1", optional: false })).toEqual(["1", "0..1"]);
+    expect(cardinalityEnds({ cardinality: "n-n", optional: false })).toEqual(["n", "n"]);
     expect(linkedTables(rendezVous)).toEqual(["clientes", "creneaux", "prestations", "employees"]);
   });
 
@@ -77,7 +114,7 @@ describe("linksOf and linkedTables", () => {
       { id: "clientes", relations: [{ target: "gone", cardinality: "n-1" }] },
     ];
     expect(linksOf(tables)).toEqual([
-      { from: "avis", to: "clientes", cardinality: "n-1", optional: true },
+      { from: "avis", field: "cliente_id", to: "clientes", cardinality: "n-1", optional: true },
     ]);
   });
 });
@@ -138,6 +175,7 @@ describe("fieldsFor", () => {
     expect(
       picked.tables.map((table) => [table.id, table.fields.map((field) => field.name)]),
     ).toEqual([
+      ["clientes", ["email"]],
       [
         "rendez_vous",
         [
@@ -147,18 +185,18 @@ describe("fieldsFor", () => {
           "prestation_id",
           "employee_id",
           "statut",
+          "lien_annulation",
           "rappel_envoye_le",
           "cree_le",
         ],
       ],
-      ["clientes", ["email"]],
       ["employees", ["actif"]],
     ]);
-    expect(picked.tables[1]?.fields[0]).toEqual({
+    expect(picked.tables[0]?.fields[0]).toEqual({
       name: "email",
       type: "text",
       required: false,
-      note: "Sensible",
+      note: "Facultatif",
       reference: null,
       personal: true,
     });
@@ -168,7 +206,7 @@ describe("fieldsFor", () => {
       {
         name: "Rendez vous",
         table: "rendez_vous",
-        fields: picked.tables[0]?.fields.map((field) => field.name),
+        fields: picked.tables[1]?.fields.map((field) => field.name),
       },
       { name: "clientes.email", table: "clientes", fields: ["email"] },
       { name: "actif", table: "employees", fields: ["actif"] },

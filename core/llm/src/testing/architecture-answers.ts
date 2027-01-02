@@ -19,13 +19,19 @@ const LAYERS = [
   { id: "services", title: "Services", description: "Ce qui travaille derrière" },
   {
     id: "donnees",
-    title: "Données et externes",
+    title: "Données et services externes",
     description: "Où tout est rangé, et ce qui vient d’ailleurs",
   },
 ];
 
 type Link = { to: string; label: string; async: boolean };
 const link = (to: string, label: string, async = false): Link => ({ to, label, async });
+
+// What each component is, so the schema draws the people, the database and the outside services as such.
+const kindOf = (id: string, group: string) =>
+  ({ utilisateurs: "person", applications: "app" })[group] ??
+  { taches: "queue", base: "store" }[id] ??
+  (group === "donnees" ? "ext" : "service");
 
 const component = (
   id: string,
@@ -35,8 +41,7 @@ const component = (
   technology: string,
   links: Link[],
   why: string,
-) => ({ id, group, why, title, role, technology, links });
-
+) => ({ id, group, why, title, kind: kindOf(id, group), role, technology, links });
 const COMPONENTS = [
   component(
     "clientes",
@@ -262,6 +267,8 @@ export function architectureAnswer(system: string, text = ""): Record<string, un
       id: `ADR-${String(index + 1).padStart(3, "0")}`,
       why: `Le choix tranché « ${role} » de la stack.`,
       status: "accepted",
+      alternatives: [],
+      plain: "",
       ...known,
     };
   });

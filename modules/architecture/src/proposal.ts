@@ -1,7 +1,7 @@
 import type { DeliverableProposalDefinition, OperationContext } from "@koklo/kit";
 import { architectureInstructions } from "./agent/instructions.ts";
 import { architectureRuns } from "./db/tables.ts";
-import { ADR_STATUSES } from "./domain/architecture.ts";
+import { ADR_STATUSES, COMPONENT_KINDS } from "./domain/architecture.ts";
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
@@ -151,6 +151,12 @@ const LINK_SCHEMA = {
   required: ["to", "label", "async"],
   additionalProperties: false,
 };
+const ALTERNATIVE_SCHEMA = {
+  type: "object",
+  properties: { option: { type: "string" }, reason: { type: "string" } },
+  required: ["option", "reason"],
+  additionalProperties: false,
+};
 const STEP_SCHEMA = {
   type: "object",
   properties: {
@@ -184,11 +190,13 @@ export const architectureProposal: DeliverableProposalDefinition = {
     "architecture.component": {
       properties: {
         title: { type: "string" },
+        // What it is, so the schema draws a person, a database or an outside service as such.
+        kind: { type: "string", enum: [...COMPONENT_KINDS] },
         role: { type: "string" },
         technology: { type: "string" },
         links: { type: "array", items: LINK_SCHEMA },
       },
-      required: ["title", "role", "technology", "links"],
+      required: ["title", "kind", "role", "technology", "links"],
       // An empty technology or label is left out before the checks.
       read: ({ technology, links, ...rest }) => ({
         ...rest,
@@ -207,8 +215,24 @@ export const architectureProposal: DeliverableProposalDefinition = {
         context: { type: "string" },
         decision: { type: "string" },
         consequences: { type: "string" },
+        alternatives: { type: "array", items: ALTERNATIVE_SCHEMA },
+        plain: { type: "string" },
       },
-      required: ["title", "status", "context", "decision", "consequences"],
+      required: ["title", "status", "context", "decision", "consequences", "alternatives", "plain"],
+      // An empty list of options set aside or an empty plain sentence is left out.
+      read: ({ alternatives, plain, ...rest }) => {
+        const options = (Array.isArray(alternatives) ? alternatives : [])
+          .map((item: Record<string, unknown>) => ({
+            option: text(item?.option),
+            reason: text(item?.reason),
+          }))
+          .filter((item) => item.option !== "");
+        return {
+          ...rest,
+          ...(options.length > 0 ? { alternatives: options } : {}),
+          ...(text(plain) ? { plain: text(plain) } : {}),
+        };
+      },
     },
     "architecture.flow": {
       properties: {

@@ -1,5 +1,7 @@
 import { defineDeliverableView } from "@koklo/shell";
-import { ComponentChecks, FlowSequence } from "./details.tsx";
+import { DecisionPage } from "./decision-page.tsx";
+import { ComponentChecks } from "./details.tsx";
+import { FlowPage } from "./flow-page.tsx";
 
 /**
  * How the Architecture app draws its deliverable in the engine's window (KO-1310, no board yet: KO-1252): the sections'
@@ -29,6 +31,8 @@ export const architectureView = defineDeliverableView({
       icon: "schema",
       title: "architecture.section.schema",
       lead: "architecture.lead.schema",
+      // The four layers drawn whole (board DaArchi); a component's sheet opens beside it.
+      canvas: true,
     },
     {
       id: "components",
@@ -54,6 +58,9 @@ export const architectureView = defineDeliverableView({
         { label: "architecture.column.decision", value: "title", kind: "name" },
         { label: "architecture.column.status", value: 0, width: "140px" },
       ],
+      // The decision's own page (board DaArchiDecision).
+      itemPage: DecisionPage,
+      listItems: true,
     },
     {
       id: "flows",
@@ -71,8 +78,10 @@ export const architectureView = defineDeliverableView({
           width: "110px",
         },
       ],
-      // The flow drawn as a sequence, and a step to a component that does not exist.
-      itemDetail: FlowSequence,
+      // The flow drawn as a sequence with its sheet beside it (boards DaArchiFlux, DaArchiFluxYaml).
+      itemPage: FlowPage,
+      listItems: true,
+      canvas: true,
     },
     // `Résumé pour le client` (KO-1307): the window draws it (Koklo's summary, edited by the team).
     {

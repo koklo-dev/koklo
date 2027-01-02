@@ -8,7 +8,12 @@ import { type ModuleHost, ModuleHostProvider } from "../module-host.tsx";
 import { deliverablePath, readDeliverableAddress } from "./address.ts";
 import { DeliverableWindow } from "./deliverable-window.tsx";
 import { useDeliverableTranslate } from "./use-translate.ts";
-import { type DeliverableKindProps, defineDeliverableView, deliverableTranslate } from "./view.ts";
+import {
+  type DeliverableItemPageProps,
+  type DeliverableKindProps,
+  defineDeliverableView,
+  deliverableTranslate,
+} from "./view.ts";
 
 const openApp = vi.fn();
 const openPanel = vi.fn();
@@ -897,5 +902,102 @@ describe("what the window offers to freeze (KO-1306)", () => {
     });
     await refused.user.click(await screen.findByRole("button", { name: "Figer pour v0.1.0" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Koklo écrit encore Données.");
+  });
+});
+
+/** A drawing that says where it is and moves within its section (boards DaDonnees, DaDonneesDomaine). */
+function Drawing({ place, go, actions }: DeliverableKindProps) {
+  return (
+    <div>
+      <p>{`group ${place.group ?? "none"} · item ${place.item ?? "none"} · ${place.yaml ? "yaml" : "sheet"}`}</p>
+      <button type="button" onClick={() => go({ item: "rendez_vous" })}>
+        select
+      </button>
+      <button type="button" onClick={() => go({ yaml: true }, { replace: true })}>
+        yaml
+      </button>
+      <button type="button" onClick={() => go({ group: "reservations", item: null })}>
+        domain
+      </button>
+      <button type="button" onClick={() => go({ item: null })}>
+        close
+      </button>
+      <div data-testid="actions">{actions}</div>
+    </div>
+  );
+}
+
+/** An item's page the module draws itself (a decision, a flow). */
+function Drawn({ item }: DeliverableItemPageProps) {
+  return <h2>{`drawn ${item.item.id}`}</h2>;
+}
+
+const drawnView = defineDeliverableView({
+  ...view,
+  sections: view.sections.map((section) =>
+    section.id === "diagram"
+      ? { ...section, canvas: true, groupsFrom: "tables" }
+      : section.id === "samples"
+        ? { ...section, listItems: true, itemPage: Drawn }
+        : section,
+  ),
+});
+
+function DrawnWindow({ start }: { start: string }) {
+  const [path, setPath] = useState(start);
+  at = path;
+  return (
+    <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
+      <DeliverableWindow
+        appKey="data"
+        path={path}
+        params={{}}
+        navigate={setPath}
+        view={drawnView}
+        t={t}
+        kinds={{ diagram: Drawing }}
+      />
+    </FormatProvider>
+  );
+}
+
+describe("a section the module draws whole (boards Da*)", () => {
+  it("fills the page, keeps its title for screen readers, and moves between domain, item and file", async () => {
+    made = host();
+    render(
+      <ModuleHostProvider host={made.module}>
+        <DrawnWindow start="/diagram" />
+      </ModuleHostProvider>,
+    );
+    expect(await screen.findByText("group none · item none · sheet")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Diagramme" }).className).toBe(
+      "ko-visually-hidden",
+    );
+    expect(screen.getByTestId("actions").textContent).toMatch(/Figé le/);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "select" }));
+    expect(at).toBe("/diagram/-/rendez_vous");
+    expect(await screen.findByText("group none · item rendez_vous · sheet")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "yaml" }));
+    expect(at).toBe("/diagram/-/rendez_vous?view=yaml");
+    await user.click(screen.getByRole("button", { name: "domain" }));
+    expect(at).toBe("/diagram/reservations");
+    expect(await screen.findByText("group reservations · item none · sheet")).toBeTruthy();
+    // The domains of the drawn section are under it in the sidebar.
+    const sidebar = screen.getByRole("list", { name: "Sections de Données" });
+    expect(within(sidebar).getByRole("button", { name: /Réservations/ })).toBeTruthy();
+  });
+
+  it("lists a section's items in the sidebar and opens the page the module draws for one", async () => {
+    made = host();
+    render(
+      <ModuleHostProvider host={made.module}>
+        <DrawnWindow start="/samples/-/demo" />
+      </ModuleHostProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "drawn demo" })).toBeTruthy();
+    const sidebar = screen.getByRole("list", { name: "Sections de Données" });
+    await userEvent.setup().click(within(sidebar).getByRole("button", { name: /Semaine chargée/ }));
+    expect(await screen.findByRole("heading", { name: "drawn charge" })).toBeTruthy();
   });
 });

@@ -1,65 +1,19 @@
-import type { DeliverableKindProps, DeliverableTranslate } from "@koklo/shell";
-import { Button, DeliverableNotices, EmptyState, Icon, SkeletonList } from "@koklo/ui";
-import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { type DeliverableKindProps, type DeliverableTranslate, WindowPane } from "@koklo/shell";
+import {
+  Button,
+  DeliverableNotices,
+  DiagramCanvas,
+  DiagramLines,
+  type DiagramMiniItem,
+  DiagramTag,
+  EmptyState,
+  Icon,
+  SkeletonList,
+} from "@koklo/ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ArchitectureSchema } from "../../operations/schema.ts";
-
-// Sober, as the sprint's rule says: neutral bands and boxes, the hierarchy in the text alone (the layer's name in the
-// violet accent), never a colour per layer.
-const BAND: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "minmax(140px, 200px) 1fr",
-  gap: 16,
-  alignItems: "start",
-  padding: "14px 16px",
-  border: "1px solid var(--ko-border)",
-  borderRadius: 18,
-  background: "var(--ko-raised)",
-  listStyle: "none",
-};
-const LAYER: CSSProperties = {
-  margin: 0,
-  fontSize: 15,
-  fontWeight: 600,
-  color: "var(--ko-koklo-text)",
-};
-const LAYER_LEAD: CSSProperties = { margin: "2px 0 0", fontSize: 13, color: "var(--ko-muted)" };
-const BOXES: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))",
-  gap: 10,
-  margin: 0,
-  padding: 0,
-};
-const BOX: CSSProperties = {
-  display: "grid",
-  gap: 2,
-  inlineSize: "100%",
-  minBlockSize: 56,
-  padding: "8px 12px",
-  border: "1px solid var(--ko-border-strong)",
-  borderRadius: 12,
-  background: "var(--ko-raised)",
-  color: "var(--ko-text)",
-  font: "inherit",
-  textAlign: "start",
-  cursor: "pointer",
-};
-const BOX_TITLE: CSSProperties = { fontSize: 14, fontWeight: 600 };
-const BOX_TECH: CSSProperties = {
-  fontFamily: "var(--ko-font-mono)",
-  fontSize: 12,
-  color: "var(--ko-muted)",
-};
-const EMPTY_LAYER: CSSProperties = { margin: 0, fontSize: 14, color: "var(--ko-muted)" };
-const LINKS_TITLE: CSSProperties = {
-  margin: "8px 0 0",
-  paddingInline: 4,
-  fontSize: 14,
-  fontWeight: 600,
-  color: "var(--ko-muted)",
-};
-const MONO: CSSProperties = { fontFamily: "var(--ko-font-mono)", fontSize: 14 };
-const MUTED: CSSProperties = { fontSize: 14, color: "var(--ko-muted)" };
+import { ComponentPanel } from "./component-panel.tsx";
+import { layoutSchema, type SchemaNode } from "./layout.ts";
 
 /** A short arrow, solid for a synchronous link, dotted for an asynchronous one; its meaning is written next to it. */
 export function Arrow({ async }: { readonly async: boolean }) {
@@ -123,16 +77,40 @@ export function useSchema(
   return { load, retry: read };
 }
 
+/** Every component of the schema, the bands' then those in no layer. */
+export const componentsOf = (schema: ArchitectureSchema) => [
+  ...schema.layers.flatMap((layer) => layer.components),
+  ...schema.ungrouped,
+];
+
 /**
- * The Schéma section (KO-1310): the layers top to bottom as sober bands (Utilisateurs, Applications, Services, Données
- * et externes), each component a neutral box that opens its page, then the links between the components with what
- * passes, asynchronous ones dotted, and what the checks found.
+ * The Schéma section, redone on boards DaArchi, DaArchiComposant and DaArchiYaml: the layers as bands top to bottom,
+ * each component a box in its band (a person rounded, something outside dashed), the links between them with what
+ * passes, asynchronous ones dashed. A click on a component selects it and opens its sheet and its YAML beside the
+ * schema.
  */
-export function ArchitectureSchemaView({ t, call, version, openItem }: DeliverableKindProps) {
+export function ArchitectureSchemaView({
+  t,
+  call,
+  version,
+  place,
+  go,
+  openItem,
+  openApp,
+  hasApp,
+  actions,
+}: DeliverableKindProps) {
   const { load, retry } = useSchema(call, version);
+  const [sheetHidden, setSheetHidden] = useState(false);
+  const [goTo, setGoTo] = useState("");
+  const schema = load.phase === "ready" ? load.schema : null;
+  const drawing = useMemo(
+    () => (schema ? layoutSchema(schema, { noLayer: t("architecture.schema.noLayer") }) : null),
+    [schema, t],
+  );
 
   if (load.phase === "loading") return <SkeletonList label={t("architecture.schema.loading")} />;
-  if (load.phase === "failed") {
+  if (load.phase === "failed" || !schema || !drawing) {
     return (
       <div role="alert" style={{ display: "grid", gap: 12, justifyItems: "start" }}>
         <p style={{ margin: 0 }}>{t("architecture.schema.failed")}</p>
@@ -140,7 +118,6 @@ export function ArchitectureSchemaView({ t, call, version, openItem }: Deliverab
       </div>
     );
   }
-  const { schema } = load;
   if (schema.components === 0) {
     return (
       <EmptyState
@@ -149,133 +126,214 @@ export function ArchitectureSchemaView({ t, call, version, openItem }: Deliverab
       />
     );
   }
-  const bands: Band[] = [
-    ...schema.layers.map((layer) => ({ ...layer, group: layer.id as string | null })),
-    ...(schema.ungrouped.length > 0
-      ? [
-          {
-            id: "-",
-            title: t("architecture.schema.noLayer"),
-            description: "",
-            components: schema.ungrouped,
-            group: null,
-          },
-        ]
-      : []),
-  ];
+  const components = componentsOf(schema);
+  const selected = place.item;
+  const selectedComponent = components.find((component) => component.id === selected);
+  const sheetOpen = Boolean(selectedComponent) && !sheetHidden;
+  const focus = drawing.nodes.find((node) => node.component.id === selected);
+  const select = (id: string) => {
+    setSheetHidden(false);
+    go({ item: id });
+  };
+  const people = components.filter((component) => component.kind === "person").length;
+  const minimap: DiagramMiniItem[] = drawing.nodes.map((node) => ({
+    id: node.component.id,
+    tone: node.component.id === selected ? "current" : "node",
+    x: node.x,
+    y: node.y,
+    w: node.w,
+    h: node.h,
+  }));
+  const notices = schemaNotices(t, schema);
+
   return (
-    <div style={{ display: "grid", gap: 16 }}>
-      <DeliverableNotices
-        label={t("architecture.check.title")}
-        notices={schemaNotices(t, schema)}
-      />
-      <SchemaBands bands={bands} t={t} openItem={openItem} />
-      <SchemaLinks schema={schema} t={t} />
+    <div className="ko-deliverable-canvas">
+      {notices.length > 0 ? (
+        <DeliverableNotices label={t("architecture.check.title")} notices={notices} />
+      ) : null}
+      <DiagramCanvas
+        width={drawing.width}
+        height={drawing.height}
+        focus={focus ? { x: focus.x, y: focus.y, w: focus.w, h: focus.h } : null}
+        minimap={minimap}
+        labels={{
+          canvas: t("architecture.schema.label"),
+          zoomIn: t("architecture.diagram.zoomIn"),
+          zoomOut: t("architecture.diagram.zoomOut"),
+          fit: t("architecture.diagram.fit"),
+          zoom: (percent) => t("architecture.diagram.zoom", { percent }),
+          minimap: t("architecture.diagram.minimap"),
+        }}
+        summary={t("architecture.schema.summary", {
+          components: components.length - people,
+          people,
+          links: schema.links.length,
+        })}
+        tools={
+          <>
+            {actions}
+            <label className="ko-diagram-goto">
+              <Icon name="search" size={18} />
+              <input
+                className="ko-diagram-goto__input"
+                list="ko-architecture-goto"
+                value={goTo}
+                placeholder={t("architecture.schema.goTo")}
+                aria-label={t("architecture.schema.goTo")}
+                onChange={(event) => {
+                  const value = event.target.value.trim();
+                  setGoTo(event.target.value);
+                  const found = components.find(
+                    (component) => component.id === value || component.title === value,
+                  );
+                  if (found) {
+                    select(found.id);
+                    setGoTo("");
+                  }
+                }}
+              />
+              <datalist id="ko-architecture-goto">
+                {components.map((component) => (
+                  <option key={component.id} value={component.title} />
+                ))}
+              </datalist>
+            </label>
+            <Button
+              size="sm"
+              icon="contact_page"
+              variant={sheetOpen ? "primary" : "secondary"}
+              aria-pressed={sheetOpen}
+              disabled={!selectedComponent}
+              onClick={() => setSheetHidden(sheetOpen)}
+            >
+              {t("architecture.schema.sheet")}
+            </Button>
+          </>
+        }
+        legend={
+          <>
+            <span className="ko-diagram__legend-item">{t("architecture.legend.sync")}</span>
+            <span className="ko-diagram__legend-item">{t("architecture.legend.async")}</span>
+            <span className="ko-diagram__legend-item">{t("architecture.legend.external")}</span>
+            <span className="ko-diagram__legend-item">{t("architecture.legend.open")}</span>
+          </>
+        }
+      >
+        {drawing.bands.map((band, index) => (
+          <div
+            key={band.id}
+            className={[
+              "ko-diagram-band",
+              index % 2 === 1 ? "ko-diagram-band--shaded" : "",
+              index > 0 ? "ko-diagram-band--ruled" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            style={{ insetBlockStart: band.y, inlineSize: drawing.width, blockSize: band.h }}
+          >
+            <span className="ko-diagram-band__name">{band.title}</span>
+          </div>
+        ))}
+        <DiagramLines
+          width={drawing.width}
+          height={drawing.height}
+          lines={drawing.wires.map((wire) => ({
+            id: wire.id,
+            points: wire.points,
+            hot: Boolean(selected) && (wire.from === selected || wire.to === selected),
+            dashed: wire.async,
+            arrow: true,
+          }))}
+        />
+        {drawing.wires
+          .filter((wire) => wire.label)
+          .map((wire) => (
+            <DiagramTag
+              key={`${wire.id}/tag`}
+              x={wire.tag.x}
+              y={wire.tag.y}
+              align={wire.tag.align}
+              hot={Boolean(selected) && (wire.from === selected || wire.to === selected)}
+            >
+              {wire.label}
+            </DiagramTag>
+          ))}
+        {drawing.nodes.map((node) => (
+          <ComponentNode
+            key={node.component.id}
+            node={node}
+            t={t}
+            selected={node.component.id === selected}
+            onOpen={() => select(node.component.id)}
+          />
+        ))}
+      </DiagramCanvas>
+      {selectedComponent && sheetOpen ? (
+        <WindowPane width={400}>
+          <ComponentPanel
+            t={t}
+            call={call}
+            schema={schema}
+            component={selectedComponent}
+            yaml={place.yaml}
+            onView={(view) => go({ yaml: view === "yaml" }, { replace: true })}
+            onClose={() => go({ item: null })}
+            onComponent={select}
+            onDecision={(id) => openItem("decisions", null, id)}
+            onTable={
+              hasApp("data")
+                ? (table) => openApp("data", `/diagram/-/${encodeURIComponent(table)}`)
+                : undefined
+            }
+          />
+        </WindowPane>
+      ) : null}
     </div>
   );
 }
 
-type Band = {
-  readonly id: string;
-  readonly title: string;
-  readonly description: string;
-  readonly components: ArchitectureSchema["ungrouped"];
-  readonly group: string | null;
-};
-
-/** The layers as bands, top to bottom, each component a neutral box that opens its page. */
-function SchemaBands({
-  bands,
+/** A component on the schema: its name, and what it is (a person says only its name). */
+function ComponentNode({
+  node,
   t,
-  openItem,
+  selected,
+  onOpen,
 }: {
-  readonly bands: readonly Band[];
+  readonly node: SchemaNode;
   readonly t: DeliverableTranslate;
-  readonly openItem: DeliverableKindProps["openItem"];
+  readonly selected: boolean;
+  onOpen(): void;
 }) {
+  const { component } = node;
+  const person = component.kind === "person";
+  const kind = t(`architecture.kind.${component.kind}`);
   return (
-    <ol
-      aria-label={t("architecture.schema.label")}
-      style={{ display: "grid", gap: 12, margin: 0, padding: 0 }}
+    <button
+      type="button"
+      data-diagram-node
+      className={[
+        "ko-diagram-node",
+        `ko-diagram-node--${component.kind}`,
+        selected ? "ko-diagram-node--selected" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={{
+        insetInlineStart: node.x,
+        insetBlockStart: node.y,
+        inlineSize: node.w,
+        blockSize: node.h,
+      }}
+      aria-pressed={selected}
+      onClick={onOpen}
     >
-      {bands.map((band) => (
-        <li key={band.id} style={BAND}>
-          <div>
-            <h2 style={LAYER}>{band.title}</h2>
-            {band.description ? <p style={LAYER_LEAD}>{band.description}</p> : null}
-          </div>
-          {band.components.length === 0 ? (
-            <p style={EMPTY_LAYER}>{t("architecture.schema.emptyLayer")}</p>
-          ) : (
-            <ul style={BOXES}>
-              {band.components.map((component) => (
-                <li key={component.id} style={{ listStyle: "none" }}>
-                  <button
-                    type="button"
-                    style={BOX}
-                    onClick={() => openItem("components", band.group, component.id)}
-                  >
-                    <span style={BOX_TITLE}>{component.title}</span>
-                    {component.technology ? (
-                      <span style={BOX_TECH}>{component.technology}</span>
-                    ) : null}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** The links between the components, with what passes; an asynchronous one dotted and said. */
-function SchemaLinks({
-  schema,
-  t,
-}: {
-  readonly schema: ArchitectureSchema;
-  readonly t: DeliverableTranslate;
-}) {
-  const titleOf = (id: string) =>
-    [...schema.layers.flatMap((layer) => layer.components), ...schema.ungrouped].find(
-      (component) => component.id === id,
-    )?.title ?? id;
-  return (
-    <>
-      <h2 style={LINKS_TITLE}>{t("architecture.schema.links")}</h2>
-      {schema.links.length === 0 ? (
-        <p style={{ ...MUTED, margin: 0, paddingInline: 4 }}>{t("architecture.schema.noLinks")}</p>
-      ) : (
-        <div className="ko-table">
-          <table aria-label={t("architecture.schema.links")}>
-            <thead className="ko-visually-hidden">
-              <tr>
-                <th scope="col">{t("architecture.column.from")}</th>
-                <th scope="col">{t("architecture.column.to")}</th>
-                <th scope="col">{t("architecture.column.label")}</th>
-                <th scope="col">{t("architecture.column.mode")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {schema.links.map((link) => (
-                <tr key={`${link.from}>${link.to}>${link.label}`}>
-                  <td>{titleOf(link.from)}</td>
-                  <td>
-                    <Arrow async={link.async} />
-                    <span style={link.known ? undefined : MONO}>{titleOf(link.to)}</span>
-                  </td>
-                  <td style={MUTED}>{link.label}</td>
-                  <td style={MUTED}>
-                    {t(link.async ? "architecture.mode.async" : "architecture.mode.sync")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <span className="ko-diagram-node__name">{component.title}</span>
+      {person ? null : (
+        <>
+          <span className="ko-visually-hidden">, </span>
+          <span className="ko-diagram-node__kind">{kind}</span>
+        </>
       )}
-    </>
+    </button>
   );
 }

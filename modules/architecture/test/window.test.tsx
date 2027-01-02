@@ -13,8 +13,8 @@ import ArchitectureScreen from "../src/ui/app/architecture-screen.tsx";
 import { world } from "./context.ts";
 
 /**
- * KO-1310: the Architecture app in the engine's window, its operations run for real on the in-memory spec (no board
- * yet, KO-1252: checked against the Data and Technical pages). The shell's window reads its host and the desktop's
+ * KO-1310, redone on boards DaArchi to DaArchiDecision: the Architecture app in the engine's window, its operations
+ * run for real on the in-memory spec. The shell's window reads its host and the desktop's
  * actions from the shell's own files, which the test stands in for.
  */
 
@@ -91,7 +91,7 @@ const axeOf = async (container: HTMLElement) =>
   );
 
 describe("the Architecture app (KO-1310)", () => {
-  it("draws the schema as sober bands by layer, components as boxes, links with what passes", async () => {
+  it("draws the four layers whole, each component a box, and opens a component's sheet beside the schema", async () => {
     const { view, user, paths } = open("/schema");
     const sidebar = await screen.findByRole("list", { name: "Sections de Architecture" });
     expect(
@@ -107,32 +107,33 @@ describe("the Architecture app (KO-1310)", () => {
         expect.stringContaining("Résumé pour le client"),
       ]),
     );
-    const schema = await screen.findByRole("list", { name: "Schéma des composants par couche" });
+    const canvas = await screen.findByRole("region", { name: "Schéma de l’architecture" });
+    for (const layer of [
+      "Utilisateurs",
+      "Applications",
+      "Services",
+      "Données et services externes",
+    ]) {
+      expect(within(canvas).getByText(layer)).toBeTruthy();
+    }
+    expect(screen.getByText("8 composants · 3 personnes · 12 échanges")).toBeTruthy();
+    expect(within(canvas).getByRole("button", { name: "Cliente" })).toBeTruthy();
     expect(
-      within(schema)
-        .getAllByRole("heading")
-        .map((heading) => heading.textContent),
-    ).toEqual(["Utilisateurs", "Applications", "Services", "Données et externes"]);
-    // The layer's name carries the violet accent in the text; the bands and boxes stay neutral.
-    const layer = within(schema).getByRole("heading", { name: "Services" });
-    expect(layer.style.color).toBe("var(--ko-koklo-text)");
-    const box = within(schema).getByRole("button", { name: /^API/ });
-    expect(box.textContent).toBe("APIHono + oRPC");
-    expect(box.style.background).toBe("var(--ko-raised)");
-    const links = screen.getByRole("table", { name: "Liens entre les composants" });
-    expect(
-      within(links)
-        .getAllByRole("row")
-        .map((row) => row.textContent),
-    ).toEqual(
-      expect.arrayContaining([
-        "Tâches de fondchevron_rightEnvoi de SMSEnvoie le rappelAsynchrone",
-        "APIchevron_rightBase de donnéesLit et écritSynchrone",
-      ]),
-    );
+      within(canvas).getByRole("button", { name: /^Stripe,\s?Service externe$/ }),
+    ).toBeTruthy();
+    expect(within(canvas).getByText("webhook")).toBeTruthy();
     expect(await axeOf(view.container)).toEqual([]);
-    await user.click(box);
-    expect(paths.at(-1)).toMatch(/^\/components\/services\/api/);
+
+    await user.click(within(canvas).getByRole("button", { name: /^API,\s?Service$/ }));
+    expect(paths.at(-1)).toBe("/schema/-/api");
+    const sheet = await screen.findByRole("region", { name: "Fiche du composant API" });
+    expect(within(sheet).getByText("Tables qu’il gère")).toBeTruthy();
+    expect(within(sheet).getByText("rendez_vous")).toBeTruthy();
+    expect(within(sheet).getByText("Appelé par")).toBeTruthy();
+    expect(await axeOf(view.container)).toEqual([]);
+    await user.click(within(sheet).getByRole("radio", { name: "YAML" }));
+    expect(await within(sheet).findByText(/api\.yaml$/)).toBeTruthy();
+    expect(paths.at(-1)).toBe("/schema/-/api?view=yaml");
   });
 
   it("lists a layer's components with their technology, and a component's links on its sheet", async () => {
@@ -146,8 +147,8 @@ describe("the Architecture app (KO-1310)", () => {
     expect(await axeOf(view.container)).toEqual([]);
   });
 
-  it("lists the decisions with their number and status, and a decision's context, decision and consequences", async () => {
-    const { user } = open("/decisions");
+  it("opens a decision on its own page: context, decision, gains and costs, options set aside, in plain words", async () => {
+    const { view, user, paths } = open("/decisions");
     expect(
       await screen.findByText(
         "Pourquoi le site est découpé ainsi : une décision par choix tranché.",
@@ -155,39 +156,63 @@ describe("the Architecture app (KO-1310)", () => {
     ).toBeTruthy();
     expect((await screen.findAllByRole("row")).map((row) => row.textContent)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("ADR-004L’acompte est payé chez StripeAcceptée"),
+        expect.stringContaining("ADR-003Le paiement chez Stripe, aucune carte chez nousAcceptée"),
       ]),
     );
-    // The row opens from its first cell, the decision's number.
-    await user.click(screen.getByText("ADR-004"));
-    await screen.findByRole("heading", { name: /L’acompte est payé chez Stripe/ });
-    expect(screen.getByText("Contexte")).toBeTruthy();
-    expect(screen.getByText("Conséquences")).toBeTruthy();
+    await user.click(screen.getAllByText("ADR-003")[0] as HTMLElement);
+    await screen.findByRole("heading", { name: "Le paiement chez Stripe, aucune carte chez nous" });
+    expect(screen.getByText(/\/ADR-003\./)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Contexte" })).toBeTruthy();
+    expect(screen.getByText("Aucune donnée de carte à protéger")).toBeTruthy();
+    const options = screen.getByRole("table", { name: "Alternatives écartées" });
+    expect(within(options).getByText("Paiement sur place")).toBeTruthy();
     expect(
-      screen.getByText("Le paiement passe par Stripe, qui confirme par un webhook."),
+      screen.getByText("Les cartes de vos clientes ne passent jamais par votre site."),
     ).toBeTruthy();
+    const concerned = screen.getByRole("region", { name: "Composants concernés" });
+    expect(
+      within(concerned)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["API", "Stripe"]);
+    expect(await axeOf(view.container)).toEqual([]);
+    await user.click(screen.getByRole("radio", { name: "Fichier" }));
+    expect(await screen.findByText("Source de vérité")).toBeTruthy();
+    await user.click(within(screen.getByRole("radio", { name: "Décision" })).getByText("Décision"));
+    await user.click(
+      within(screen.getByRole("region", { name: "Composants concernés" })).getByRole("button", {
+        name: "Stripe",
+      }),
+    );
+    expect(paths.at(-1)).toBe("/schema/-/stripe");
   });
 
-  it("draws a flow as a sequence of steps, from → to, asynchronous ones said", async () => {
-    const { view } = open("/flows/-/reserver");
-    await screen.findByRole("heading", { name: /Réserver un créneau avec acompte/ });
-    const sequence = await screen.findByRole("region", { name: "Séquence" });
-    const steps = within(sequence).getAllByRole("listitem");
-    expect(steps.map((step) => step.textContent)).toEqual([
-      "1clienteschevron_rightreservationChoisit un créneau",
-      "2reservationchevron_rightapiPOST /rendez-vous",
-      "3apichevron_rightstripeCrée le paiement de l’acompte",
-      "4stripechevron_rightapiConfirme le paiementAsynchrone",
-      "5apichevron_rightbaseEnregistre le rendez-vous",
-      "6apichevron_righttachesPlanifie le rappel de la veilleAsynchrone",
-    ]);
+  it("draws a flow as a sequence, its cases framed, and opens its sheet and its file beside it", async () => {
+    const { view, user } = open("/flows/-/reserver");
+    const canvas = await screen.findByRole("region", {
+      name: "Séquence du flux Réserver un créneau",
+    });
+    expect(screen.getByText("reserver · 6 participants · 13 messages")).toBeTruthy();
+    expect(within(canvas).getByText("alt")).toBeTruthy();
+    expect(within(canvas).getByText("Paiement réussi")).toBeTruthy();
+    expect(within(canvas).getByText("Paiement refusé")).toBeTruthy();
+    expect(within(canvas).getByText(/^7\s+Webhook : paiement réussi$/)).toBeTruthy();
     expect(await axeOf(view.container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Fiche du flux" }));
+    const sheet = await screen.findByRole("region", { name: "Fiche du flux Réserver un créneau" });
+    expect(
+      within(sheet).getByText(
+        "Cliente, Site de réservation, API, PostgreSQL, Stripe, Tâches de fond",
+      ),
+    ).toBeTruthy();
+    await user.click(within(sheet).getByRole("radio", { name: "YAML" }));
+    expect(await within(sheet).findByText(/reserver\.yaml$/)).toBeTruthy();
   });
 
   it("flags a component in no layer on the schema and its sheet, and a step to a removed component on its flow", async () => {
     const w = host();
     w.add("architecture.component", { id: "surveillance", title: "Surveillance" });
-    const sms = w.rows.find((row) => row.key === "sms");
+    const sms = w.rows.find((row) => row.key === "brevo");
     if (sms) sms.deleted = true;
     const schema = render(<Window start="/schema" />);
     const checks = await screen.findByRole("list", { name: "Vérifications" });
@@ -197,11 +222,11 @@ describe("the Architecture app (KO-1310)", () => {
         .map((item) => item.textContent),
     ).toEqual([
       "warningSans couche : surveillance. Rangez chaque composant dans une couche.",
-      "warningtaches mène à sms, qui n’est pas un composant.",
-      "warningFlux rappel, étape 2 : sms n’est pas un composant.",
-      "warningFlux rappel, étape 3 : sms n’est pas un composant.",
+      "warningtaches mène à brevo, qui n’est pas un composant.",
+      "warningFlux rappel, étape 2 : brevo n’est pas un composant.",
+      "warningFlux rappel, étape 3 : brevo n’est pas un composant.",
     ]);
-    expect(screen.getByRole("heading", { name: "Sans couche" })).toBeTruthy();
+    expect(screen.getByText("Sans couche")).toBeTruthy();
     schema.unmount();
 
     render(<Window start="/components/-/surveillance" />);
@@ -216,8 +241,8 @@ describe("the Architecture app (KO-1310)", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual([
-      "warningÉtape 2 : sms n’est pas un composant.",
-      "warningÉtape 3 : sms n’est pas un composant.",
+      "warningÉtape 2 : brevo n’est pas un composant.",
+      "warningÉtape 3 : brevo n’est pas un composant.",
     ]);
   });
 });

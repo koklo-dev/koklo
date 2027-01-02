@@ -95,18 +95,24 @@ function instance(deliverables: boolean) {
 
 type Api = ReturnType<typeof instance>;
 
-/** The salon's six tables, each written once the tables it names exist, then its API's 4 zones and 8 operations. */
+/** The salon's twelve tables, each written once the tables it names exist, then its API's 4 zones and 8 operations. */
 async function salon({ ok }: Api) {
-  for (const title of ["Réservations", "Clientes", "Salon", "Paiements"]) {
+  for (const title of ["Clientes", "Réservations", "Salon", "Messages", "Paiements"]) {
     await ok("data.createGroup", { section: "tables", title });
   }
   for (const id of [
     "clientes",
-    "employees",
+    "consentements",
+    "categories",
     "prestations",
+    "employees",
+    "horaires",
     "creneaux",
+    "fermetures",
     "rendez_vous",
+    "rappels_sms",
     "acomptes",
+    "remboursements",
   ]) {
     const { group, title, role, fields, relations } = SALON_TABLES.find(
       (table) => table.id === id,
