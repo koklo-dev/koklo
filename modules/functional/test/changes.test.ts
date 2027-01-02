@@ -157,9 +157,10 @@ describe("functional.requestChange (KO-508)", () => {
     await expect(
       as(MARIE, "marie", framing).run("requestChange", { group: "rappels", text: "Oui" }),
     ).rejects.toMatchObject({ messageKey: "functional.error.notWithClient" });
-    const signed = withClient().map((version) => ({ ...version, state: "validated" as const }));
+    // A version past her validation that the host does not say she signed.
+    const unsigned = withClient().map((version) => ({ ...version, state: "validated" as const }));
     await expect(
-      as(MARIE, "marie", signed).run("requestChange", { group: "rappels", text: "Oui" }),
+      as(MARIE, "marie", unsigned).run("requestChange", { group: "rappels", text: "Oui" }),
     ).rejects.toMatchObject({ messageKey: "functional.error.notWithClient" });
     await expect(
       marie.run("requestChange", { group: "nowhere", text: "Oui" }),
@@ -183,6 +184,33 @@ describe("functional.requestChange (KO-508)", () => {
     });
     expect(tables.changes).toHaveLength(1);
     expect(marie.notices).toHaveLength(2);
+  });
+
+  it("records a request on the version she signed, for a later version, whatever she validated (KO-912)", async () => {
+    const { as, tables } = await project();
+    const marie = as();
+    await marie.run("validateGroup", { group: "rappels" });
+    const signed = withClient().map((version, index) =>
+      index === 0
+        ? { ...version, signed: true, state: "construction" as const, current: false }
+        : version,
+    );
+    const out = await as(MARIE, "marie", signed).run("requestChange", {
+      group: "rappels",
+      feature: 1,
+      text: "Le prénom dans le SMS.",
+    });
+    expect(out).toMatchObject({ version: "0.1.0", feature: "Rappel par SMS" });
+    expect(tables.changes).toEqual([
+      expect.objectContaining({
+        version: "0.1.0",
+        groupId: "rappels",
+        featureTitle: "Rappel par SMS",
+      }),
+    ]);
+    await expect(
+      as(MARIE, "marie", signed).run("requestChange", { group: "rappels", text: "Encore" }),
+    ).rejects.toMatchObject({ messageKey: "functional.error.changeWaiting" });
   });
 
   it("is the client's: the agency cannot ask in her name, a Viewer reads only", async () => {

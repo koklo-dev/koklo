@@ -112,7 +112,7 @@ function textOf(raw: string): string {
 export const requestChange = defineOperation({
   id: "functional.requestChange",
   summary:
-    "The client asks the team for a change on one group of the Functional spec of the version handed to her, or on one of its features (`feature`: its place in the group as she reads it, 1 for the first), in her own words (plain text up to 2000 characters). The group then reads `change_requested` for her until she validates it. Recorded for the version, logged, and the team is told in their bell; they answer from the Versions page (functional.answerChange). Only the client side asks, in her own name: nobody of the agency, and no agent of an agency member, can ask for her. Refused while no version waits for her validation, for a group the version does not hold or already validated, and while an earlier request on the group waits for its answer.",
+    "The client asks the team for a change on one group of the Functional spec of the version handed to her, or on one of its features (`feature`: its place in the group as she reads it, 1 for the first), in her own words (plain text up to 2000 characters). The group then reads `change_requested` for her until she validates it. Recorded for the version, logged, and the team is told in their bell; they answer from the Versions page (functional.answerChange). Only the client side asks, in her own name: nobody of the agency, and no agent of an agency member, can ask for her. Once she signed the version (while it is built, from her `Avancement`, KO-912), a request is still recorded on it, for the team to plan in a later version (functional.answerChange with `planIn`), whatever she validated. Refused while no version waits for her validation and none she signed is hers, for a group the version does not hold or (before the signature) already validated, and while an earlier request on the group waits for its answer.",
   permission: "functional.comment",
   // It tells the team: from an agent, a person confirms it first.
   effect: "irreversible",
@@ -144,7 +144,9 @@ export const requestChange = defineOperation({
     const text = textOf(input.text);
     const versions = await ctx.spec.versions();
     const version = clientVersionOf(versions);
-    if (!version || !validating(version)) {
+    // Once she signed it, what she asks goes to a later version (her `Avancement`, KO-912): the team plans it there.
+    const signed = version?.signed === true && !validating(version);
+    if (!version || !(validating(version) || signed)) {
       throw new Invalid({
         key: "functional.error.notWithClient",
         message: "No version waits for the client's validation",
@@ -168,8 +170,9 @@ export const requestChange = defineOperation({
       throw new NotFound({ message: `No feature ${input.feature} in ${input.group}` });
     }
     const where = { organizationId, projectId, version: version.number, groupId: input.group };
-    // Validated in this version, or every feature of it validated since an earlier one (KO-608).
-    if (found.validated) {
+    // Validated in this version, or every feature of it validated since an earlier one (KO-608); a signed version's
+    // groups are all validated, and a request there is for a later version.
+    if (found.validated && !signed) {
       throw new Conflict({
         key: "functional.error.alreadyValidated",
         params: { group: found.group.title },

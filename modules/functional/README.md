@@ -35,9 +35,10 @@ operations of her validation (KO-507, KO-508, KO-608, below).
 | `functional.acceptGroup`        | `functional.write`    | Accepts every proposal still to review in a group, in one change (KO-502).            |
 | `functional.reviewProposal`     | `functional.read`     | One proposal for the Review: whole, with Koklo's reason and its group's (KO-503).     |
 | `functional.clientSpec`         | `functional.read`     | What the client reads of her version: groups, features, criteria and states (KO-507). |
+| `functional.signedSpec`         | `functional.read`     | A signed version's groups and features as signed, for her `Avancement` (KO-912).      |
 | `functional.validateGroup`      | `functional.validate` | The client validates a group of the version handed to her (KO-507).                   |
 | `functional.validationProgress` | `functional.read`     | How many groups of a version the client validated, for `versions.get` (KO-507).       |
-| `functional.requestChange`      | `functional.comment`  | The client asks for a change on a group or one of its features (KO-508).              |
+| `functional.requestChange`      | `functional.comment`  | The client asks for a change on a group or a feature; signed: for later (KO-912).     |
 | `functional.answerChange`       | `functional.write`    | The team answers one change request, once; it tells her (KO-508).                     |
 | `functional.changes`            | `functional.read`     | The change requests of a version and their answers, for `versions.get` (KO-508).      |
 | `functional.diff`               | `functional.read`     | The features that change from one version to another, for `versions.diff` (KO-607).   |

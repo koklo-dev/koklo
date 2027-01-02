@@ -77,3 +77,34 @@ describe("the Functional spec after a signature (KO-605)", () => {
     ).rejects.toMatchObject({ messageKey: "functional.error.signed" });
   });
 });
+
+describe("functional.signedSpec (KO-912)", () => {
+  it("gives the signed version's groups and features as she signed them, with their numbers", async () => {
+    const w = await signedWithChange();
+    await w.run("createFeature", { group: "rappels", title: "Plus tard", plannedFor: "0.2.0" });
+    expect(await w.run("signedSpec", { version: "v0.1.0" })).toEqual({
+      version: "0.1.0",
+      groups: [
+        {
+          id: "rappels",
+          title: "Rappels",
+          description: "",
+          features: [
+            {
+              id: "F-001",
+              title: "Recevoir un rappel par SMS",
+              summary: "",
+              criteria: ["La veille à 18 h.", OLD_C2],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("gives nothing for a version not signed, or that the project does not have", async () => {
+    const w = await signedWithChange();
+    expect(await w.run("signedSpec", { version: "0.2.0" })).toEqual({ version: null, groups: [] });
+    expect(await w.run("signedSpec", { version: "9.0.0" })).toEqual({ version: null, groups: [] });
+  });
+});

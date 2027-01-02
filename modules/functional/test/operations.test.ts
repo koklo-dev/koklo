@@ -39,6 +39,7 @@ describe("the functional operations (KO-403)", () => {
         "functional.updateFeature",
         "functional.updateGroup",
         "functional.clientSpec",
+        "functional.signedSpec",
         "functional.validateGroup",
         "functional.validationProgress",
         "functional.requestChange",
