@@ -109,6 +109,18 @@ of the team (`agents.list`, the platform's) with its person, product, role and w
 does instead), `1–3 sur 3`, and the card `Brancher votre agent` with the same command as the Agents app and `Copier`.
 A line with an agent opens its sheet in the Agents app, where that app is on.
 
+The client follows the construction in her own app, `Avancement` (KO-912, boards `FinMarieAvancement*`), the Tickets
+app's shared view on her desktop (`tickets.clientRead`, never the agency's window): its tile waits on the coming-up
+screen until the project is built (the tickets' creation marks the version `construction`). `Vue d’ensemble` gives the
+next step and the features ready (`Prochaine étape : vos essais, vers le 25 févr. · 17 fonctionnalités prêtes sur 28`,
+or `Tout est prêt pour vos essais.`), the six steps with their dates (what happened: the idea published, the version
+handed to her, her signature; then the last sprint's end, the trials the day after and going live a week later, said
+`début mars`, estimates until Acceptance and Delivery set them) and her site's groups with their features ready; a group
+lists its features ten a page with what to check and `Rechercher`; a feature gives its criteria, `Demander un
+changement` (the Functional spec's change request, recorded on the signed version for the team to plan later) and `Un
+mot pas clair ?` (Koklo). A feature is `Prête` when every ticket carrying it is done, `En construction` when one is
+started, else `À venir`; `tickets.progress` never gives a ticket, a person, an agent nor a feature's number.
+
 In Versions, the signed version's card shows `Générer les tickets` to those who may create them (`tickets.manage`)
 while the version has no tickets, where the Tickets app is on; it opens the app on the breakdown. Once the tickets
 exist, it reads `Ouvrir les tickets` (board `FinVersionsSignee`).
@@ -145,48 +157,53 @@ reason, not a state.
 
 ## Operations
 
-| Operation                  | Effect | Permission       | What it does                                                                                                                                                          |
-| -------------------------- | ------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tickets.overview`         | read   | `tickets.read`   | the version followed, whether it is broken down, the tickets proposed, its sprints with counts, the agents at work                                                    |
-| `tickets.proposeBreakdown` | write  | `tickets.manage` | computes the breakdown (one ticket per validated screen, at most 3 features, sprints of 7), Koklo names it, stores it                                                 |
-| `tickets.breakdown`        | read   | `tickets.read`   | who signed the version, whether its tickets exist, the proposal waiting with the keys its tickets will take                                                           |
-| `tickets.create`           | write  | `tickets.manage` | creates the sprints and the tickets of the proposal (`TK-101`…), once, and moves the version to construction                                                          |
-| `tickets.sprints`          | read   | `tickets.read`   | the signature's day, the sprints with their counts and state, the tickets waiting for a person and why                                                                |
-| `tickets.search`           | read   | `tickets.read`   | the version's tickets by number or title (the Sprints page's results, and search ⌘K)                                                                                  |
-| `tickets.sprint`           | read   | `tickets.read`   | one sprint's board: its tickets with their column, place, person, screen and blocked reason, the members to give them to                                              |
-| `tickets.move`             | write  | `tickets.manage` | moves a ticket to another column, place or sprint; entering `done` dates it, leaving it clears the date                                                               |
-| `tickets.assign`           | write  | `tickets.manage` | gives a ticket to a member of the project, or to no one                                                                                                               |
-| `tickets.block`            | write  | `tickets.manage` | flags a ticket blocked with its reason (1 to 120 characters); the ticket keeps its column                                                                             |
-| `tickets.unblock`          | write  | `tickets.manage` | clears the blocked flag and its reason                                                                                                                                |
-| `tickets.ticket`           | read   | `tickets.read`   | a ticket's page: its features with groups, criteria and scenario tags, the drift limit, the validated screen, its person                                              |
-| `tickets.brief`            | write  | `tickets.read`   | what a coding agent builds from: criteria's texts and tags, the screen's sheet, branch, pull request, never merging; notes the reading in the reading agent's session |
-| `tickets.history`          | read   | `tickets.read`   | the ticket's entries of the project's activity log, newest first                                                                                                      |
-| `tickets.mine`             | read   | `tickets.read`   | the caller's person's tickets of the current sprint, to do first, and which ones the calling agent holds                                                              |
-| `tickets.take`             | write  | `tickets.manage` | gives a free ticket to the caller's person, moves it to in progress, opens the agent's session; refused when taken                                                    |
-| `tickets.report`           | write  | `tickets.manage` | adds a step to the calling agent's session: a known step with its facts, or its own words                                                                             |
-| `tickets.endSession`       | write  | `tickets.manage` | ends the calling agent's session; the ticket stays where it is                                                                                                        |
-| `tickets.session`          | read   | `tickets.read`   | the ticket's open (else latest) session: the agent's product, its person and role, its steps in the reader's language                                                 |
-| `tickets.pullRequest`      | read   | `tickets.read`   | the ticket's open (else latest) pull request: its card, its five checks in the reader's language, whether one blocks                                                  |
-| `tickets.linkPullRequest`  | write  | `tickets.manage` | links a pull request the agent opened; opening it moves the ticket to in review and notes it in the session                                                           |
-| `tickets.reportTests`      | write  | `tickets.manage` | the CI's tests of the open pull request: recomputes `Tests` and `Scénarios du ticket`                                                                                 |
-| `tickets.pushScreen`       | write  | `tickets.manage` | stores a built screen's boxes and capture per validated support, compares them with the mockup, recomputes the open pull request's `Écran conforme`                   |
-| `tickets.screenCheck`      | read   | `tickets.read`   | the ticket's last pushed screens per support: mockup, built boxes, drifts, verdict, whether a fix was asked; captures on demand                                       |
-| `tickets.requestFix`       | write  | `tickets.manage` | asks the agent to fix the last failed screens: notes it in the open session, the agent reads `fix` in `tickets.mine` and `tickets.brief`                              |
-| `tickets.agentActivity`    | read   | `tickets.read`   | what each agent does now in the project: its latest open session's ticket and whether it fixes, waits for a review or is blocked                                      |
+| Operation                  | Effect | Permission           | What it does                                                                                                                                                          |
+| -------------------------- | ------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tickets.overview`         | read   | `tickets.read`       | the version followed, whether it is broken down, the tickets proposed, its sprints with counts, the agents at work                                                    |
+| `tickets.proposeBreakdown` | write  | `tickets.manage`     | computes the breakdown (one ticket per validated screen, at most 3 features, sprints of 7), Koklo names it, stores it                                                 |
+| `tickets.breakdown`        | read   | `tickets.read`       | who signed the version, whether its tickets exist, the proposal waiting with the keys its tickets will take                                                           |
+| `tickets.create`           | write  | `tickets.manage`     | creates the sprints and the tickets of the proposal (`TK-101`…), once, and moves the version to construction                                                          |
+| `tickets.sprints`          | read   | `tickets.read`       | the signature's day, the sprints with their counts and state, the tickets waiting for a person and why                                                                |
+| `tickets.search`           | read   | `tickets.read`       | the version's tickets by number or title (the Sprints page's results, and search ⌘K)                                                                                  |
+| `tickets.sprint`           | read   | `tickets.read`       | one sprint's board: its tickets with their column, place, person, screen and blocked reason, the members to give them to                                              |
+| `tickets.move`             | write  | `tickets.manage`     | moves a ticket to another column, place or sprint; entering `done` dates it, leaving it clears the date                                                               |
+| `tickets.assign`           | write  | `tickets.manage`     | gives a ticket to a member of the project, or to no one                                                                                                               |
+| `tickets.block`            | write  | `tickets.manage`     | flags a ticket blocked with its reason (1 to 120 characters); the ticket keeps its column                                                                             |
+| `tickets.unblock`          | write  | `tickets.manage`     | clears the blocked flag and its reason                                                                                                                                |
+| `tickets.ticket`           | read   | `tickets.read`       | a ticket's page: its features with groups, criteria and scenario tags, the drift limit, the validated screen, its person                                              |
+| `tickets.brief`            | write  | `tickets.read`       | what a coding agent builds from: criteria's texts and tags, the screen's sheet, branch, pull request, never merging; notes the reading in the reading agent's session |
+| `tickets.history`          | read   | `tickets.read`       | the ticket's entries of the project's activity log, newest first                                                                                                      |
+| `tickets.mine`             | read   | `tickets.read`       | the caller's person's tickets of the current sprint, to do first, and which ones the calling agent holds                                                              |
+| `tickets.take`             | write  | `tickets.manage`     | gives a free ticket to the caller's person, moves it to in progress, opens the agent's session; refused when taken                                                    |
+| `tickets.report`           | write  | `tickets.manage`     | adds a step to the calling agent's session: a known step with its facts, or its own words                                                                             |
+| `tickets.endSession`       | write  | `tickets.manage`     | ends the calling agent's session; the ticket stays where it is                                                                                                        |
+| `tickets.session`          | read   | `tickets.read`       | the ticket's open (else latest) session: the agent's product, its person and role, its steps in the reader's language                                                 |
+| `tickets.pullRequest`      | read   | `tickets.read`       | the ticket's open (else latest) pull request: its card, its five checks in the reader's language, whether one blocks                                                  |
+| `tickets.linkPullRequest`  | write  | `tickets.manage`     | links a pull request the agent opened; opening it moves the ticket to in review and notes it in the session                                                           |
+| `tickets.reportTests`      | write  | `tickets.manage`     | the CI's tests of the open pull request: recomputes `Tests` and `Scénarios du ticket`                                                                                 |
+| `tickets.pushScreen`       | write  | `tickets.manage`     | stores a built screen's boxes and capture per validated support, compares them with the mockup, recomputes the open pull request's `Écran conforme`                   |
+| `tickets.screenCheck`      | read   | `tickets.read`       | the ticket's last pushed screens per support: mockup, built boxes, drifts, verdict, whether a fix was asked; captures on demand                                       |
+| `tickets.requestFix`       | write  | `tickets.manage`     | asks the agent to fix the last failed screens: notes it in the open session, the agent reads `fix` in `tickets.mine` and `tickets.brief`                              |
+| `tickets.agentActivity`    | read   | `tickets.read`       | what each agent does now in the project: its latest open session's ticket and whether it fixes, waits for a review or is blocked                                      |
+| `tickets.progress`         | read   | `tickets.clientRead` | her `Avancement`: the version being built, the six steps' dates, each group and feature with its readiness, never a ticket, person or agent                           |
 
 ## Screens
 
-| Board                 | Demo state           | What                                                                         |
-| --------------------- | -------------------- | ---------------------------------------------------------------------------- |
-| `FinTicketsDecoupage` | `ticketsDecoupage`   | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets    |
-| `FinTickets`          | `ticketsSprints`     | the sidebar, what needs a look now, the sprints' table and the search        |
-| `FinVersionsSignee`   | `versionsSigned`     | `Générer les tickets` on the signed card                                     |
-| `FinTicketsSprint`    | `ticketsSprint`      | sprint 2 in columns: the counts, the cards, the robot, the blocked line      |
-| `FinTicketsListe`     | `ticketsSprintList`  | sprint 2 as a list with the state's chips                                    |
-| `FinTicketsSombre`    | `ticketsSprintDark`  | sprint 2 in columns, dark                                                    |
-| `FinTicketsTicket`    | `ticketsTicket`      | TK-110 to build: its features, scenarios, when it is done, its screen        |
-| `FinTicketsSession`   | `ticketsSession`     | TK-110's session: Moussa's Claude Code and its five steps                    |
-| `FinTicketsPR`        | `ticketsPullRequest` | TK-110's pull request #42 and its five checks                                |
-| `FinTicketsEcart`     | `ticketsEcart`       | TK-112's pull request #44 blocked by its screen drifting 6 px                |
-| `FinTicketsComparer`  | `ticketsComparer`    | TK-112's built screen beside the validated one, its drift and the fix to ask |
-| `FinTicketsAgents`    | `ticketsAgents`      | the team's agents, Léa without one, and the command to connect one's own     |
+| Board                              | Demo state                | What                                                                              |
+| ---------------------------------- | ------------------------- | --------------------------------------------------------------------------------- |
+| `FinTicketsDecoupage`              | `ticketsDecoupage`        | the sidebar before the tickets exist, Koklo's proposal and its 14 tickets         |
+| `FinTickets`                       | `ticketsSprints`          | the sidebar, what needs a look now, the sprints' table and the search             |
+| `FinVersionsSignee`                | `versionsSigned`          | `Générer les tickets` on the signed card                                          |
+| `FinTicketsSprint`                 | `ticketsSprint`           | sprint 2 in columns: the counts, the cards, the robot, the blocked line           |
+| `FinTicketsListe`                  | `ticketsSprintList`       | sprint 2 as a list with the state's chips                                         |
+| `FinTicketsSombre`                 | `ticketsSprintDark`       | sprint 2 in columns, dark                                                         |
+| `FinTicketsTicket`                 | `ticketsTicket`           | TK-110 to build: its features, scenarios, when it is done, its screen             |
+| `FinTicketsSession`                | `ticketsSession`          | TK-110's session: Moussa's Claude Code and its five steps                         |
+| `FinTicketsPR`                     | `ticketsPullRequest`      | TK-110's pull request #42 and its five checks                                     |
+| `FinTicketsEcart`                  | `ticketsEcart`            | TK-112's pull request #44 blocked by its screen drifting 6 px                     |
+| `FinTicketsComparer`               | `ticketsComparer`         | TK-112's built screen beside the validated one, its drift and the fix to ask      |
+| `FinTicketsAgents`                 | `ticketsAgents`           | the team's agents, Léa without one, and the command to connect one's own          |
+| `FinMarieAvancement`               | `client-progress`         | her Avancement: the next step, the six steps, the groups and their features ready |
+| `FinMarieAvancementGroupe`         | `client-progress-group`   | a group's features, what to check and their readiness, ten a page                 |
+| `FinMarieAvancementFonctionnalite` | `client-progress-feature` | a feature being built: its criteria, `Demander un changement`, Koklo              |
+| `FinMarieAvancementSombre`         | `client-progress-dark`    | her Avancement, dark                                                              |

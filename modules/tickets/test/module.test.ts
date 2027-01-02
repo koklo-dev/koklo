@@ -116,6 +116,8 @@ describe("the Tickets module (KO-901)", () => {
       ["tickets.screenCheck", "tickets.read", "read"],
       ["tickets.requestFix", "tickets.manage", "write"],
       ["tickets.agentActivity", "tickets.read", "read"],
+      // Her Avancement (KO-912): the client's only.
+      ["tickets.progress", "tickets.clientRead", "read"],
     ]);
     expect(Object.keys(tickets.events ?? {})).toEqual(["tickets.changed"]);
   });
