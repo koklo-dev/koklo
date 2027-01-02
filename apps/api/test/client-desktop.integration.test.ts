@@ -265,15 +265,15 @@ describe("desktop.get (KO-306)", () => {
     await db.insert(coreSpaceModules).values({
       spaceId: others?.id ?? "",
       organizationId: "org-a",
-      moduleId: "tickets",
+      moduleId: "agents",
     });
     const mine = await clientOf(h, "marie").desktop.get({});
     expect(mine.spaces.map((space) => space.name)).toEqual(["Salon Lumière"]);
-    expect(mine.spaces[0]?.modules).not.toContain("tickets");
+    expect(mine.spaces[0]?.modules).not.toContain("agents");
     expect(mine.projects.map((project) => project.id)).toEqual([portail.id]);
     const his = await clientOf(h, "leo").desktop.get({});
     expect(his.spaces.map((space) => space.name)).toEqual(["Autre Salon"]);
-    expect(his.spaces[0]?.modules).toContain("tickets");
+    expect(his.spaces[0]?.modules).toContain("agents");
     expect(his.projects.map((project) => project.id)).toEqual([autre.id]);
   });
 
@@ -374,13 +374,13 @@ describe("a client's desktop, in the cases around it (KO-306)", () => {
     await db.insert(coreSpaceModules).values({
       spaceId: second.id,
       organizationId: "org-a",
-      moduleId: "tickets",
+      moduleId: "agents",
     });
     const desktop = await clientOf(h, "marie").desktop.get({});
     expect(desktop.kind).toBe("client");
     expect(desktop.spaces.map((space) => space.name)).toEqual(["Salon Lumière", "Autre Salon"]);
-    expect(desktop.spaces[0]?.modules).not.toContain("tickets");
-    expect(desktop.spaces[1]?.modules).toContain("tickets");
+    expect(desktop.spaces[0]?.modules).not.toContain("agents");
+    expect(desktop.spaces[1]?.modules).toContain("agents");
     expect(desktop.projects.map((project) => [project.id, project.spaceId])).toEqual([
       [portail.id, first?.id],
       [autre.id, second.id],
