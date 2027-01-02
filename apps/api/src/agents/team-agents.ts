@@ -35,22 +35,38 @@ import { canConnect, mcpResourceOf } from "./oauth.ts";
 export const MANAGE_AGENTS = "agents.manage";
 
 /**
- * What an agent may do, from its person's role (KO-909's sheet, KO-911's matrix): one row, the permission behind it. A
- * row the role does not give is left out of the sheet's `Ce qu’il peut faire`.
+ * What an agent may do, from its person's role (KO-909's sheet, KO-911's matrix): one list, each row with the
+ * permission behind it, in the matrix's order. The last three are human-only gestures (KO-911): no agent does them,
+ * whatever the role; `operation` names the operation flagged `humanOnly` that does it (merging has none: it happens on
+ * GitHub).
  */
-export const AGENT_RIGHTS = [
-  { id: "readSpec", permission: "framing.read" },
-  { id: "takeTicket", permission: "tickets.manage" },
-  { id: "pullRequest", permission: "tickets.manage" },
-  { id: "propose", permission: "functional.write" },
-  { id: "editMockup", permission: "design.write" },
+export const AGENT_ROWS = [
+  { id: "readSpec", permission: "framing.read", humanOnly: false, operation: null },
+  { id: "propose", permission: "functional.write", humanOnly: false, operation: null },
+  { id: "takeTicket", permission: "tickets.manage", humanOnly: false, operation: null },
+  { id: "pullRequest", permission: "tickets.manage", humanOnly: false, operation: null },
+  { id: "editMockup", permission: "design.write", humanOnly: false, operation: null },
+  { id: "freeze", permission: "framing.manage", humanOnly: true, operation: "framing.freeze" },
+  { id: "merge", permission: null, humanOnly: true, operation: null },
+  { id: "sign", permission: "versions.validate", humanOnly: true, operation: "versions.approve" },
 ] as const;
-export type AgentRight = (typeof AGENT_RIGHTS)[number]["id"];
-const RIGHT_IDS = AGENT_RIGHTS.map((right) => right.id) as [AgentRight, ...AgentRight[]];
+
+/** The rows a role can give, in the sheet's order (`Ce qu’il peut faire`, board FinAgentsFiche). */
+const SHEET_ORDER = ["readSpec", "takeTicket", "pullRequest", "propose", "editMockup"] as const;
+export const AGENT_RIGHTS = SHEET_ORDER.map(
+  (id) =>
+    AGENT_ROWS.find((row) => row.id === id) as (typeof AGENT_ROWS)[number] & { id: typeof id },
+);
+export type AgentRight = (typeof SHEET_ORDER)[number];
+const RIGHT_IDS = [...SHEET_ORDER] as [AgentRight, ...AgentRight[]];
 
 /** The rights a role gives an agent, in the list's order. */
 export const rightsOf = (role: Role | null): AgentRight[] =>
-  role ? AGENT_RIGHTS.filter((right) => roleGives(role, right.permission)).map((r) => r.id) : [];
+  role
+    ? AGENT_RIGHTS.filter((right) => roleGives(role, right.permission)).map(
+        (r) => r.id as AgentRight,
+      )
+    : [];
 
 /** What the Agents app says of a person with no agent: her role's rights, in a few words (`FinAgentsLea`). */
 export function reachOf(rights: readonly AgentRight[]): "build" | "design" | "read" {

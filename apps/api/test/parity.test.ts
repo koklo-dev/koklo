@@ -1,11 +1,14 @@
 import type { Database } from "@koklo/db";
 import { example, exampleMessages } from "@koklo/example";
 import {
+  createTranslator,
   defineDeliverable,
   defineModule,
   defineOperation,
   defineProposal,
+  isHumanOnly,
   isProposalOperation,
+  kitMessages,
   trusted,
   type ValidatedModules,
   z,
@@ -17,6 +20,7 @@ import type { ApiDeps } from "../src/deps.ts";
 import { isNestedAgentOperation } from "../src/koklo-agent/operations.ts";
 import { mcpToolsOf } from "../src/mcp/server.ts";
 import { loadModules } from "../src/modules.ts";
+import type { OperationSession } from "../src/operations/invoke.ts";
 import {
   type DoorInventory,
   HTTP_ROUTES_OUTSIDE_OPERATIONS,
@@ -67,6 +71,9 @@ function inventoryOf(options: AppOptions): DoorInventory {
       .filter(
         (entry) => isProposalOperation(entry.operation) || isNestedAgentOperation(entry.operation),
       )
+      .map((entry) => entry.operation.id),
+    humanOnly: doors.registry.operations
+      .filter((entry) => isHumanOnly(entry.operation))
       .map((entry) => entry.operation.id),
     httpRoutes: httpRoutesOf(createApp(deps, options)),
   };
@@ -146,7 +153,11 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     const inventory = inventoryOf(optionsWith(modules));
     expect(parityProblems(inventory)).toEqual([]);
     const tools = inventory.operations.map((id) => id.replaceAll(".", "_"));
-    expect([...inventory.mcpTools].sort()).toEqual([...tools].sort());
+    // A human-only operation is no MCP tool (KO-911): no agent runs it.
+    const human = (inventory.humanOnly ?? []).map((id) => id.replaceAll(".", "_"));
+    expect([...inventory.mcpTools].sort()).toEqual(
+      tools.filter((tool) => !human.includes(tool)).sort(),
+    );
     // A module's proposal runs a model, so the Koklo agent has no tool for it (KO-208).
     const agentOnly = tools.filter(
       (tool) => !(inventory.agentExcluded ?? []).includes(tool.replace("_", ".")),
@@ -414,7 +425,9 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     for (const id of COVERED) {
       const tool = id.replaceAll(".", "_");
       expect(inventory.rpcRoutes, id).toContain(`/rpc/${id.replace(".", "/")}`);
-      expect(inventory.mcpTools, id).toContain(tool);
+      if ((inventory.humanOnly ?? []).includes(id))
+        expect(inventory.mcpTools, id).not.toContain(tool);
+      else expect(inventory.mcpTools, id).toContain(tool);
       // Koklo's own door has no tool for what starts a model run (KO-206, and a proposal, KO-208).
       if (isNestedAgentOperation({ id }) || (inventory.agentExcluded ?? []).includes(id)) {
         expect(inventory.agentTools, id).not.toContain(tool);
@@ -467,6 +480,57 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     ).toEqual([
       "Operation notes.propose is excluded from the agent but has the tool notes_propose.",
     ]);
+  });
+
+  it("keeps merge, sign, freeze and the person's answers human-only: refused to any agent token, not on MCP (KO-911)", async () => {
+    const options = {
+      ...optionsWith(),
+      previewModules: ["framing", "versions", "design", "tickets", "agents"],
+    } satisfies AppOptions;
+    const inventory = inventoryOf(options);
+    expect([...(inventory.humanOnly ?? [])].sort()).toEqual([
+      "agents.approveConfirmation",
+      "agents.authorize",
+      "agents.createToken",
+      "agents.denyConfirmation",
+      "agents.refuse",
+      "framing.freeze",
+      "framing.reopen",
+      "versions.approve",
+    ]);
+    // No operation merges a pull request, and none returns a secret's value yet.
+    expect(inventory.operations.filter((id) => /merge/i.test(id))).toEqual([]);
+    expect(parityProblems(inventory)).toEqual([]);
+    expect(
+      parityProblems({ ...inventory, mcpTools: [...inventory.mcpTools, "framing_freeze"] }),
+    ).toEqual(["Operation framing.freeze is human-only but has the MCP tool framing_freeze."]);
+    // Koklo's own door keeps them: an irreversible one waits for the person's card there (ADR 0005).
+    expect(inventory.agentTools).toContain("versions_approve");
+
+    const { invoker } = operationDoorsOf(deps, options);
+    const session = (actor: OperationSession["actor"]): OperationSession => ({
+      actor,
+      organizationId: "lune",
+      locale: "fr",
+      timeZone: "Europe/Paris",
+    });
+    const owner = session({ kind: "person", userId: "awa" });
+    const ownersAgent = session({ kind: "agent", userId: "awa", agentId: "token-of-awa" });
+    const keyOf = (error: unknown) => (error as { messageKey?: string }).messageKey;
+    for (const id of inventory.humanOnly ?? []) {
+      // Refused before anything else is read, whatever the role of the agent's person, on every door.
+      for (const door of ["mcp", "screen", "agent"] as const) {
+        const refused = await invoker.invoke(door, id, {}, ownersAgent).catch(keyOf);
+        expect(refused, `${id} on ${door}`).toBe("kit.error.humanOnly");
+      }
+      // Her person goes past that rule: whatever stops her next is another check (here, the empty input).
+      const allowed = await invoker.invoke("screen", id, {}, owner).catch(keyOf);
+      expect(allowed, id).not.toBe("kit.error.humanOnly");
+    }
+    const message = createTranslator([kitMessages]).forLocale("fr")("kit.error.humanOnly");
+    expect(message).toBe(
+      "Seule une personne peut faire cela, dans Koklo ou sur GitHub. Aucun agent ne le fait.",
+    );
   });
 
   it("fails and names a route added by hand in apps/api without an operation", () => {

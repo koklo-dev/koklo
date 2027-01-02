@@ -219,6 +219,8 @@ export const authorizeAgent = defineOperation({
   input: Answer,
   output: Answered,
   effect: "write",
+  // Letting an agent in is a human gesture (KO-911): no agent token answers for its person.
+  humanOnly: true,
   run: ({ input, ctx }) => answer(ctx, input, true),
   log: ({ output }) => kitMessage("kit.log.agentAuthorized", { name: output.name }),
 });
@@ -231,6 +233,7 @@ export const refuseAgent = defineOperation({
   input: Answer,
   output: Answered,
   effect: "write",
+  humanOnly: true,
   run: ({ input, ctx }) => answer(ctx, input, false),
   log: ({ output }) => kitMessage("kit.log.agentRefused", { name: output.name }),
 });

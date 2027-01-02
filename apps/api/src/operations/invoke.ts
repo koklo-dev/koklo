@@ -10,6 +10,7 @@ import {
   NESTED_AGENT,
   NotFound,
   parseOperationInput,
+  refuseHumanOnly,
   type Translator,
 } from "@koklo/kit";
 import { kitMailOf, type MailJobData, type MailQueue } from "@koklo/mail";
@@ -526,6 +527,10 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       ) {
         throw new NotFound({ message: `Unknown operation ${operationId}` });
       }
+      // A human gesture (KO-911) is refused to an agent whatever its person's role, before anything is read or counted.
+      // Koklo's own agent keeps ADR 0005's rule instead: it acts in its person's conversation, and an irreversible call
+      // waits for her card there.
+      if (!isKokloAgent(door, session)) refuseHumanOnly(entry.operation, session.actor);
       const invocation: Invocation = { door, entry, session, ...(nested ? { nested } : {}) };
       return chain(middlewares, invocation, async () => {
         const checked = await checkCall(options.db, access, translator, invocation, input);

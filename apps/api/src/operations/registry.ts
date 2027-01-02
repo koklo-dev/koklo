@@ -61,6 +61,9 @@ export const OPERATIONS_IN_ANY_SPACE: ReadonlySet<string> = new Set([
   // The team's agents (KO-909): a Developer or a Designer sees them from her space.
   "agents.list",
   "agents.get",
+  // What they did and what each role lets them do (KO-911).
+  "agents.actions",
+  "agents.rights",
 ]);
 
 /**

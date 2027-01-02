@@ -1,4 +1,11 @@
-import { createFormatter, Forbidden, isKitError, RateLimited, type Translator } from "@koklo/kit";
+import {
+  createFormatter,
+  Forbidden,
+  isHumanOnly,
+  isKitError,
+  RateLimited,
+  type Translator,
+} from "@koklo/kit";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
@@ -56,9 +63,14 @@ function toolOf(entry: RegisteredOperation): McpTool {
   };
 }
 
-/** The tools of a registry: the same list for every person, whatever their permissions (ADR 0005). */
+/**
+ * The tools of a registry: the same list for every person, whatever their permissions (ADR 0005), without the
+ * human-only operations (KO-911), which no agent runs.
+ */
 export function mcpToolsOf(registry: OperationRegistry): readonly Tool[] {
-  return registry.operations.map((entry) => toolOf(entry).tool);
+  return registry.operations
+    .filter((entry) => !isHumanOnly(entry.operation))
+    .map((entry) => toolOf(entry).tool);
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -155,7 +167,10 @@ function serverFor(
     capabilities: { tools: {} },
     instructions: INSTRUCTIONS,
   });
-  const list = [...tools.values()].map((item) => item.tool);
+  // A human-only tool is not offered; called anyway, the invoker refuses it with `kit.error.humanOnly` (KO-911).
+  const list = [...tools.values()]
+    .filter((item) => !isHumanOnly(item.entry.operation))
+    .map((item) => item.tool);
   server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: list }));
   server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
     const found = tools.get(params.name);
