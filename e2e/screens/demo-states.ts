@@ -1007,6 +1007,25 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   ),
   /** FinAgentsSombre: Karim's Codex fixing TK-112's drift, in the dark theme (KO-909). */
   agentsSombre: agentSheet("sombre", "TK-112 · Écran Choix du créneau", "dark"),
+  /** FinAgentsActions: what the team's agents did, 24 actions, the first ten (KO-911). */
+  agentsActions: {
+    path: "/dev/shell?open=agents&agents=actions",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Ce qu’ils ont fait", level: 1 }).waitFor();
+      await page.getByText("Ouvre la pull request #42 sur TK-110").waitFor();
+      await page.getByText("1–10 sur 24").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinAgentsDroits: what an agent may do by its person's role, and what stays human (KO-911). */
+  agentsRights: {
+    path: "/dev/shell?open=agents&agents=droits",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Droits", level: 1 }).waitFor();
+      await page.getByText("Signer une version ou un PV").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinAgentsBrancher: the connect page, Claude Code chosen and its command, before the agent calls (KO-910). */
   agentsConnect: connectPage("brancher", async (page) => {
     await page.getByRole("button", { name: "C’est collé" }).waitFor();
