@@ -1,4 +1,11 @@
-import { coreRoleGrants, coreShares, type Database, projects, projectVersions } from "@koklo/db";
+import {
+  coreActivity,
+  coreRoleGrants,
+  coreShares,
+  type Database,
+  projects,
+  projectVersions,
+} from "@koklo/db";
 import { finDesignFrozenEntities } from "@koklo/design";
 import { productSpace } from "@koklo/kit";
 import { defaultCodecs, writeEntity } from "@koklo/sync";
@@ -229,5 +236,104 @@ describe("the breakdown over Postgres (KO-902)", () => {
     const unsigned = await instance("versions/markBuilding")("awa", { version: "0.1.0" });
     expect(unsigned.status).toBe(400);
     expect((await instance("versions/markBuilding")("lea", { version: "0.1.0" })).status).toBe(403);
+  });
+});
+
+/** Sprint 2 of board FinTicketsSprint, as far as the board's acceptance criteria read it: TK-111 blocked, TK-113 to do. */
+async function sprintTwo() {
+  await sign();
+  await db.execute(sql`
+    insert into tickets_sprints (organization_id, space_id, project_id, version, number, starts_on, ends_on)
+    values ('org-a', ${spaceId}, ${projectId}, '0.1.0', 1, '2027-02-10', '2027-02-17'),
+           ('org-a', ${spaceId}, ${projectId}, '0.1.0', 2, '2027-02-18', '2027-02-24')`);
+  for (const [number, state, position, blocked] of [
+    [111, "to_do", 0, "attend la clé Stripe de test"],
+    [113, "to_do", 1, null],
+    [114, "to_do", 2, null],
+    [112, "in_progress", 0, null],
+    [110, "in_review", 0, null],
+    [108, "done", 0, null],
+    [109, "done", 1, null],
+  ] as const) {
+    await db.execute(sql`
+      insert into tickets_tickets (organization_id, space_id, project_id, number, title, version, sprint, feature_ids, state, position, blocked_reason, assignee_id)
+      values ('org-a', ${spaceId}, ${projectId}, ${number}, ${`Ticket ${number}`}, '0.1.0', 2, '["F-016"]', ${state}, ${position}, ${blocked}, 'moussa')`);
+  }
+}
+
+describe("a sprint's board over Postgres (KO-904)", () => {
+  it("holds 3, 1, 1 and 2 tickets; Karim's move shows for Awa and the log says who moved it", async () => {
+    await sprintTwo();
+    const before = await instance("tickets/sprint")("awa", { sprint: 2 });
+    expect(before.status).toBe(200);
+    const count = (json: Json, state: string) =>
+      json.tickets.filter((ticket: Json) => ticket.state === state).length;
+    expect(
+      ["to_do", "in_progress", "in_review", "done"].map((state) => count(before.json, state)),
+    ).toEqual([3, 1, 1, 2]);
+    expect(before.json.tickets[0]).toMatchObject({
+      key: "TK-111",
+      blockedReason: "attend la clé Stripe de test",
+      assignee: { id: "moussa", name: "Moussa Keita" },
+    });
+    expect(before.json.people.map((person: Json) => person.id)).toContain("moussa");
+
+    const moved = await instance("tickets/move")("moussa", {
+      ticket: "TK-113",
+      state: "in_progress",
+      position: 0,
+    });
+    expect(moved).toMatchObject({ status: 200, json: { key: "TK-113", state: "in_progress" } });
+    const after = await instance("tickets/sprint")("awa", { sprint: 2 });
+    expect(
+      after.json.tickets
+        .filter((ticket: Json) => ticket.state === "in_progress")
+        .map((ticket: Json) => ticket.key),
+    ).toEqual(["TK-113", "TK-112"]);
+    const log = (await db.select().from(coreActivity)).filter(
+      (entry) => entry.operationId === "tickets.move",
+    );
+    expect(log).toMatchObject([
+      {
+        userId: "moussa",
+        messageKey: "tickets.log.moved",
+        messageParams: { key: "TK-113", state: "in_progress" },
+      },
+    ]);
+  });
+
+  it("keeps a blocked ticket blocked when it moves, flags and clears, and refuses the Designer", async () => {
+    await sprintTwo();
+    await instance("tickets/move")("awa", { ticket: "TK-111", state: "in_review" });
+    const read = await instance("tickets/sprint")("lea", { sprint: 2 });
+    expect(read.json.canManage).toBe(false);
+    expect(read.json.people).toEqual([]);
+    expect(read.json.tickets.find((ticket: Json) => ticket.key === "TK-111")).toMatchObject({
+      state: "in_review",
+      blockedReason: "attend la clé Stripe de test",
+    });
+    for (const [operation, input] of [
+      ["tickets/move", { ticket: "TK-113", state: "done" }],
+      ["tickets/assign", { ticket: "TK-113", assigneeId: "lea" }],
+      ["tickets/block", { ticket: "TK-113", reason: "attend" }],
+      ["tickets/unblock", { ticket: "TK-111" }],
+    ] as const) {
+      expect((await instance(operation)("lea", input)).status).toBe(403);
+    }
+    const blocked = await instance("tickets/block")("moussa", {
+      ticket: "TK-113",
+      reason: "attend les textes de Marie",
+    });
+    expect(blocked.json).toMatchObject({ blockedReason: "attend les textes de Marie" });
+    const cleared = await instance("tickets/unblock")("moussa", { ticket: "TK-113" });
+    expect(cleared.json.blockedReason).toBeNull();
+    const given = await instance("tickets/assign")("awa", { ticket: "TK-113", assigneeId: "lea" });
+    expect(given.json.assigneeId).toBe("lea");
+    const stranger = await instance("tickets/assign")("awa", {
+      ticket: "TK-113",
+      assigneeId: "nobody",
+    });
+    expect(stranger.status).toBe(400);
+    expect((await instance("tickets/sprint")("marie", { sprint: 2 })).status).toBe(403);
   });
 });
