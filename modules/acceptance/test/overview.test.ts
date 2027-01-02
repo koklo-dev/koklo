@@ -54,6 +54,7 @@ describe("acceptance.overview (KO-1001)", () => {
       proposal: null,
       campaign: null,
       groups: [],
+      run: null,
       returns: { open: 0 },
       report: "not_ready",
       canManage: true,

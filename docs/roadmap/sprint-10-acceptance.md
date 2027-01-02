@@ -297,7 +297,7 @@ reports runs. Nothing changed in `functional`: `functional.signedSpec` already g
 
 ### KO-1003 · Record the results: the CI's run on the staging commit, the scenarios the team plays
 
-**Module** `acceptance`, `apps/cli`, `tickets` (shared counting) · **Size** M · **Status** To do · **Depends on**
+**Module** `acceptance`, `apps/cli`, `tickets` (shared counting) · **Size** M · **Status** In review · **Depends on**
 KO-1002
 
 **Screens**: `FinRecetteScenarios` (the results of one feature's scenarios).
@@ -343,6 +343,25 @@ repository, moved commit, insufficient permissions.
 **Data**: `acceptance_runs` (migration).
 
 **Out of scope**: reading GitHub's check runs as results (the CI reports them), test coverage.
+
+**Built** (in review): `acceptance.reportRun` and `acceptance.recordResult` on the three doors, migration
+`0002_runs-and-returns` (`acceptance_runs`, `acceptance_returns`), `koklo acceptance report --junit` and
+`koklo tickets report TK-110 --junit` (KO-1288 folded in) over one JUnit parser in `apps/cli`, the guide's CI steps
+(`docs/guides/agents-over-mcp.md`), and `acceptance.overview` giving the campaign's latest run (`run`) and its open
+returns. Differences from the plan: the test's shape (`reportedTest`) and the tag reading (`scenarioTagsOf`, which keeps
+a criterion's `@TS-016-1` whole, and `featureTagOf`) moved to `@koklo/kit`, so the tickets' counting (unchanged: a
+criterion's tag counts as its feature's) and the acceptance's share them. `acceptance_returns` is created here, not
+with KO-1006, because a failed scenario must open a return `À classer` (the CI's as well as the team's, one open return
+per scenario): it holds the title, the words, who found it, the origin (`trial`, `scenario`, `review`: `scenario` is
+new), the features it touches, the class and `closed_at`; Koklo's proposal, the ticket and the note to the client are
+KO-1006 and KO-1007's columns. Before any run a scenario is nobody's yet: the team may record it (it becomes `team`), and
+only a scenario a test carried in the latest run is refused to the team (`acceptance.error.playedByCi`). A moved commit
+sends back to `À rejouer` the trials and team results of a feature whose defect return was closed since they were played
+(returns close with their ticket in KO-1007, so this starts working then; it is unit-tested). After the report is sent a
+run is kept and `overview.run` shows its newer commit, for the report page (KO-1009) to say so. The CI reports with a
+person's agent token holding `acceptance.manage` (there is no CI token yet: KO-1053). `koklo tickets report` takes the
+head commit as `--head`, like `koklo tickets screen push`, or `--sha`. Both commands exit 2 when a test or a scenario
+fails.
 
 ---
 

@@ -4,6 +4,7 @@
  * (the test report, the check runs of its head commit, the reviews) and from the signed version. Koklo never merges:
  * nothing here, nor anywhere in the module, asks GitHub to.
  */
+import { featureTagOf, scenarioTagsOf } from "@koklo/kit";
 import type { ScreenFact } from "./screen.ts";
 import { ticketOfBranch } from "./session.ts";
 import type { TicketState } from "./tickets.ts";
@@ -32,9 +33,8 @@ export type Checks = Readonly<Record<CheckId, CheckResult>>;
 /** The check run Koklo publishes on the head commit (sprint 9 decisions): not one of the team's tests. */
 export const SCREEN_CHECK_RUN = "Koklo · écran conforme";
 
-/** How many tests a CI report may hold, and how many tags one test may carry. */
-export const REPORT_TESTS_MAX = 20_000;
-export const TEST_TAGS_MAX = 20;
+/** How many tests a CI report may hold, and how many tags one test may carry (the Kit's, shared with Acceptance). */
+export { REPORT_TESTS_MAX, TEST_TAGS_MAX } from "@koklo/kit";
 
 /** What the CI reported for the pull request (`tickets.reportTests`): counts, and counts by scenario tag. */
 export interface TestReport {
@@ -74,13 +74,12 @@ export interface PullRequestFacts {
 
 export const NO_FACTS: PullRequestFacts = { report: null, runs: {}, reviews: {} };
 
-/** `@TS-016` and `@ts-016` alike, inside a test's name or its tags. */
-const TAG = /@TS-\d{1,6}/gi;
-
-/** The scenario tags a test carries: those of its name and its own tags, upper case, once each. */
+/**
+ * The features' scenario tags a test carries (`@TS-016`, a criterion's `@TS-016-1` counted as its feature's), read the
+ * Kit's way, as Acceptance reads them: those of its name and its own tags, upper case, once each.
+ */
 export function tagsOfTest(test: { readonly name: string; readonly tags?: readonly string[] }) {
-  const found = [test.name, ...(test.tags ?? [])].flatMap((text) => text.match(TAG) ?? []);
-  return [...new Set(found.map((tag) => tag.toUpperCase()))];
+  return [...new Set(scenarioTagsOf(test).map(featureTagOf))];
 }
 
 /** A CI report, counted: every test, those passing, and by scenario tag. A skipped test counts as not passing. */

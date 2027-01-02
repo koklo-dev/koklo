@@ -1989,7 +1989,7 @@ KO-907 stores the pull request's head commit and shows the `Écran conforme` row
 
 ### KO-1288 · `koklo tickets report TK-110 --junit <file>`
 
-**Module** `apps/cli`, `tickets` · **Size** S · **Status** To do · **Depends on** KO-907
+**Module** `apps/cli`, `tickets` · **Size** S · **Status** In review (folded into KO-1003) · **Depends on** KO-907
 
 **Screens**: none (the `Tests` and `Scénarios du ticket` checks of the Pull request tab).
 
@@ -2363,6 +2363,27 @@ stack and the journeys show the rules' trials (one per group) and the notice "Sa
 
 - Given `KOKLO_LLM=fake` and the salon's v0.1.0 built, when the campaign is proposed, then its trials are Koklo's
   ("Payer l’acompte de 10 €") and the page shows no rules' notice.
+
+---
+
+### KO-1053 · A project token for the CI's reports
+
+**Module** `agents`, `platform` · **Size** S · **Status** To do · **Depends on** KO-1003
+
+**Why**: found in KO-1003. The plan lets "an agent token or the CI's token" report the acceptance run, but Koklo has
+only personal agent tokens: the CI job that deploys the test environment reports with a person's token, so the run is
+hers (`reported_by`) and stops when she leaves the team.
+
+**To build**
+
+- A token of the project for its CI, made by the Owner or the Admin in Agents, holding only
+  `tickets.reportTests`, `tickets.pushScreen` and `acceptance.reportRun` (no read of the rest, never `humanOnly`
+  operations), shown once, revocable; the runs it reports name "CI" instead of a person.
+
+**Acceptance criteria**
+
+- Given the project's CI token, when `koklo acceptance report --junit` runs, then the run is stored with "CI" as its
+  reporter, and any other operation called with that token is refused.
 
 ---
 

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   acceptanceCampaigns,
   acceptanceProposals,
+  acceptanceReturns,
+  acceptanceRuns,
   acceptanceScenarios,
   acceptanceTrials,
 } from "../src/db/tables.ts";
@@ -33,12 +35,16 @@ describe("what the Acceptance module holds about a person (KO-027)", () => {
         [acceptanceProposals, [{ id: "p1", createdBy: "karim" }]],
         [acceptanceScenarios, [{ id: "s1", recordedBy: "karim" }]],
         [acceptanceTrials, [{ id: "t1" }]],
+        [acceptanceRuns, [{ id: "r1", reportedBy: "karim" }]],
+        [acceptanceReturns, [{ id: "x1", foundBy: "karim" }]],
       ]),
     );
     expect(await privacy.exportPerson?.({ person, ctx })).toEqual({
       acceptanceCampaigns: [{ id: "c1", openedBy: "karim" }],
       acceptanceProposals: [{ id: "p1", createdBy: "karim" }],
       acceptanceScenarios: [{ id: "s1", recordedBy: "karim" }],
+      acceptanceRuns: [{ id: "r1", reportedBy: "karim" }],
+      acceptanceReturns: [{ id: "x1", foundBy: "karim" }],
     });
     await privacy.erasePerson?.({ person, ctx });
     expect(update).toHaveBeenCalledWith(
@@ -56,11 +62,19 @@ describe("what the Acceptance module holds about a person (KO-027)", () => {
       { recordedBy: "karim" },
       { recordedBy: null },
     );
+    expect(update).toHaveBeenCalledWith(
+      acceptanceRuns,
+      { reportedBy: "karim" },
+      { reportedBy: null },
+    );
+    expect(update).toHaveBeenCalledWith(acceptanceReturns, { foundBy: "karim" }, { foundBy: null });
     expect(Object.keys((await privacy.exportOrganization?.({ ctx })) ?? {})).toEqual([
       "acceptanceCampaigns",
       "acceptanceProposals",
       "acceptanceScenarios",
       "acceptanceTrials",
+      "acceptanceRuns",
+      "acceptanceReturns",
     ]);
   });
 

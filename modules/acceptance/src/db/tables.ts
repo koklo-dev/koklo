@@ -1,6 +1,7 @@
 import { date, defineTable, integer, json, person, text, timestamp, uuid } from "@koklo/kit";
 import { CAMPAIGN_STATES } from "../domain/campaign.ts";
 import { TRIAL_AUTHORS } from "../domain/proposal.ts";
+import type { TagCounts } from "../domain/results.ts";
 
 /** A group of the signed version as the campaign took it: its folder, title and description, in the spec's order. */
 export interface CampaignGroup {
@@ -143,6 +144,62 @@ export const acceptanceTrials = defineTable(
     checks: [
       { column: "state", oneOf: TRIAL_STATES },
       { column: "namedBy", oneOf: TRIAL_AUTHORS },
+    ],
+  },
+);
+
+/**
+ * A run the CI reported on the test environment (KO-1003): the campaign, the repository and the commit it tested, who
+ * reported it (the person behind the token) and when, its tests and those passing, and its counts by scenario tag. Every
+ * run is kept: after the report was sent the campaign stays on its commit, and a newer run is shown, not taken.
+ */
+export const acceptanceRuns = defineTable(
+  "acceptance_runs",
+  {
+    projectId: uuid(),
+    campaignId: uuid(),
+    repository: text(),
+    commit: text(),
+    reportedBy: person().optional(),
+    total: integer(),
+    passed: integer(),
+    tags: json<TagCounts>(),
+  },
+  { indexes: [{ columns: ["organizationId", "campaignId", "createdAt"] }] },
+);
+
+/** Where a return comes from: a trial of the client, a scenario that failed (the CI's or the team's), a review. */
+export const RETURN_ORIGINS = ["trial", "scenario", "review"] as const;
+/** A return's class: to classify until a person of the team picks one (KO-1007). */
+export const RETURN_CLASSES = ["to_classify", "blocking", "minor", "change"] as const;
+
+/**
+ * Something that did not work during the campaign (sprint 10 decisions): its title and the words as written (2000
+ * characters at most), who found it (none for the CI), where it comes from (a trial, a scenario, a review) with the
+ * features it touches, its class (`to_classify` until a person picks one, KO-1007), and when it closed. KO-1003 opens the
+ * returns of failed scenarios; Koklo's proposal, the ticket, the planned version and the note to the client come with
+ * KO-1006 and KO-1007.
+ */
+export const acceptanceReturns = defineTable(
+  "acceptance_returns",
+  {
+    projectId: uuid(),
+    campaignId: uuid(),
+    title: text(),
+    words: text().default(""),
+    foundBy: person().optional(),
+    origin: text(),
+    trialId: uuid().optional(),
+    scenarioId: text().optional(),
+    featureIds: json<string[]>(),
+    class: text().default("to_classify"),
+    closedAt: timestamp().optional(),
+  },
+  {
+    indexes: [{ columns: ["organizationId", "campaignId", "createdAt"] }],
+    checks: [
+      { column: "origin", oneOf: RETURN_ORIGINS },
+      { column: "class", oneOf: RETURN_CLASSES },
     ],
   },
 );

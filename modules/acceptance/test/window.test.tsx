@@ -33,6 +33,7 @@ const BUILT: OverviewRead = {
   proposal: null,
   campaign: null,
   groups: [],
+  run: null,
   returns: { open: 0 },
   report: "not_ready",
   canManage: true,
@@ -62,6 +63,7 @@ const OPEN: OverviewRead = {
       playedBy: ["ci", "client"],
     },
   ],
+  run: null,
   returns: { open: 2 },
 };
 

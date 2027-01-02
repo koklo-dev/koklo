@@ -11,6 +11,7 @@ import {
   type MessageRef,
   type OperationContext,
   type RowOf,
+  reportedTest,
   z,
 } from "@koklo/kit";
 import {
@@ -35,7 +36,6 @@ import {
   REPORT_TESTS_MAX,
   type REVIEW_STATES,
   reportOf,
-  TEST_TAGS_MAX,
   ticketOfPullRequest,
   versionCheck,
   withReview,
@@ -642,12 +642,8 @@ export const linkPullRequest = defineOperation({
   logWindowMinutes: 60,
 });
 
-const TestOut = z.object({
-  name: z.string().trim().min(1).max(500),
-  outcome: z.enum(["passed", "failed", "skipped"]),
-  /** Its scenario tags (`@TS-016`), besides those its name holds. */
-  tags: z.array(z.string().trim().max(40)).max(TEST_TAGS_MAX).optional(),
-});
+/** A test as the CI reports it (the Kit's shape, shared with `acceptance.reportRun`). */
+const TestOut = reportedTest;
 
 export const reportTests = defineOperation({
   id: "tickets.reportTests",
