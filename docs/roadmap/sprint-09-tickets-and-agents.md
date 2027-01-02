@@ -416,7 +416,7 @@ a region tolerance of 2 %.
 
 ### KO-905 · Read what a ticket asks, and give its brief to the coding agent
 
-**Module** `tickets`, `design` · **Size** M · **Status** To do · **Depends on** KO-904, KO-1311
+**Module** `tickets`, `design` · **Size** M · **Status** In review · **Depends on** KO-904, KO-1311
 
 **Screens**: `FinTicketsTicket` ("À construire").
 
@@ -463,6 +463,27 @@ content).
 **Data**: none new.
 
 **Out of scope**: writing the scenarios (the agent does, sprint 10 runs them in the acceptance campaign).
+
+**Built** (in review): the spec is read through the modules that hold it, never imported: the features, their groups
+and criteria counts through `functional.list` at the ticket's version (then every feature, for one planned earlier),
+the criteria's texts through `functional.get`, the screen's sheet through `design.brief` at the ticket's version (its
+main support's mockup, its widths, its `driftLimit`), the client's validation through `mockups.mockup` (none where
+Mockups is off). A feature's scenario tag is its number (`F-016` → `@TS-016`), one scenario per criterion; the branch
+is `tk-110-` and the title's slug (40 characters at most), the pull request's title ends with `(TK-110)`. The brief's
+`doneWhen` and `rules` (never merge; keep the mockup's `data-k` keys) are in the reader's language, the screen's sheet
+is `design.brief`'s whole answer. `tickets.history` filters the project's activity log (`activity.list`, through
+`ctx.call`) on the Tickets entries naming the ticket, and the creation it was one of; it reads the latest 500 entries and
+says when it stopped before the end (KO-1286). Reading the brief adds no session step yet: the sessions' table comes
+with KO-906 (KO-1285). The agent and `Comparer avec l’écran construit` are fields (`agent`, `screen.pushed`) that stay
+empty until KO-906 and KO-908; `Session` and `Pull request` say that nothing is there yet. The page is
+`/ticket/TK-110`; cards, list rows, the waiting rows, the page's search results and search ⌘K open it (a click
+anywhere on a card or row, or its title's button from the keyboard); the trail and the sidebar show the ticket's
+sprint. The side card shows the mockup in the shared sandbox's rules (`sandbox=""`, the frame's policy), its page laid
+out at the support's width and scaled to 270 × 150 px; the validation reads `Validé par Marie le 8 févr., ordinateur
+et téléphone`, the main support first. Board FinTicketsTicket is compared on the title, the tabs, the features' left
+part, the scenarios' heading and `Fait quand` (shifted by the one-window rule); the page takes the window's width, so
+the criteria counts, the scenarios' line (it wraps elsewhere) and the side card (with Moussa's avatar tone) are
+`full-width-rule` drifts.
 
 ---
 
