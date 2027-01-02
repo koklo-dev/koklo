@@ -25,6 +25,7 @@ import {
   demoOrganizationModules,
   deskWidgets,
 } from "./shell-demo.ts";
+import { agentsDemoAt, agentsDemoOf, withDemoAgents } from "./shell-demo-agents.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
 import {
   DELIVERABLE_MODULES,
@@ -88,6 +89,7 @@ function useFramingDemo() {
       design: found.modules.find((module) => module.id === "design"),
       mockups: found.modules.find((module) => module.id === "mockups"),
       tickets: found.modules.find((module) => module.id === "tickets"),
+      agents: found.modules.find((module) => module.id === "agents"),
       // The engine's deliverables (KO-1312): Data, Technical and Architecture, for `?deliverables=`.
       deliverables: found.modules.filter((module) => DELIVERABLE_MODULES.includes(module.id)),
       all: found.modules,
@@ -129,6 +131,7 @@ function TeamShellPage() {
         "design",
         "mockups",
         "tickets",
+        "agents",
         ...DELIVERABLE_MODULES,
       ].includes(open)
       ? {
@@ -143,6 +146,10 @@ function TeamShellPage() {
           // `&tickets=sprint` opens the Tickets app on sprint 2's board (FinTicketsSprint, KO-904).
           ...(open === "tickets" && ticketsDemoAt(ticketsDemoOf(query().get("tickets")))
             ? { at: ticketsDemoAt(ticketsDemoOf(query().get("tickets"))) ?? "/" }
+            : {}),
+          // `&agents=fiche` opens the Agents app on Moussa's agent's sheet (FinAgentsFiche, KO-909).
+          ...(open === "agents" && agentsDemoAt(agentsDemoOf(query().get("agents")))
+            ? { at: agentsDemoAt(agentsDemoOf(query().get("agents"))) ?? "/" }
             : {}),
           // `&at=/tables/reservations/rendez_vous` opens a deliverable's window on that page (KO-1312).
           ...(DELIVERABLE_MODULES.includes(open) && query().get("at")
@@ -164,6 +171,9 @@ function TeamShellPage() {
   // `&tickets=sprint` on sprint 2 (FinTicketsSprint, KO-904).
   const ticketsOpen = query().get("open") === "tickets";
   const ticketsDemo = ticketsDemoOf(query().get("tickets"));
+  // `?open=agents` opens the Agents app on board FinAgents, `&agents=lea|fiche|pause|sombre` on its other boards (KO-909).
+  const agentsOpen = query().get("open") === "agents";
+  const agentsDemo = agentsOpen ? agentsDemoOf(query().get("agents")) : null;
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
   // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another; the same for
@@ -175,39 +185,42 @@ function TeamShellPage() {
   const deliverables = useDeliverablesDemo(deliverablesOn, framing.all, framing.catalogs, "team");
   const host = useMemo(
     () =>
-      withDemoTickets(
-        withDemoDeliverables(
-          withDemoMockups(
-            withDemoDesign(
-              withDemoVersions(
-                withDemoReview(
-                  withDemoFunctional(
-                    withDemoFraming(
-                      ideaOpen
-                        ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-                        : demoTeamHost(teamDemoOf(query().get("team")), {
-                            proposalLabels,
-                            proposalErrorText,
-                          }),
-                      query().get("framing") === "end",
-                      query().get("spec") === "frozen",
-                      writtenOf(query().get("spec")),
+      withDemoAgents(
+        withDemoTickets(
+          withDemoDeliverables(
+            withDemoMockups(
+              withDemoDesign(
+                withDemoVersions(
+                  withDemoReview(
+                    withDemoFunctional(
+                      withDemoFraming(
+                        ideaOpen
+                          ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+                          : demoTeamHost(teamDemoOf(query().get("team")), {
+                              proposalLabels,
+                              proposalErrorText,
+                            }),
+                        query().get("framing") === "end",
+                        query().get("spec") === "frozen",
+                        writtenOf(query().get("spec")),
+                      ),
+                      demoSpecOf(query().get("spec")),
+                      query().get("open") === "functional",
                     ),
-                    demoSpecOf(query().get("spec")),
-                    query().get("open") === "functional",
+                    query().get("review") === "mid",
                   ),
-                  query().get("review") === "mid",
+                  versionsDemo,
+                  { followed, onFollow: setFollowed },
                 ),
-                versionsDemo,
-                { followed, onFollow: setFollowed },
+                designDemo,
               ),
-              designDemo,
+              mockupsDemo,
             ),
-            mockupsDemo,
+            deliverables,
           ),
-          deliverables,
+          ticketsDemo,
         ),
-        ticketsDemo,
+        agentsDemo,
       ),
     [
       ideaOpen,
@@ -219,6 +232,7 @@ function TeamShellPage() {
       mockupsDemo,
       deliverables,
       ticketsDemo,
+      agentsDemo,
     ],
   );
   const np = query().get("np");
@@ -293,9 +307,13 @@ function TeamShellPage() {
               if (demo.id === "review") return framing.review ?? demo;
               // So does the Mockups module (KO-801), with no tile: it opens from the Design sheet.
               if (demo.id === "mockups") return framing.mockups ?? demo;
-              // The Tickets module (KO-901) takes the stand-in's place where its window or the signed version's card
-              // shows; elsewhere the desktop keeps the stand-in's coming-up tile the boards draw.
-              if (demo.id === "tickets" && (ticketsOpen || versionsDemo === "signed")) {
+              // The Tickets module (KO-901) takes the stand-in's place where its window, the Agents window (which reads
+              // what each agent does, KO-909) or the signed version's card shows; elsewhere the desktop keeps the
+              // stand-in's coming-up tile the boards draw.
+              if (
+                demo.id === "tickets" &&
+                (ticketsOpen || agentsOpen || versionsDemo === "signed")
+              ) {
                 return framing.tickets ?? demo;
               }
               if (versionsDemo && demo.id === "versions") return framing.versions ?? demo;
@@ -312,6 +330,7 @@ function TeamShellPage() {
             ...(framing.functional ? [framing.functional] : []),
             ...(framing.design ? [framing.design] : []),
             ...(deliverables ? framing.deliverables : []),
+            ...(agentsOpen && framing.agents ? [framing.agents] : []),
             projectInfoModule,
           ],
     [
@@ -327,12 +346,14 @@ function TeamShellPage() {
       framing.design,
       framing.mockups,
       framing.tickets,
+      framing.agents,
       framing.deliverables,
       deliverables,
       framingOver,
       versionsDemo,
       desk,
       ticketsOpen,
+      agentsOpen,
     ],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
@@ -345,7 +366,8 @@ function TeamShellPage() {
         : versionsDemo === "all" ||
             query().get("spec") === "versions" ||
             deliverablesOn ||
-            ticketsOpen
+            ticketsOpen ||
+            agentsOpen
           ? ("construction" as const)
           : ("framing" as const);
   const deskList = useMemo(() => (desk ? deskVersionsOf(followed) : undefined), [desk, followed]);
