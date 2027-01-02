@@ -384,6 +384,15 @@ describe("Marie signs the acceptance report over Postgres (KO-1010)", () => {
       await ok("versions.markAccepted", { version: "0.1.0", commit: "A3F9C21" }, "marie"),
     ).toMatchObject({ commit: "a3f9c21", changed: false });
     expect((await ok("acceptance.overview", {})).report).toBe("signed");
+    // The badges read it (KO-1012): "recette signée" for the team, "bientôt en ligne" for her.
+    expect((await ok("versions.list", {})).versions[0]).toMatchObject({
+      number: "0.1.0",
+      accepted: true,
+    });
+    expect((await ok("acceptance.clientWindow", {}, "marie")).campaign).toMatchObject({
+      state: "signed",
+      played: 1,
+    });
     const told = await db
       .select()
       .from(coreNotifications)

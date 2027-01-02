@@ -1169,5 +1169,15 @@
   "web.devUi.deliverable.missing": "Ce fichier n’est pas encore dans le dépôt.",
   "web.devUi.deliverable.picker": "Section",
   "web.devUi.deliverable.sectionTables": "Tables",
-  "web.devUi.deliverable.sectionSamples": "Jeux d’exemple"
+  "web.devUi.deliverable.sectionSamples": "Jeux d’exemple",
+  "web.clientDesktop.badge.accepted": "bientôt en ligne",
+  "web.clientDesktop.lead.acceptanceTrials": "Votre site est prêt à essayer sur la version de test. {played, plural, one {Vous avez fait # essai sur {total}.} other {Vous avez fait # essais sur {total}.}}",
+  "web.clientDesktop.meta.built": "terminée",
+  "web.clientDesktop.meta.trials": "{played, plural, one {# essai sur {total}} other {# essais sur {total}}}",
+  "web.clientDesktop.trialsCard.kicker": "Version de test",
+  "web.clientDesktop.trialsCard.figure": "{played} sur {total}",
+  "web.clientDesktop.trialsCard.title": "essais faits",
+  "web.clientDesktop.line.trials": "{played, plural, one {# essai sur {total}} other {# essais sur {total}}}",
+  "web.clientDesktop.line.builtDone": "Construction finie",
+  "web.clientDesktop.line.afterTrials": "Après vos essais"
 }

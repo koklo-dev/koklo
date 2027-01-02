@@ -258,10 +258,32 @@ export function demoClientReport(demo: TrialsDemo) {
   };
 }
 
+/**
+ * `acceptance.clientWindow` (KO-1012, board FinMarieEssais): what her desktop reads of the campaign, from 25 February to
+ * 3 March, her trials as `acceptance.trials` counts them.
+ */
+export function demoClientWindow(demo: TrialsDemo) {
+  const trials = demoTrials(demo);
+  return {
+    campaign: {
+      startsOn: "2027-02-25",
+      endsOn: trials.campaign.endsOn,
+      state: trials.campaign.state,
+      played: trials.played,
+      total: trials.total,
+      minutes: 3,
+      note: "Avec de fausses données, remise à zéro chaque nuit.",
+    },
+  };
+}
+
 /** The host given, answering her `Vos essais` from the demo. */
 export function withDemoTrials(host: ModuleHost, demo: TrialsDemo = "open"): ModuleHost {
   const answer = <Output>(operation: string, input: unknown, next: ModuleHost["call"]) => {
     if (operation === "acceptance.trials") return Promise.resolve(demoTrials(demo) as Output);
+    if (operation === "acceptance.clientWindow") {
+      return Promise.resolve(demoClientWindow(demo) as Output);
+    }
     if (operation === "acceptance.clientReport") {
       return Promise.resolve(demoClientReport(demo) as Output);
     }

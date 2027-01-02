@@ -1169,5 +1169,15 @@
   "web.devUi.deliverable.missing": "This file is not in the repository yet.",
   "web.devUi.deliverable.picker": "Section",
   "web.devUi.deliverable.sectionTables": "Tables",
-  "web.devUi.deliverable.sectionSamples": "Sample sets"
+  "web.devUi.deliverable.sectionSamples": "Sample sets",
+  "web.clientDesktop.badge.accepted": "live soon",
+  "web.clientDesktop.lead.acceptanceTrials": "Your site is ready to try on the test version. {played, plural, one {You have played # trial out of {total}.} other {You have played # trials out of {total}.}}",
+  "web.clientDesktop.meta.built": "finished",
+  "web.clientDesktop.meta.trials": "{played} trials out of {total}",
+  "web.clientDesktop.trialsCard.kicker": "Test version",
+  "web.clientDesktop.trialsCard.figure": "{played} of {total}",
+  "web.clientDesktop.trialsCard.title": "trials played",
+  "web.clientDesktop.line.trials": "{played} trials out of {total}",
+  "web.clientDesktop.line.builtDone": "Building finished",
+  "web.clientDesktop.line.afterTrials": "After your trials"
 }

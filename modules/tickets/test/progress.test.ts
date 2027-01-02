@@ -53,11 +53,22 @@ describe("a feature's readiness (KO-912)", () => {
       validation: "2027-02-09T10:00:00Z",
       construction: "2027-02-24",
       trials: "2027-02-25",
+      trialsEnd: null,
       live: "2027-03-04",
     });
     expect(
       stepsOf({ ideaPublishedAt: null, handedAt: null, signedAt: null, sprints: [] }),
-    ).toMatchObject({ construction: null, trials: null, live: null });
+    ).toMatchObject({ construction: null, trials: null, trialsEnd: null, live: null });
+    // Once her campaign is open, the trials' days are the campaign's (KO-1012).
+    expect(
+      stepsOf({
+        ideaPublishedAt: null,
+        handedAt: null,
+        signedAt: null,
+        sprints: [{ number: 1, startsOn: "2027-02-10", endsOn: "2027-02-24" }],
+        campaign: { startsOn: "2027-02-26", endsOn: "2027-03-03" },
+      }),
+    ).toMatchObject({ trials: "2027-02-26", trialsEnd: "2027-03-03", live: "2027-03-04" });
     expect([
       monthPartOf("2027-03-04"),
       monthPartOf("2027-03-15"),
@@ -113,8 +124,18 @@ const VERSIONS = [
   { number: "0.2.0", current: true, signed: false, state: "framing" },
 ];
 
-function contextOf(options: { tickets?: unknown[]; versions?: unknown[]; idea?: "off" } = {}) {
+function contextOf(
+  options: {
+    tickets?: unknown[];
+    versions?: unknown[];
+    idea?: "off";
+    campaign?: { startsOn: string; endsOn: string } | null;
+  } = {},
+) {
   const call = vi.fn(async (operation: string, input: unknown) => {
+    if (operation === "acceptance.clientWindow" && options.campaign !== undefined) {
+      return { campaign: options.campaign };
+    }
     if (operation === "functional.signedSpec") return { ...SPEC, asked: input };
     if (operation === "idea.get") {
       if (options.idea === "off") throw new Error("off");
@@ -242,6 +263,15 @@ describe("tickets.progress (KO-912)", () => {
     expect((await runOperation(readProgress, { projectId: PROJECT }, trials.ctx)).current).toBe(
       "acceptance",
     );
+    // Her campaign open from 25 Feb to 3 Mar: the trials read its days (KO-1012).
+    const campaign = contextOf({
+      versions: [{ number: "0.1.0", current: false, signed: true, state: "acceptance" }],
+      campaign: { startsOn: "2027-02-25", endsOn: "2027-03-03" },
+    });
+    expect(
+      (await runOperation(readProgress, { projectId: PROJECT }, campaign.ctx)).steps,
+    ).toMatchObject({ trials: "2027-02-25", trialsEnd: "2027-03-03" });
+    expect(campaign.call).toHaveBeenCalledWith("acceptance.clientWindow", { projectId: PROJECT });
     const untold = contextOf({ versions: [{ number: "0.1.0", current: false, signed: true }] });
     expect((await runOperation(readProgress, { projectId: PROJECT }, untold.ctx)).version).toBe(
       "0.1.0",

@@ -459,5 +459,12 @@
   "acceptance.check.running": "Recette en cours : la campagne {campaign} essaie ce commit pour v{version}.",
   "acceptance.check.missingTitle": "Koklo · pas de recette signée",
   "acceptance.check.missing": "Ce commit n’a pas de procès-verbal signé{accepted, select, yes { (recette signée sur {commit})} other {}}.",
-  "acceptance.report.footNoCheck": "Pour l’équipe : la signature est liée au commit {commit}. Le dépôt n’est pas relié à l’application GitHub de Koklo : le contrôle koklo/version ne peut pas être publié."
+  "acceptance.report.footNoCheck": "Pour l’équipe : la signature est liée au commit {commit}. Le dépôt n’est pas relié à l’application GitHub de Koklo : le contrôle koklo/version ne peut pas être publié.",
+  "acceptance.client.tryTitle": "{left, plural, one {Faire # essai sur la version de test} other {Faire # essais sur la version de test}}",
+  "acceptance.client.tryDetail": "{played, plural, one {# fait sur {total}} other {# faits sur {total}}} · {minutes, plural, one {# minute chacun environ} other {# minutes chacun environ}}",
+  "acceptance.client.tryAction": "Continuer",
+  "acceptance.client.signLater": "Possible quand vos {total} essais sont faits",
+  "acceptance.client.signWait": "Possible quand l’équipe a préparé le procès-verbal",
+  "acceptance.tile.checks": "{passed} sur {total} passés",
+  "acceptance.tile.defects": "{count, plural, one {# anomalie ouverte} other {# anomalies ouvertes}}"
 }

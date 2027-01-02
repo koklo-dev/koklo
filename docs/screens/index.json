@@ -20647,10 +20647,26 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "acceptanceDesk",
+      "reason": "Built in sprint 10 (Acceptance): the project's desktop at the acceptance (KO-1012).",
       "ticket": "KO-1012",
-      "tolerance": 0.01
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb and badge", "x": 20, "y": 16, "width": 620, "height": 44, "status": "compared"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "project card, title, figure and sentence", "x": 240, "y": 116, "width": 631, "height": 184, "status": "compared", "tolerance": 0.02},
+        {"name": "project card, Versions box", "x": 871, "y": 137, "width": 306, "height": 156, "status": "compared"},
+        {"name": "project card, steps", "x": 240, "y": 300, "width": 960, "height": 100, "status": "compared"},
+        {"name": "À décider", "x": 240, "y": 424, "width": 468, "height": 212, "status": "compared"},
+        {"name": "Cliente and Agents au travail (the demo's cards)", "x": 732, "y": 424, "width": 468, "height": 212, "status": "drift", "ticket": "KO-1207", "reason": "\"Cliente\" and \"Agents au travail\" are the demo's stand-in cards until their modules fill them (KO-1207): they keep the words of the construction's desktop (\"Marie suit l’avancement\", two agents on TK-110 and TK-112)"},
+        {"name": "desktop background, left", "x": 0, "y": 80, "width": 230, "height": 560, "status": "compared"},
+        {"name": "desktop background, right", "x": 1210, "y": 80, "width": 230, "height": 560, "status": "compared"},
+        {"name": "app grid, Idée to Recette", "x": 240, "y": 656, "width": 720, "height": 150, "status": "compared"},
+        {"name": "app grid, Livraison", "x": 960, "y": 656, "width": 120, "height": 150, "status": "drift", "ticket": "sprint 11 (Delivery)", "reason": "Livraison keeps its coming-up line until Delivery (sprint 11): the board's \"En ligne en recette\" comes with it"},
+        {"name": "app grid, Équipe", "x": 1080, "y": 656, "width": 120, "height": 150, "status": "compared"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"}
+      ]
     },
     "FinMarieEssais": {
       "title": "Bureau de Marie · à essayer",
@@ -20659,10 +20675,23 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "client-desktop-trials",
+      "reason": "Built in sprint 10 (Acceptance): Marie's desktop while she plays her trials (KO-1012).",
       "ticket": "KO-1012",
-      "tolerance": 0.01
+      "regions": [
+        {"name": "top bar, Koklo mark and project", "x": 20, "y": 16, "width": 215, "height": 44, "status": "compared"},
+        {"name": "top bar, badge", "x": 236, "y": 16, "width": 150, "height": 44, "status": "drift", "ticket": "KO-506", "reason": "her badge says the stage in her words (\"à essayer\") without the version number: she is told a number only when a version is handed to her to validate (KO-506); the board's \"v0.1.0 · à essayer\" is a drift"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "greeting and lead", "x": 262, "y": 130, "width": 620, "height": 80, "status": "compared"},
+        {"name": "contact", "x": 928, "y": 136, "width": 250, "height": 58, "status": "compared"},
+        {"name": "steps", "x": 262, "y": 228, "width": 916, "height": 70, "status": "compared"},
+        {"name": "what waits for her", "x": 240, "y": 341, "width": 588, "height": 212, "status": "compared"},
+        {"name": "Version de test", "x": 852, "y": 341, "width": 348, "height": 212, "status": "compared"},
+        {"name": "apps", "x": 240, "y": 575, "width": 480, "height": 130, "status": "compared"},
+        {"name": "dock", "x": 528, "y": 812, "width": 384, "height": 72, "status": "drift", "ticket": "KO-306", "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"}
+      ]
     },
     "FinMarieEssaisAccueil": {
       "title": "Marie · vos essais",

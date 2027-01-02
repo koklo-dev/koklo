@@ -23,6 +23,7 @@ import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import { markModuleReadsStale, sharedRead } from "../lib/shared-reads.ts";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
+import { useAcceptanceTiles } from "./acceptance-tile.ts";
 import { ClientDesktop } from "./client-desktop.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { FRAMING, useFramingTile } from "./framing-tile.ts";
@@ -345,6 +346,14 @@ function TeamDesktop({ me }: { me: Me }) {
   // The Framing tile stays on the current version (board FinParBureauV2); the card, "À décider" and Versions follow.
   const framing = useFramingTile(projectId, workspace.modules, translate);
   const deskVersions = useDeskVersions(projectId, workspace.modules);
+  // At stage acceptance, the Recette and Tickets tiles say where the campaign stands (KO-1012).
+  const acceptanceTiles = useAcceptanceTiles(
+    projectId,
+    followedVersion,
+    project?.stage ?? undefined,
+    workspace.modules,
+    translate,
+  );
   const { modules, can } = useDesktopModules({
     projectId,
     canManage,
@@ -399,8 +408,11 @@ function TeamDesktop({ me }: { me: Me }) {
     if (framing.line) status[FRAMING] = { ...status[FRAMING], line: framing.line };
     const versionsTile = deskVersions ? versionsTileOf(translate, deskVersions) : undefined;
     if (versionsTile) status[VERSIONS] = { ...status[VERSIONS], ...versionsTile };
+    for (const [key, line] of Object.entries(acceptanceTiles)) {
+      status[key] = { ...status[key], ...line };
+    }
     return status;
-  }, [projectId, project, catalog, framing.line, deskVersions, translate]);
+  }, [projectId, project, catalog, framing.line, deskVersions, translate, acceptanceTiles]);
   const projectBar = useProjectInfoBar(projectId, true);
   const ideaBar = useIdeaBar(projectId, modules, true);
   // The Team's sidebar counts the agency's people (board FinEquipeMembres); the organization's desktop has no project.

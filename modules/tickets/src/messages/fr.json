@@ -421,5 +421,6 @@
   "tickets.error.defectStarted": "{key} est commencé : son type ne change plus.",
   "tickets.error.noSprints": "La v{version} n’a aucun sprint pour recevoir l’anomalie.",
   "tickets.card.defect": "Anomalie de recette",
-  "tickets.waiting.defect": "Anomalie de recette bloquante"
+  "tickets.waiting.defect": "Anomalie de recette bloquante",
+  "tickets.step.between": "du {from} au {to}"
 }

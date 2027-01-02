@@ -199,6 +199,7 @@ function versionsList(api: ApiDeps) {
         versions: versions.map((row) => ({
           ...view(row, current),
           content: contents.byVersion.get(row.id) ?? empty,
+          accepted: row.acceptedAt !== null,
         })),
         later: contents.later,
         proposed: formatVersion(nextVersionOf(versions)),

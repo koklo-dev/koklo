@@ -2,6 +2,7 @@ import { runOperation } from "@koklo/kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { acceptanceCampaigns, acceptanceTrials } from "../src/db/tables.ts";
 import { markWorks, readTrials } from "../src/operations/client-trials.ts";
+import { readClientWindow } from "../src/operations/client-window.ts";
 import { openCampaign } from "../src/operations/open.ts";
 import { readOverview } from "../src/operations/overview.ts";
 import { proposeCampaign } from "../src/operations/proposal.ts";
@@ -54,6 +55,30 @@ describe("her trials in Vos essais (KO-1005)", () => {
       versions: [{ number: "0.1.0", state: "framing" }],
     });
     expect((await runOperation(readTrials, { projectId: PROJECT }, none.ctx)).campaign).toBeNull();
+  });
+
+  it("gives her desktop the campaign's days, her trials played and the note (KO-1012, FinMarieEssais)", async () => {
+    const before = contextOf({ permissions: MARIE });
+    expect(await runOperation(readClientWindow, { projectId: PROJECT }, before.ctx)).toEqual({
+      campaign: null,
+    });
+    const { ctx } = await opened();
+    expect(await runOperation(readClientWindow, { projectId: PROJECT }, ctx)).toEqual({
+      campaign: {
+        startsOn: "2027-02-25",
+        endsOn: "2027-03-03",
+        state: "open",
+        played: 0,
+        total: 3,
+        minutes: 3,
+        note: "comme le vrai site, mais rien n’y est payé pour de vrai",
+      },
+    });
+    await runOperation(markWorks, { projectId: PROJECT, trial: "E-02" }, ctx);
+    const after = await runOperation(readClientWindow, { projectId: PROJECT }, ctx);
+    expect(after.campaign).toMatchObject({ played: 1, total: 3 });
+    expect(JSON.stringify(after)).not.toMatch(/TS-|TK-|a3f9c21/);
+    expect(readClientWindow.permission).toBe("acceptance.clientRead");
   });
 
   it("gives her campaign's test version and her trials by group, in her words only", async () => {

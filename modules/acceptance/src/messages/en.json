@@ -459,5 +459,12 @@
   "acceptance.check.running": "Acceptance in progress: campaign {campaign} tries this commit for v{version}.",
   "acceptance.check.missingTitle": "Koklo · no signed acceptance",
   "acceptance.check.missing": "This commit has no signed acceptance report{accepted, select, yes { (acceptance signed on {commit})} other {}}.",
-  "acceptance.report.footNoCheck": "For the team: the signature is tied to commit {commit}. The repository is not linked to Koklo’s GitHub App: the koklo/version check cannot be published."
+  "acceptance.report.footNoCheck": "For the team: the signature is tied to commit {commit}. The repository is not linked to Koklo’s GitHub App: the koklo/version check cannot be published.",
+  "acceptance.client.tryTitle": "{left, plural, one {Play # trial on the test version} other {Play # trials on the test version}}",
+  "acceptance.client.tryDetail": "{played} done out of {total} · {minutes, plural, one {about # minute each} other {about # minutes each}}",
+  "acceptance.client.tryAction": "Continue",
+  "acceptance.client.signLater": "Possible once your {total} trials are done",
+  "acceptance.client.signWait": "Possible once the team has prepared the report",
+  "acceptance.tile.checks": "{passed} of {total} passed",
+  "acceptance.tile.defects": "{count, plural, one {# open defect} other {# open defects}}"
 }

@@ -29,6 +29,8 @@ export interface DeskVersions {
     readonly state: string;
     readonly current: boolean;
     readonly content: { readonly planned: number };
+    /** The client signed its acceptance report (KO-1012: "recette signée"). */
+    readonly accepted?: boolean;
   }[];
   readonly canManage: boolean;
   readonly followed: string | null;
@@ -54,9 +56,16 @@ export function useDeskVersions(
   return projectId !== undefined && present && !refused ? read.data : undefined;
 }
 
-/** A version's state in words ("en cadrage"); the bare state for one the catalog does not know. */
-export const stateWordOf = (t: Translate, state: string): string =>
-  STATE_KEYS[state] ? t(STATE_KEYS[state]) : state;
+/**
+ * A version's state in words ("en cadrage"), "recette signée" once the client signed its acceptance report (KO-1012);
+ * the bare state for one the catalog does not know.
+ */
+export const stateWordOf = (t: Translate, state: string, accepted = false): string =>
+  state === "acceptance" && accepted
+    ? t("versions.state.accepted")
+    : STATE_KEYS[state]
+      ? t(STATE_KEYS[state])
+      : state;
 
 /**
  * The badge's menu (board FinParMenu): the open versions, each with what is planned for it and its state, the followed
@@ -76,7 +85,7 @@ export function versionMenuOf(
       id: version.number,
       label: t("versions.trail.version", { version: version.number }),
       detail: t("versions.badge.planned", { count: version.content.planned }),
-      state: stateWordOf(t, version.state),
+      state: stateWordOf(t, version.state, version.accepted),
     })),
     onFollow: actions.follow,
     actions: [
@@ -107,14 +116,15 @@ export function versionsTileOf(t: Translate, list: DeskVersions): ShellAppStatus
   return {
     line: t("versions.tile.line", {
       version: followed.number,
-      state: stateWordOf(t, followed.state),
+      state: stateWordOf(t, followed.state, followed.accepted),
     }),
   };
 }
 
 /**
  * The badge's words for the followed version: a version after the first says its state as the Versions app does ("v0.3.0
- * · à cadrer"); the first keeps the project's stage, which knows whether the idea is published.
+ * · à cadrer"); the first keeps the project's stage, which knows whether the idea is published, until the client signed
+ * its acceptance report ("v0.1.0 · recette signée", KO-1012).
  */
 export function useFollowedBadge(
   t: Translate,
@@ -123,7 +133,9 @@ export function useFollowedBadge(
 ): string | undefined {
   return useMemo(() => {
     const followed = list?.versions.find((version) => version.number === list.followed);
-    if (!list || !followed || followed === list.versions[0]) return undefined;
-    return line(followed.number, stateWordOf(t, followed.state));
+    if (!list || !followed) return undefined;
+    const signed = followed.state === "acceptance" && followed.accepted === true;
+    if (followed === list.versions[0] && !signed) return undefined;
+    return line(followed.number, stateWordOf(t, followed.state, followed.accepted));
   }, [t, list, line]);
 }

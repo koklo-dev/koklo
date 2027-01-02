@@ -194,6 +194,8 @@ export interface ClientAttentionItem {
   readonly icon?: string;
   /** The button's text ("Relire"). */
   readonly action?: string;
+  /** Said but not yet possible (signing the acceptance report before it is sent, KO-1012): shown muted, not a button. */
+  readonly disabled?: boolean;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { defineOperation, type OperationContext, z } from "@koklo/kit";
+import { defineOperation, type OperationContext, type RowOf, z } from "@koklo/kit";
 import {
   acceptanceCampaigns,
   acceptanceProposals,
@@ -78,8 +78,20 @@ export const OverviewOut = z.object({
     toPlay: z.number().int(),
     total: z.number().int(),
   }),
-  /** The client's trials left to play (to do, or to replay after a fix). */
-  trials: z.object({ toDo: z.number().int() }),
+  /** The client's trials left to play (to do, or to replay after a fix), those played and all (KO-1012). */
+  trials: z.object({ toDo: z.number().int(), played: z.number().int(), total: z.number().int() }),
+  /**
+   * What waits for the team's decision on the desktop (KO-1012, `À décider`): the blocking defects to fix, then the
+   * returns to classify (from the client's trials or not), three at most, each with its title.
+   */
+  decide: z.array(
+    z.object({
+      kind: z.enum(["fix", "classify"]),
+      id: z.string(),
+      title: z.string(),
+      fromClient: z.boolean(),
+    }),
+  ),
   /** Every check passed and no blocking defect is open (`Tout est joué, aucune anomalie bloquante`). */
   allPlayed: z.boolean(),
   /** The client's first name (`Marie`) once a campaign is open; null when it is not known to the reader. */
@@ -105,6 +117,21 @@ export const OverviewOut = z.object({
 });
 export type OverviewRead = z.infer<typeof OverviewOut>;
 
+/** The blocking defects to fix, then the returns to classify, oldest first: three at most (KO-1012). */
+function decisionsOf(open: readonly RowOf<typeof acceptanceReturns>[]): OverviewRead["decide"] {
+  const line = (row: RowOf<typeof acceptanceReturns>, kind: "fix" | "classify") => ({
+    kind,
+    id: row.id,
+    title: row.title,
+    fromClient: row.origin === "trial",
+  });
+  const byAge = [...open].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return [
+    ...byAge.filter((row) => row.class === "blocking").map((row) => line(row, "fix")),
+    ...byAge.filter((row) => row.class === "to_classify").map((row) => line(row, "classify")),
+  ].slice(0, 3);
+}
+
 /**
  * The checks of a campaign (its scenarios, played by the CI or the team, and the client's trials), the returns open
  * (KO-1006) and, before a campaign, the proposal waiting with its scenarios and trials.
@@ -119,6 +146,9 @@ async function campaignFacts(
   openReturns: number;
   blocking: number;
   trialsToDo: number;
+  played: number;
+  trialsTotal: number;
+  decide: OverviewRead["decide"];
   run: { commit: string; at: string; total: number; passed: number } | null;
   proposal: { scenarios: number; trials: number } | null;
   ready: boolean;
@@ -137,6 +167,9 @@ async function campaignFacts(
       openReturns: 0,
       blocking: 0,
       trialsToDo: 0,
+      played: 0,
+      trialsTotal: 0,
+      decide: [],
       run: null,
       proposal: waiting ? { scenarios: waiting.scenarios, trials: trials.length } : null,
       ready: false,
@@ -188,6 +221,9 @@ async function campaignFacts(
     blocking: open.filter((row) => row.class === "blocking").length,
     trialsToDo: trials.filter((trial) => trial.state === "to_do" || trial.state === "to_replay")
       .length,
+    played: trials.filter((trial) => isTrialPlayed(trial.state)).length,
+    trialsTotal: trials.length,
+    decide: decisionsOf(open),
     run: run
       ? {
           commit: run.commit,
@@ -231,7 +267,7 @@ export async function latestCampaign(ctx: OperationContext, projectId: string, v
 export const readOverview = defineOperation({
   id: "acceptance.overview",
   summary:
-    "What the Acceptance app shows of a project (KO-1001): the version it follows (`versionId` when that version is being built or in acceptance, else the lowest one in acceptance or construction, else the lowest signed one; null before the client signed any), its tickets and those done and whether it is built (in construction with every ticket done: the acceptance waits until then), the campaign Koklo proposed and nobody opened yet (its scenarios and trials), the version's latest campaign (R-n, state, days, test environment, repository and commit), its groups with their checks passed out of all and who plays them, the returns open, where the acceptance report stands, and whether the person may open the campaign and record results (acceptance.manage). The agency's: the client tries the version in her own app.",
+    "What the Acceptance app shows of a project (KO-1001): the version it follows (`versionId` when that version is being built or in acceptance, else the lowest one in acceptance or construction, else the lowest signed one; null before the client signed any), its tickets and those done and whether it is built (in construction with every ticket done: the acceptance waits until then), the campaign Koklo proposed and nobody opened yet (its scenarios and trials), the version's latest campaign (R-n, state, days, test environment, repository and commit), its groups with their checks passed out of all and who plays them, the client's trials to play, played and in all, what waits for the team's decision (the blocking defects to fix, then the returns to classify, three at most, with their titles), the returns open, where the acceptance report stands, and whether the person may open the campaign and record results (acceptance.manage). The agency's: the client tries the version in her own app.",
   permission: "acceptance.read",
   effect: "read",
   input: z.object({ projectId: z.uuid(), versionId: VersionNumber.optional() }),
@@ -250,7 +286,8 @@ export const readOverview = defineOperation({
         campaign: null,
         groups: [],
         totals: { passed: 0, failed: 0, toPlay: 0, total: 0 },
-        trials: { toDo: 0 },
+        trials: { toDo: 0, played: 0, total: 0 },
+        decide: [],
         allPlayed: false,
         client: null,
         run: null,
@@ -284,7 +321,8 @@ export const readOverview = defineOperation({
         : null,
       groups: campaign ? groupCounts(campaign.groups, facts.checks) : [],
       totals,
-      trials: { toDo: facts.trialsToDo },
+      trials: { toDo: facts.trialsToDo, played: facts.played, total: facts.trialsTotal },
+      decide: facts.decide,
       allPlayed: campaign ? allPlayed(totals, facts.blocking) : false,
       client,
       run: facts.run,

@@ -195,6 +195,7 @@ describe("desktop.get (KO-306)", () => {
           spaceId: space?.id,
           stage: "idea",
           versionHanded: false,
+          accepted: false,
           release: null,
           ideaPublishedAt: null,
           contact: { name: "Awa Diallo" },

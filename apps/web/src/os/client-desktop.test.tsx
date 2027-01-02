@@ -25,6 +25,7 @@ import {
   attentionSourcesOf,
   clientAppStatus,
   clientBadgeOf,
+  clientCanOf,
   clientDesktopOf,
   journeyOf,
   useWaitingItems,
@@ -408,6 +409,36 @@ describe("the desktop page", () => {
     expect(screen.getByRole("heading", { name: "Votre projet" })).toBeTruthy();
   });
 
+  it("shows a line not yet possible without a button, and the card's figure (KO-1012)", () => {
+    renderDesktop("acceptance", {
+      waiting: {
+        title: "Ce qui attend votre avis",
+        items: [
+          {
+            id: "acceptance-sign",
+            app: "idea",
+            title: "Signer le procès-verbal",
+            detail: "Possible quand vos 12 essais sont faits",
+            disabled: true,
+          },
+        ],
+        emptyTitle: "",
+        emptyText: "",
+      },
+      aside: {
+        icon: "science",
+        kicker: "Version de test",
+        figure: "7 sur 12",
+        title: "essais faits",
+        text: "Avec de fausses données.",
+      },
+    });
+    expect(screen.queryByRole("button", { name: /Signer le procès-verbal/ })).toBeNull();
+    const line = screen.getByText("Signer le procès-verbal").closest("[aria-disabled]");
+    expect(line?.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("7 sur 12")).toBeTruthy();
+  });
+
   it("opens the apps of later stages on the coming-up screen, with no padlock", async () => {
     renderDesktop("framing");
     fireEvent.click(
@@ -504,5 +535,68 @@ describe("what the apps say they wait for (KO-307)", () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(calls).toHaveBeenCalledTimes(1);
     expect(result.current).toEqual([]);
+  });
+});
+
+describe("her desktop while she plays her trials (KO-1012, board FinMarieEssais)", () => {
+  const format = { date: () => "2 févr." };
+  const facts = {
+    firstName: "Marie",
+    contact: "Awa Diallo",
+    agency: "Atelier Lumière",
+    project: "Portail de réservation",
+    ideaPublishedAt: "2027-02-02T10:00:00Z",
+    waiting: [],
+    stage: "acceptance" as const,
+  };
+  const trials = {
+    state: "open" as const,
+    played: 7,
+    total: 12,
+    note: "Avec de fausses données, remise à zéro chaque nuit.",
+  };
+
+  it("counts her trials in the lead, the steps, the card and the tiles", () => {
+    const page = clientDesktopOf(m, format, { ...facts, trials });
+    expect(page.lead).toBe(
+      "Votre site est prêt à essayer sur la version de test. Vous avez fait 7 essais sur 12.",
+    );
+    expect(page.journey?.steps[3]?.meta).toBe("terminée");
+    expect(page.journey?.steps[4]?.meta).toBe("7 essais sur 12");
+    expect(page.aside).toEqual({
+      icon: "science",
+      kicker: "Version de test",
+      figure: "7 sur 12",
+      title: "essais faits",
+      text: "Avec de fausses données, remise à zéro chaque nuit.",
+    });
+    expect(clientAppStatus(m, "acceptance", false, null, trials)).toEqual({
+      idea: { line: "Version validée", current: true },
+      tickets: { line: "Construction finie" },
+      acceptance: { line: "7 essais sur 12" },
+      "client-site": { line: "Après vos essais" },
+    });
+    expect(clientBadgeOf(m, "acceptance", { version: "0.1.0" })).toBe("à essayer");
+  });
+
+  it("keeps the words of before without a campaign, and says live soon once she signed", () => {
+    const page = clientDesktopOf(m, format, { ...facts, trials: null });
+    expect(page.lead).toBe("Votre site est prêt à essayer sur la version de test.");
+    expect(page.aside?.icon).toBe("language");
+    expect(clientAppStatus(m, "acceptance", false, null, null)).toEqual({
+      idea: { line: "Version validée", current: true },
+    });
+    const signed = clientDesktopOf(m, format, { ...facts, trials: { ...trials, state: "signed" } });
+    expect(signed.lead).toBe("Votre site est prêt à essayer sur la version de test.");
+    expect(clientBadgeOf(m, "acceptance", { version: "0.1.0", accepted: true })).toBe(
+      "bientôt en ligne",
+    );
+  });
+
+  it("lets her play and sign, a viewer neither", () => {
+    expect(clientCanOf("client")("acceptance.clientTry")).toBe(true);
+    expect(clientCanOf("client")("acceptance.sign")).toBe(true);
+    expect(clientCanOf("business")("acceptance.clientTry")).toBe(false);
+    expect(clientCanOf("business")("acceptance.sign")).toBe(false);
   });
 });

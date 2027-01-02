@@ -206,9 +206,15 @@ export function stepsOf(m: Messages, format: Format, data: ProgressRead) {
     construction: steps.construction
       ? m["tickets.step.until"]({ date: calendarOf(format, steps.construction) })
       : "",
-    trials: steps.trials
-      ? m["tickets.step.around"]({ date: calendarOf(format, steps.trials) })
-      : "",
+    trials:
+      steps.trials && steps.trialsEnd
+        ? m["tickets.step.between"]({
+            from: calendarOf(format, steps.trials),
+            to: calendarOf(format, steps.trialsEnd),
+          })
+        : steps.trials
+          ? m["tickets.step.around"]({ date: calendarOf(format, steps.trials) })
+          : "",
     live: steps.live
       ? m["tickets.step.month"]({
           part: monthPartOf(steps.live),

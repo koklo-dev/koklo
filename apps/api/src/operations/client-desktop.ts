@@ -273,6 +273,7 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
             spaceId: share?.spaceId ?? "",
             stage: stageOf(versions.get(row.id), at !== null),
             versionHanded: handed.has(row.id),
+            accepted: (versions.get(row.id)?.acceptedAt ?? null) !== null,
             release: releases.get(row.id) ?? null,
             ideaPublishedAt: at?.toISOString() ?? null,
             contact: contact ? { name: contact } : null,

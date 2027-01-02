@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
+import { acceptanceLines } from "../os/acceptance-tile.ts";
 import { DesktopContext } from "../os/desktop-context.tsx";
 import { framingLine } from "../os/framing-tile.ts";
 import { OrgDataProvider } from "../os/org/org-data.tsx";
@@ -26,7 +27,12 @@ import {
   demoOrganizationModules,
   deskWidgets,
 } from "./shell-demo.ts";
-import { acceptanceDemoAt, acceptanceDemoOf, withDemoAcceptance } from "./shell-demo-acceptance.ts";
+import {
+  acceptanceDemoAt,
+  acceptanceDemoOf,
+  demoOverviewOf,
+  withDemoAcceptance,
+} from "./shell-demo-acceptance.ts";
 import { agentsDemoAt, agentsDemoOf, withDemoAgents } from "./shell-demo-agents.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
 import {
@@ -191,12 +197,16 @@ function TeamShellPage() {
   // `&acceptance=ready|group|feature` on its other boards (KO-1004).
   const acceptanceOpen = query().get("open") === "acceptance";
   const acceptanceDemo = acceptanceDemoOf(query().get("acceptance"));
+  // The Recette and Tickets tiles' lines of `?versions=recette` (KO-1012), from the demo's `acceptance.overview`.
+  const acceptanceTiles = useMemo(() => demoOverviewOf(acceptanceDemo), [acceptanceDemo]);
   const agentsDemo = agentsOpen ? agentsDemoOf(query().get("agents")) : null;
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
   // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another; the same for
   // `?versions=changes` (KO-607), where the desktop follows v0.2.0 with `&follow=0.2.0`.
-  const desk = versionsDemo === "desk" || versionsDemo === "changes";
+  // `?versions=recette&acceptance=open` (KO-1012, board FinBureauRecette): the same desktop, v0.1.0 in acceptance.
+  const recette = versionsDemo === "recette";
+  const desk = versionsDemo === "desk" || versionsDemo === "changes" || recette;
   const [followed, setFollowed] = useState(() => query().get("follow") ?? "0.1.0");
   // `?deliverables=fige` (KO-1312): the Data, the Technical and the Architecture frozen for v0.1.0, being built.
   const deliverablesOn = query().get("deliverables") === "fige";
@@ -300,8 +310,13 @@ function TeamShellPage() {
     if (org) return demoOrganizationHappened;
     const base = demoHappened(query().get("stage"));
     // The desktop of `?versions=desk`: v0.1.0 was signed, its tickets are being built.
+    // At the acceptance (`?versions=recette`), its tickets are built too.
+    if (recette) {
+      return (event: string) =>
+        event === "versions.signed" || event === "tickets.versionBuilt" || base(event);
+    }
     return desk ? (event: string) => event === "versions.signed" || base(event) : base;
-  }, [org, desk]);
+  }, [org, desk, recette]);
   const layers = useDemoLayers(m, translate, theme(), org);
   const failing = useMemo(() => new Set((query().get("fail") ?? "").split(",")), []);
   const lea = query().get("who") === "lea";
@@ -342,7 +357,9 @@ function TeamShellPage() {
               // stand-in is hidden, or the dock would show it for a moment beside the open window (KO-913: the flaky
               // dock of FinAgents and FinAgentsLea in CI, where that moment is long enough to be drawn).
               // The Acceptance module (KO-1001) takes the stand-in's place while its window is open.
-              if (acceptanceOpen && demo.id === "acceptance") return framing.acceptance ?? demo;
+              if ((acceptanceOpen || recette) && demo.id === "acceptance") {
+                return framing.acceptance ?? demo;
+              }
               if (agentsOpen && demo.id === "agents") return framing.agents ?? hiddenApps(demo);
               if (versionsDemo && demo.id === "versions") return framing.versions ?? demo;
               if (framingOver && demo.id === "versions") {
@@ -383,6 +400,7 @@ function TeamShellPage() {
       ticketsOpen,
       agentsOpen,
       acceptanceOpen,
+      recette,
     ],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
@@ -392,29 +410,34 @@ function TeamShellPage() {
       ? ("idea" as const)
       : versionsDemo === "sent"
         ? ("validation" as const)
-        : acceptanceOpen &&
-            [
-              "open",
-              "ready",
-              "group",
-              "feature",
-              "trial",
-              "returns",
-              "classify",
-              "notes",
-              "report",
-              "signed",
-            ].includes(acceptanceDemo)
+        : recette
           ? ("acceptance" as const)
-          : versionsDemo === "all" ||
-              query().get("spec") === "versions" ||
-              deliverablesOn ||
-              ticketsOpen ||
-              agentsOpen ||
-              acceptanceOpen
-            ? ("construction" as const)
-            : ("framing" as const);
-  const deskList = useMemo(() => (desk ? deskVersionsOf(followed) : undefined), [desk, followed]);
+          : acceptanceOpen &&
+              [
+                "open",
+                "ready",
+                "group",
+                "feature",
+                "trial",
+                "returns",
+                "classify",
+                "notes",
+                "report",
+                "signed",
+              ].includes(acceptanceDemo)
+            ? ("acceptance" as const)
+            : versionsDemo === "all" ||
+                query().get("spec") === "versions" ||
+                deliverablesOn ||
+                ticketsOpen ||
+                agentsOpen ||
+                acceptanceOpen
+              ? ("construction" as const)
+              : ("framing" as const);
+  const deskList = useMemo(
+    () => (desk ? deskVersionsOf(followed, recette ? "recette" : "desk") : undefined),
+    [desk, followed, recette],
+  );
   const deskLine = deskList?.versions.find((line) => line.number === followed);
   const badge = deskLine
     ? m["web.project.line"]({ version: followed, stage: stateWordOf(translate, deskLine.state) })
@@ -496,6 +519,8 @@ function TeamShellPage() {
                         [VERSIONS]: { ...versionsTileOf(translate, deskList), current: true },
                         tickets: { line: m["web.devShell.status.ticketsDone"](), current: true },
                         team: { line: m["web.devShell.status.team"]() },
+                        // At the acceptance, the Recette and Tickets tiles as the desktop reads them (KO-1012).
+                        ...(recette ? acceptanceLines(translate, acceptanceTiles) : {}),
                       }
                     : framingOver
                       ? {

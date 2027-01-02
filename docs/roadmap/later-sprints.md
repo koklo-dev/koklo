@@ -2482,6 +2482,25 @@ try retried after GitHub came back may land after a newer state of the same chec
 - Given Marie signing a report on `a3f9c21`, then `koklo/version` is green on its full commit without waiting for a push.
 - Given `in_progress` retried after `success` was published on the same commit, then the check stays green.
 
+### KO-1059 · Her waiting card through events, not a poll
+
+**Module** `apps/web` · **Size** S · **Status** To do · **Depends on** KO-1012
+
+**Why**: found in KO-1012. Her desktop's card "Ce qui attend votre avis" asks each app's attention read every 30 seconds
+and on focus (KO-307), beside the shared reads the rest of her desktop uses; at the acceptance, `acceptance.clientWindow`
+is then read by the card on its own key and by the desktop through its shared read, and again every 30 seconds while
+nothing changed.
+
+**To build**
+
+- The attention reads go through the shared reads (`sharedQuery`, one key per operation and input) and are read again
+  on the module's event (`acceptance.changed`, `idea.changed`…) instead of a timer; the mapper stays the module's.
+
+**Acceptance criteria**
+
+- Given her desktop open at the acceptance, then one `acceptance.changed` reads `acceptance.clientWindow` once, and
+  nothing is read while nothing changes.
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before

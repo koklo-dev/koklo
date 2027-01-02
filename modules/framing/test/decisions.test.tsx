@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createTranslator, kitMessages } from "@koklo/kit";
+import { createTranslator, defineApp, defineModule, kitMessages } from "@koklo/kit";
 import { type ModuleHost, Shell, type ShellProps } from "@koklo/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
@@ -65,19 +65,45 @@ function overview({
   };
 }
 
+/** An Acceptance app by its id, as "To decide" asks the shell whether it is there (KO-1012). */
+const acceptanceApp = defineModule({
+  id: "acceptance",
+  name: "acceptance",
+  color: "#16a34a",
+  spaces: ["product"],
+  permissions: ["acceptance.read"],
+  operations: [],
+  apps: [
+    defineApp({
+      id: "acceptance",
+      title: "acceptance.app.title",
+      icon: "rocket_launch",
+      permission: "acceptance.read",
+      routes: [
+        { path: "/", load: async () => ({ default: () => null }) },
+        { path: "/return/$return", load: async () => ({ default: () => <p>the return</p> }) },
+      ],
+      sidebar: [],
+      desktop: { page: "journey", order: 6 },
+    }),
+  ],
+});
+
 function Desktop({
   host,
   initial,
+  withAcceptance = false,
 }: {
   host: ModuleHost;
   initial: ShellProps["windows"] | undefined;
+  withAcceptance?: boolean;
 }) {
   const [windows, setWindows] = useState<ShellProps["windows"]>(initial ?? {});
   return (
     <Shell
       locale="fr"
       timeZone="Africa/Lome"
-      modules={[framing]}
+      modules={withAcceptance ? [framing, acceptanceApp] : [framing]}
       translate={createTranslator([kitMessages, framingMessages]).forLocale("fr")}
       host={host}
       personId="awa"
@@ -89,11 +115,17 @@ function Desktop({
 }
 
 /** A desktop over a framing whose stored states the operations change, as the API does. */
-function desktop(state: State, windows?: ShellProps["windows"], version?: string) {
+function desktop(
+  state: State,
+  windows?: ShellProps["windows"],
+  version?: string,
+  acceptance?: unknown,
+) {
   const listeners = new Set<() => void>();
   const call = vi.fn(async (id: string, input: { deliverable?: string; version?: string }) => {
     if (id === "framing.dismiss") state.stored[input.deliverable as string] = "dismissed";
     if (id === "framing.restore") delete state.stored[input.deliverable as string];
+    if (id === "acceptance.overview") return acceptance;
     // Without a version, the current one's overview: another version followed is read on its own (KO-1280).
     if (id === "framing.overview" && version && !input.version)
       return overview({ ...state, number: "0.1.0" });
@@ -113,7 +145,7 @@ function desktop(state: State, windows?: ShellProps["windows"], version?: string
       return () => listeners.delete(listener);
     },
   } as unknown as ModuleHost;
-  render(<Desktop host={host} initial={windows} />);
+  render(<Desktop host={host} initial={windows} withAcceptance={acceptance !== undefined} />);
   return { call, host };
 }
 
@@ -193,5 +225,43 @@ describe('"To decide" on the desktop (board FinCadrageBureau)', () => {
   it("speaks of the client when the project names none", async () => {
     desktop({ stored: { functional: "frozen" }, client: null });
     await screen.findByRole("button", { name: /Soumettre v0.1.0 à votre client/ });
+  });
+});
+
+describe('"To decide" at the acceptance (KO-1012, board FinBureauRecette)', () => {
+  const decide = [
+    { kind: "fix", id: "r-1", title: "Le rappel part à 17 h au lieu de 18 h", fromClient: true },
+    { kind: "classify", id: "r-2", title: "Choisir le montant de l’acompte", fromClient: true },
+    { kind: "classify", id: "r-3", title: "SMS en double", fromClient: false },
+  ];
+
+  it("lists the blocking defect and the returns to classify, each opening its return", async () => {
+    const { call } = desktop({ stored: {} }, undefined, "0.1.0", {
+      campaign: { key: "R-1" },
+      client: "Marie",
+      decide,
+    });
+    const fix = await screen.findByRole("button", { name: /Corriger l’anomalie bloquante/ });
+    expect(fix.textContent).toContain("Recette › Retours · le rappel part à 17 h au lieu de 18 h");
+    expect(
+      screen.getByRole("button", { name: /Classer la demande de Marie/ }).textContent,
+    ).toContain("Recette › Retours · choisir le montant de l’acompte");
+    // A title that opens with an acronym keeps it; a return the team found says so.
+    expect(
+      screen.getByRole("button", { name: /Classer un retour de la recette/ }).textContent,
+    ).toContain("Recette › Retours · SMS en double");
+    expect(call).toHaveBeenCalledWith("acceptance.overview", {
+      projectId: "p1",
+      versionId: "0.1.0",
+    });
+    expect(screen.queryByText("Rien à décider pour l’instant.")).toBeNull();
+    fireEvent.click(fix);
+    expect(await screen.findByText("the return")).toBeTruthy();
+  });
+
+  it("says nothing of the acceptance before a campaign", async () => {
+    desktop({ stored: {} }, undefined, undefined, { campaign: null, client: null, decide });
+    await screen.findByText("Rien à décider pour l’instant.");
+    expect(screen.queryByRole("button", { name: /Corriger/ })).toBeNull();
   });
 });

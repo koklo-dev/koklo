@@ -22,6 +22,7 @@ export const ProgressOut = z.object({
   /**
    * The steps' dates: the idea published, the version handed to her, her signature (instants, null where unknown), the
    * construction's last day, the trials' first day and the going live's estimate (calendar dates, null before sprints).
+   * Once her acceptance campaign is open, the trials' first and last days are the campaign's (`trialsEnd`, KO-1012).
    */
   steps: z.object({
     idea: z.string().nullable(),
@@ -29,6 +30,7 @@ export const ProgressOut = z.object({
     validation: z.string().nullable(),
     construction: z.string().nullable(),
     trials: z.string().nullable(),
+    trialsEnd: z.string().nullable(),
     live: z.string().nullable(),
   }),
   /** The version's features ready, out of all. */
@@ -77,6 +79,19 @@ interface SignedSpec {
 const currentOf = (state: string): "construction" | "acceptance" | "delivery" =>
   state === "acceptance" ? "acceptance" : state === "delivered" ? "delivery" : "construction";
 
+/** Her acceptance campaign's days, where the Acceptance module is on and a campaign is open (KO-1012). */
+async function campaignDays(ctx: OperationContext, projectId: string) {
+  try {
+    const window = await ctx.call<{ campaign: { startsOn: string; endsOn: string } | null }>(
+      "acceptance.clientWindow",
+      { projectId },
+    );
+    return window.campaign;
+  } catch {
+    return null;
+  }
+}
+
 /** When the idea was published, where the Idea is on and says so. */
 async function ideaPublishedAt(ctx: OperationContext, projectId: string) {
   try {
@@ -98,6 +113,7 @@ const NOTHING = {
     validation: null,
     construction: null,
     trials: null,
+    trialsEnd: null,
     live: null,
   },
   features: { ready: 0, total: 0 },
@@ -107,7 +123,7 @@ const NOTHING = {
 export const readProgress = defineOperation({
   id: "tickets.progress",
   summary:
-    "What the client reads of the construction of the version she signed (KO-912, her `Avancement`): whether its tickets were created (brokenDown), where the project stands (construction, acceptance, delivery), the six steps' dates (the idea published, the version handed to her and her signature as instants; the construction's last day, the trials' first day and the going live's estimate, a week later, as calendar dates), the features ready out of all, and each group of the version in order (folder, title, description, features ready out of all, readiness) with its features (title, summary, acceptance criteria's texts, readiness). A feature is `ready` when every ticket carrying it is done, `building` when one of them is started, else `coming`; a group is ready when all its features are, coming when none is started. `canRequest` says whether she may ask for a change (functional.requestChange, for a later version). Never a ticket, a person, an agent nor a feature's number. The client's only: the agency reads the Tickets app.",
+    "What the client reads of the construction of the version she signed (KO-912, her `Avancement`): whether its tickets were created (brokenDown), where the project stands (construction, acceptance, delivery), the six steps' dates (the idea published, the version handed to her and her signature as instants; the construction's last day, the trials' first day and the going live's estimate, a week later, as calendar dates; once her acceptance campaign is open, the trials' first and last days are the campaign's), the features ready out of all, and each group of the version in order (folder, title, description, features ready out of all, readiness) with its features (title, summary, acceptance criteria's texts, readiness). A feature is `ready` when every ticket carrying it is done, `building` when one of them is started, else `coming`; a group is ready when all its features are, coming when none is started. `canRequest` says whether she may ask for a change (functional.requestChange, for a later version). Never a ticket, a person, an agent nor a feature's number. The client's only: the agency reads the Tickets app.",
   permission: "tickets.clientRead",
   effect: "read",
   input: z.object({ projectId: z.uuid() }),
@@ -133,13 +149,16 @@ export const readProgress = defineOperation({
     };
     const tickets = await db.select(ticketsTickets, { where });
     if (tickets.length === 0) return { version: followed.number, ...NOTHING, canRequest };
-    const [sprints, spec, idea] = await Promise.all([
+    const [sprints, spec, idea, campaign] = await Promise.all([
       db.select(ticketsSprints, { where }),
       ctx.call<SignedSpec>("functional.signedSpec", {
         projectId: input.projectId,
         version: followed.number,
       }),
       ideaPublishedAt(ctx, input.projectId),
+      followed.state === "acceptance" || followed.state === "delivered"
+        ? campaignDays(ctx, input.projectId)
+        : null,
     ]);
     const carrying = tickets.map((ticket) => ({
       featureIds: ticket.featureIds,
@@ -172,6 +191,7 @@ export const readProgress = defineOperation({
         handedAt: followed.submitted?.at ?? null,
         signedAt: followed.signature?.at ?? null,
         sprints,
+        campaign,
       }),
       features: {
         ready: groups.reduce((sum, group) => sum + group.ready, 0),

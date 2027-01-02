@@ -421,5 +421,6 @@
   "tickets.error.defectStarted": "{key} was started: its kind no longer changes.",
   "tickets.error.noSprints": "v{version} has no sprint to hold the defect.",
   "tickets.card.defect": "Acceptance defect",
-  "tickets.waiting.defect": "Blocking acceptance defect"
+  "tickets.waiting.defect": "Blocking acceptance defect",
+  "tickets.step.between": "from {from} to {to}"
 }

@@ -55,6 +55,8 @@ export interface StepFacts {
   /** When she signed it (an instant). */
   readonly signedAt: string | null;
   readonly sprints: readonly SprintFact[];
+  /** Her acceptance campaign's first and last days (calendar dates), once one is open (KO-1012). */
+  readonly campaign?: { readonly startsOn: string; readonly endsOn: string } | null;
 }
 
 export interface Steps {
@@ -63,8 +65,10 @@ export interface Steps {
   readonly validation: string | null;
   /** The last day of the last sprint (a calendar date): `jusqu’au 24 févr.`. */
   readonly construction: string | null;
-  /** The day after (a calendar date): `vers le 25 févr.`. */
+  /** The day after (a calendar date): `vers le 25 févr.`; the campaign's first day once one is open. */
   readonly trials: string | null;
+  /** The campaign's last day once one is open (`du 25 févr. au 3 mars`); null while the trials are an estimate. */
+  readonly trialsEnd: string | null;
   /** A week of trials later (a calendar date), said by its part of the month: `début mars`. */
   readonly live: string | null;
 }
@@ -78,7 +82,8 @@ export function stepsOf(facts: StepFacts): Steps {
     preparation: facts.handedAt,
     validation: facts.signedAt,
     construction,
-    trials: construction ? addDays(construction, 1) : null,
+    trials: facts.campaign?.startsOn ?? (construction ? addDays(construction, 1) : null),
+    trialsEnd: facts.campaign?.endsOn ?? null,
     live: construction ? addDays(construction, 1 + TRIAL_DAYS) : null,
   };
 }

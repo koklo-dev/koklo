@@ -61,7 +61,7 @@ describe("the campaign's pages (KO-1004)", () => {
     const out = await runOperation(readOverview, { projectId: PROJECT }, ctx);
     // 7 scenarios (5 passed, 1 failed, 1 to play: F-020) and 3 trials to do.
     expect(out.totals).toEqual({ passed: 5, failed: 1, toPlay: 4, total: 10 });
-    expect(out.trials).toEqual({ toDo: 3 });
+    expect(out.trials).toEqual({ toDo: 3, played: 0, total: 3 });
     expect(out.returns).toEqual({ open: 1, blocking: 0 });
     expect(out.client).toBe("Marie");
     expect(out.allPlayed).toBe(false);

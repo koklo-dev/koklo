@@ -497,6 +497,10 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       expect(inventory.agentTools).toContain(tool);
     }
     expect(inventory.rpcRoutes).toContain("/rpc/acceptance/sendReport");
+    // KO-1012: what her desktop and her Avancement read of her campaign, on every door.
+    expect(inventory.mcpTools).toContain("acceptance_clientWindow");
+    expect(inventory.agentTools).toContain("acceptance_clientWindow");
+    expect(inventory.rpcRoutes).toContain("/rpc/acceptance/clientWindow");
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets"],

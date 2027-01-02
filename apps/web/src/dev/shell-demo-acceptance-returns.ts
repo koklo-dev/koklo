@@ -6,9 +6,9 @@
 
 const CAMPAIGN = { key: "R-1", version: "0.1.0", state: "open", commit: "a3f9c21e5b7d" };
 
-const REMINDER = "5b0f6f4e-3c1d-4b8a-9d2e-7a6c5e4f3b21";
+export const REMINDER = "5b0f6f4e-3c1d-4b8a-9d2e-7a6c5e4f3b21";
 const BUTTON = "8e2d4c6a-1b3f-4e5d-8c7b-9a0f1e2d3c45";
-const DEPOSIT = "c4a7e9b2-6d5f-4a3c-b1e8-2f9d7c6b5a43";
+export const DEPOSIT = "c4a7e9b2-6d5f-4a3c-b1e8-2f9d7c6b5a43";
 
 const MARIE = { name: "Marie Lefèvre", initials: "ML" };
 

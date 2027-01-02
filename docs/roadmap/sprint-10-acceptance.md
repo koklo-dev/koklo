@@ -957,7 +957,7 @@ check on the pull request's next event (KO-1058). Follow-ups: KO-1058.
 
 ### KO-1012 · Show the acceptance on both desktops, in the badges and in Marie's "Avancement"
 
-**Module** `acceptance` (widgets), `tickets` (progress), `apps/web` · **Size** M · **Status** To do · **Depends on**
+**Module** `acceptance` (widgets), `tickets` (progress), `apps/web` · **Size** M · **Status** In review · **Depends on**
 KO-1005, KO-1009
 
 **Screens**: `FinBureauRecette`, `FinMarieEssais`.
@@ -1002,6 +1002,41 @@ desktop and her Avancement).
 **Data**: none new.
 
 **Out of scope**: Delivery's tile and "Votre site" (sprint 11).
+
+**Built** (in review): `acceptance.overview` gives the client's trials played and in all, and `decide`: the blocking
+defects to fix, then the returns to classify, oldest first, three at most, with their titles. The project desktop at the
+acceptance (board FinBureauRecette, compared): the Versions project card reads `acceptance.overview` by its id while the
+followed version is in acceptance and the app is on ("90" "vérifications passées sur 96", "Une anomalie bloquante reste
+ouverte. Marie a fait 7 essais sur 12.", "signée le 9 févr.", "14 tickets terminés", "campagne R-1"); Framing's "À
+décider" lists the overview's `decide` ("Corriger l’anomalie bloquante", "Classer la demande de Marie", "Recette ›
+Retours · <title>"), each opening its return in Acceptance; the Recette and Tickets tiles say "90 sur 96 passés" and "1
+anomalie ouverte" (`apps/web/src/os/acceptance-tile.ts`), Versions "v0.1.0 en recette", and once Marie signed the
+badge, its menu and the tile say "recette signée" (`versions.list` gives `accepted`). All of them read the overview with
+the very input of the Acceptance window (`{ projectId, versionId }` of the followed version): one shared read, read once
+per `acceptance.changed`. Marie's desktop (board FinMarieEssais, compared) reads the new `acceptance.clientWindow` (her
+campaign's days and state, her trials played out of all, minutes a trial takes, the test version's note) as a shared
+read: the lead "… Vous avez fait 7 essais sur 12.", the steps "terminée" and "7 essais sur 12", the card "Version de
+test" "7 sur 12" "essais faits" with the note (a `figure` on the shell's aside), the tiles "Construction finie", "7
+essais sur 12", "Après vos essais"; her badge says "bientôt en ligne" once she signed (`desktop.get` gives `accepted`).
+Her waiting card reads `acceptance.clientWindow` too: "Faire 5 essais sur la version de test" / "7 faits sur 12 · 3
+minutes chacun environ" with "Continuer", and "Signer le procès-verbal" / "Possible quand vos 12 essais sont faits"
+shown muted and inactive (a new `disabled` on the Kit's attention item and the shell's waiting item: not a button, the
+muted ink, no opacity) until the report is sent, when KO-1009's "Lire et signer" takes its place. Her Avancement's "Vos
+essais" reads the campaign's days ("du 25 févr. au 3 mars") through `ctx.call("acceptance.clientWindow")` (the estimate
+without a campaign or the module); "Mise en ligne" stays an estimate. Demo states `acceptanceDesk`
+(`/dev/shell?versions=recette&acceptance=open`) and `client-desktop-trials` (`?who=marie&stage=recette`). Differences
+from the plan: no new Acceptance widget: a second project card or "À décider" would have doubled the desktop's, so
+Versions' card and Framing's "À décider" read `acceptance.overview` by its id, as Versions reads `tickets.overview`
+(reversible: an Acceptance widget can take their place once widgets can replace one another). The attention asked
+`acceptance.sign`, which the client desktop never granted (its role's verbs were `read`, `clientRead`, `comment`,
+`validate`): it now asks `acceptance.clientTry`, and a Client's desktop also holds `clientTry` and `sign` (a Viewer
+neither; the server decides again on every call), so KO-1009's "Lire et signer" line shows for real now. A title in
+"Recette › Retours · …" starts in lower case unless it opens with an acronym. The tiles' line may hold 120px (110 before)
+so that "1 anomalie ouverte" stays on one line as the board draws it. Drifts: the "Cliente" and "Agents au travail"
+cards stay the demo's stand-ins (KO-1207), "Livraison" keeps its coming-up line (sprint 11), her badge says "à essayer"
+without the version number (she is told a number only when a version is handed to her, KO-506); the project card's
+title region is compared at 2% (the unit's text renders a few pixels wider than the board). Follow-up KO-1059 (her
+waiting card through events rather than its 30-second poll).
 
 ---
 
