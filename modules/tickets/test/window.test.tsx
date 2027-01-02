@@ -127,8 +127,8 @@ describe("the Tickets window (KO-901)", () => {
     expect(lines[0]?.getAttribute("aria-disabled")).toBeNull();
     const agents = within(screen.getByRole("list", { name: "Équipe" })).getByRole("button");
     expect(agents.textContent).toBe("smart_toyAgents2 au travail");
-    // The Agents app comes with KO-909: until it is on, the line opens nothing.
-    expect(agents.getAttribute("aria-disabled")).toBe("true");
+    // The team's agents open in this window (KO-910).
+    expect(agents.getAttribute("aria-disabled")).toBeNull();
     await user.click(sprints);
     expect(navigate).toHaveBeenCalledWith("/sprints");
     await user.click(lines[1] as HTMLElement);
@@ -136,14 +136,13 @@ describe("the Tickets window (KO-901)", () => {
     await a11y(view.container);
   });
 
-  it("opens the Agents app from its line once it is on, and the breakdown at its address", async () => {
-    apps.add("agents");
-    const { user } = open(async () => BUILT, "/breakdown", false);
+  it("opens the team's agents from its line, and the breakdown at its address", async () => {
+    const { user, navigate } = open(async () => BUILT, "/breakdown", false);
     expect(
       await screen.findByRole("heading", { level: 1, name: "Découper v0.1.0 en tickets" }),
     ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Agents/ }));
-    expect(shell.openApp).toHaveBeenCalledWith("agents");
+    expect(navigate).toHaveBeenCalledWith("/agents");
   });
 
   it("says no version is signed and opens Versions, where the app is on", async () => {

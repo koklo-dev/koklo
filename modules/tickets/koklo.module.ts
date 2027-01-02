@@ -219,6 +219,8 @@ export const tickets = defineModule({
         { path: "/", load: screen },
         { path: "/sprints", load: screen },
         { path: "/breakdown", load: screen },
+        // The team's agents (KO-910).
+        { path: "/agents", load: screen },
         // A sprint's board, in columns or as a list (KO-904).
         { path: "/sprint/$sprint", load: screen },
         // A ticket's page: what it asks, its session, its pull request, its history (KO-905).
