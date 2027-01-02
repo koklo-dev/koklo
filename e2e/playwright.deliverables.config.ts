@@ -19,10 +19,7 @@ export default defineConfig({
     ...(base.webServer as Exclude<typeof base.webServer, readonly unknown[] | undefined>),
     env: {
       KOKLO_PREVIEW_MODULES: "framing,functional,review,versions,data,technical",
-      // Three deliverables reviewed and frozen in a minute or two, Awa and Marie reading at once: more than a real
-      // session's minute allows, for a person and for the organization both.
-      KOKLO_RATE_LIMIT_PERSON_PER_MINUTE: "6000",
-      KOKLO_RATE_LIMIT_ORGANIZATION_PER_MINUTE: "12000",
+      // The default rate limits (KO-1280): the windows share their reads, so the journey needs no more than a person's.
     },
   },
 });

@@ -202,8 +202,9 @@ pnpm --filter @koklo/e2e exec playwright test -c playwright.mockups.config.ts
    yet, KO-1256). v0.2.0's Changes tab says one change in one deliverable, `rendez_vous` modified, and its before and
    after holds the field.
 
-Two people polling for a minute or two read more than a session is allowed: the config raises the person's and the
-organization's limits. `test:journey` runs it seventh, and fails if any of the seven journeys does. Its screenshots are
+It runs with the default rate limits (KO-1280): the windows share their reads, and Awa goes back to her desktop by
+closing its windows rather than loading the page again, except before each Review. It prints how many calls each person
+made, and the most in one minute (Awa: 267, of the 300 she is allowed). `test:journey` runs it seventh, and fails if any of the seven journeys does. Its screenshots are
 in `e2e/journey-screenshots/deliverables/`. Its boards are `FinDonnees*`, `FinTechnique*` and `FinMarie{Donnees,Technique}`.
 
 ```sh
