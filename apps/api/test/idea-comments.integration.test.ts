@@ -2,6 +2,7 @@ import { type AddressInfo, createServer } from "node:net";
 import { serve } from "@hono/node-server";
 import {
   coreActivity,
+  coreAgentTokens,
   coreNotifications,
   coreRoleGrants,
   coreShares,
@@ -17,6 +18,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { newToken } from "../src/agents/tokens.ts";
 import type { Actor } from "../src/deps.ts";
 import { loadModules } from "../src/modules.ts";
 import { buildOrganizationArchive, buildPersonArchive } from "../src/privacy/archive.ts";
@@ -498,9 +500,26 @@ describe("idea.replyComment (KO-307)", () => {
 });
 
 describe("the doors (KO-307)", () => {
+  /**
+   * The client side mints no token since KO-1062; one made before still holds only her rights, so hers is written as
+   * it was stored then.
+   */
   async function tokenOf(user: string): Promise<string> {
-    return (await call<{ token: string }>(user, "agents.createToken", { name: `${user}'s agent` }))
-      .token;
+    if (user !== "marie") {
+      return (
+        await call<{ token: string }>(user, "agents.createToken", { name: `${user}'s agent` })
+      ).token;
+    }
+    const { token, hash, prefix } = newToken();
+    await db.insert(coreAgentTokens).values({
+      organizationId: "lune",
+      userId: user,
+      name: `${user}'s agent`,
+      client: "other",
+      tokenHash: hash,
+      tokenPrefix: prefix,
+    });
+    return token;
   }
   async function agent(user: string): Promise<Client> {
     const client = new Client({ name: "test-agent", version: "1.0.0" });
@@ -713,47 +732,21 @@ describe("the table's own rules (KO-307 review)", () => {
   });
 });
 
-describe("a client's agent token (KO-307 review)", () => {
-  async function limitedAgent(user: string, spaceId: string): Promise<Client> {
-    const { token } = await call<{ token: string }>(user, "agents.createToken", {
-      name: `${user}'s agent`,
-      spaceId,
-    });
-    const client = new Client({ name: "test-agent", version: "1.0.0" });
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
-        requestInit: { headers: { authorization: `Bearer ${token}` } },
-      }),
-    );
-    clients.push(client);
-    return client;
-  }
-  const tool = async (client: Client, name: string, args: Record<string, unknown>) =>
-    (await client.callTool({ name, arguments: args })) as CallToolResult;
-
-  it("stays in her space: it neither reads nor writes on the project, and she cannot ask for the agency's space", async () => {
-    const { site, product, salon } = await world();
+describe("a client's agent token (KO-307 review, KO-1062)", () => {
+  it("is never minted: the client side connects no agent, in her space or the agency's", async () => {
+    const { site, salon, product } = await world();
     await published(site);
-    await comment(site, "Vu par mon agent");
-    // The project lives in the agency's space and is only shared with hers: a token limited to hers does not reach it.
-    const hers = await limitedAgent("marie", salon.id);
-    for (const [name, args] of [
-      ["idea_comments", { projectId: site }],
-      ["idea_comment", { projectId: site, page: "pour-qui", body: "Par mon agent" }],
-    ] as const) {
-      const result = await tool(hers, name, args);
-      expect(result.isError).toBe(true);
-      expect(JSON.stringify(result.structuredContent)).toContain("kit.error.outsideTokenSpace");
+    for (const spaceId of [salon.id, undefined]) {
+      const refused = await call("marie", "agents.createToken", {
+        name: "Agent de Marie",
+        ...(spaceId ? { spaceId } : {}),
+      });
+      expect(refused.code).toBe("FORBIDDEN");
     }
-    expect((await db.execute(`select id from idea_comments` as never)).rows).toHaveLength(1);
-    // She cannot make a token for the agency's space, and another company's token reads nothing of this project.
+    // The agency's space is not even hers to name.
     expect(
       (await call("marie", "agents.createToken", { name: "x", spaceId: product.id })).code,
     ).toBe("NOT_FOUND");
-    const [ailleurs] = (await db.select().from(coreSpaces)).filter(
-      (space) => space.id !== salon.id && space.id !== product.id,
-    );
-    const theirs = await limitedAgent("leo", ailleurs?.id ?? "");
-    expect((await tool(theirs, "idea_comments", { projectId: site })).isError).toBe(true);
+    expect((await db.execute(`select id from core_agent_tokens` as never)).rows).toHaveLength(0);
   });
 });

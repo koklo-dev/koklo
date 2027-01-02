@@ -3,6 +3,7 @@ import { agents, agentsMessages } from "@koklo/agents";
 import { architecture, architectureMessages } from "@koklo/architecture";
 import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
 import { data, dataMessages } from "@koklo/data";
+import { delivery, deliveryMessages } from "@koklo/delivery";
 import { design, designMessages } from "@koklo/design";
 import { framing, framingMessages } from "@koklo/framing";
 import { functional, functionalMessages } from "@koklo/functional";
@@ -38,6 +39,7 @@ export const installedModules: readonly AnyModule[] = [
   architecture,
   tickets,
   acceptance,
+  delivery,
   agents,
   team,
 ];
@@ -59,6 +61,7 @@ export const installedMessages: readonly MessageCatalog[] = [
   architectureMessages,
   ticketsMessages,
   acceptanceMessages,
+  deliveryMessages,
   agentsMessages,
   teamMessages,
 ];

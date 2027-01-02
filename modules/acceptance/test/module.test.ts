@@ -85,7 +85,7 @@ describe("the Acceptance module (KO-1001)", () => {
     ]);
   });
 
-  it("declares its tables, its operations and its events (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns; KO-1007: classify; KO-1008: the release notes; KO-1009: the report; KO-1010: the signature; KO-1012: her desktop's window)", () => {
+  it("declares its tables, its operations and its events (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns; KO-1007: classify; KO-1008: the release notes; KO-1009: the report; KO-1010: the signature; KO-1012: her desktop’s window; sprint 11: the signature Delivery reads)", () => {
     expect(acceptance.tables?.map((table) => table.name)).toEqual([
       "acceptance_campaigns",
       "acceptance_proposals",
@@ -135,6 +135,7 @@ describe("the Acceptance module (KO-1001)", () => {
       ["acceptance.clientReport", "acceptance.clientRead", "read"],
       ["acceptance.sign", "acceptance.sign", "irreversible"],
       ["acceptance.clientWindow", "acceptance.clientRead", "read"],
+      ["acceptance.signed", "acceptance.read", "read"],
     ]);
     // Her reserves become minor defects' tickets, made by the Tickets module (KO-1010).
     expect(Object.keys(acceptance.events ?? {})).toEqual([

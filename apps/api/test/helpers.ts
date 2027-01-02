@@ -99,6 +99,8 @@ export async function seedMember(
 
 export type Harness = {
   app: ReturnType<typeof createApp>;
+  /** What the app was built with, to build another door over the same services. */
+  deps: ApiDeps;
   mail: { to: string; subject: string; text: string; html?: string }[];
   /** Emails queued for the worker (KO-108), in order, whether or not they could be sent. */
   queuedMail: MailJobData[];
@@ -307,6 +309,7 @@ export function harness(
   });
   return {
     app,
+    deps,
     mail,
     queuedMail,
     synced,

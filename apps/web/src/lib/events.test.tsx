@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connection } from "./connection.ts";
-import { FRAMING_SETTLE, REFRESH_EVERY, useProjectEvents } from "./events.ts";
+import { dependentsOf, FRAMING_SETTLE, REFRESH_EVERY, useProjectEvents } from "./events.ts";
 import { sharedQuery, sharedRead } from "./shared-reads.ts";
 
 /** The project's event stream, faked: the test sends the events the server would. */
@@ -52,7 +52,10 @@ function fakeApi() {
  * the Framing folder reads it too, the Review reads `review.overview` and the Versions window `versions.list`, and a
  * Tickets window `tickets.overview`; each window reads again when told (`onChanged`), through the shared reads.
  */
-function desktop(api: ReturnType<typeof fakeApi>) {
+function desktop(
+  api: ReturnType<typeof fakeApi>,
+  dependents?: ReadonlyMap<string, readonly string[]>,
+) {
   const queryClient = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -65,6 +68,9 @@ function desktop(api: ReturnType<typeof fakeApi>) {
     ],
     versions: [["versions.list", { projectId: PROJECT }]],
     tickets: [["tickets.overview", { projectId: PROJECT }]],
+    ...(dependents
+      ? { acceptance: [["acceptance.overview", { projectId: PROJECT }]] as const }
+      : {}),
   };
   const readAll = () => {
     for (const reads of Object.values(windows))
@@ -73,7 +79,7 @@ function desktop(api: ReturnType<typeof fakeApi>) {
   const rendered = renderHook(
     () => {
       useQuery(sharedQuery("framing.overview", { projectId: PROJECT }, api.call));
-      return useProjectEvents(PROJECT, undefined, readAll);
+      return useProjectEvents(PROJECT, undefined, readAll, dependents);
     },
     { wrapper },
   );
@@ -150,6 +156,31 @@ describe("the project's events (KO-509, KO-1280)", () => {
     await act(async () => await vi.advanceTimersByTimeAsync(FRAMING_SETTLE));
     await answered();
     expect(api.requests).toEqual(["tickets.overview"]);
+  });
+
+  it("reads again, once, the reads of the modules that require the emitter (KO-1061)", async () => {
+    const api = fakeApi();
+    const dependents = dependentsOf([
+      { id: "tickets", requires: ["versions"] },
+      { id: "acceptance", requires: ["versions", "tickets"] },
+      { id: "delivery", requires: ["acceptance"] },
+    ]);
+    expect(dependents.get("tickets")).toEqual(["acceptance", "delivery"]);
+    const { source } = desktop(api, dependents);
+    await answered();
+    api.requests.length = 0;
+    act(() => {
+      for (let step = 0; step < 5; step += 1)
+        source.send("module.event", {
+          type: "module.event",
+          name: "tickets.changed",
+          module: "tickets",
+          projectId: PROJECT,
+        });
+    });
+    await act(async () => await vi.advanceTimersByTimeAsync(FRAMING_SETTLE));
+    await answered();
+    expect([...api.requests].sort()).toEqual(["acceptance.overview", "tickets.overview"]);
   });
 
   it("gathers the changes of a second into one read while they keep coming", async () => {

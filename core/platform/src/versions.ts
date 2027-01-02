@@ -307,6 +307,8 @@ export const versionOperationSpecs = {
           content: VersionContent,
           /** The client signed its acceptance report (KO-1010): the badge reads "recette signée" (KO-1012). */
           accepted: z.boolean().optional(),
+          /** When it went live (Delivery, KO-1105); null before. */
+          deliveredAt: z.string().nullable().optional(),
         }),
       ),
       /** Elements planned for no version: "Plus tard". */

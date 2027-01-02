@@ -104,7 +104,7 @@ describe("the apps of a client's desktop", () => {
       "idea",
       "tickets",
       "acceptance",
-      "client-site",
+      "delivery",
     ]);
   });
 
@@ -112,7 +112,7 @@ describe("the apps of a client's desktop", () => {
     expect(names(clientDesktopModules([idea, team], ["project-info"]))).toEqual([
       "tickets",
       "acceptance",
-      "client-site",
+      "delivery",
     ]);
   });
 
@@ -126,7 +126,7 @@ describe("the apps of a client's desktop", () => {
       operations: [],
       apps: [
         defineApp({
-          id: "client-site",
+          id: "delivery",
           title: "web.clientDesktop.site.title",
           icon: "language",
           permission: "delivery.read",
@@ -137,7 +137,7 @@ describe("the apps of a client's desktop", () => {
       ],
     });
     const found = clientDesktopModules([delivery], ["delivery"]);
-    expect(names(found)).toEqual(["client-site", "tickets", "acceptance"]);
+    expect(names(found)).toEqual(["delivery", "tickets", "acceptance"]);
     expect(found[0]?.id).toBe("delivery");
   });
 
@@ -574,7 +574,7 @@ describe("her desktop while she plays her trials (KO-1012, board FinMarieEssais)
       idea: { line: "Version validée", current: true },
       tickets: { line: "Construction finie" },
       acceptance: { line: "7 essais sur 12" },
-      "client-site": { line: "Après vos essais" },
+      delivery: { line: "Après vos essais" },
     });
     expect(clientBadgeOf(m, "acceptance", { version: "0.1.0" })).toBe("à essayer");
   });

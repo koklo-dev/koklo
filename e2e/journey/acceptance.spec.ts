@@ -835,7 +835,7 @@ ${cases.map((name) => `<testcase classname="recette" name="${name.replace(/&/g, 
   });
 
   // ---- Only Marie signs (KO-1010) --------------------------------------------------------------------------------------
-  await test.step("no agent signs: the team's agent and Marie's own are refused acceptance_sign", async () => {
+  await test.step("no agent signs: the team's agent is refused acceptance_sign, and Marie mints no token", async () => {
     // The CI's token, an Owner's: every other acceptance tool, not the signature.
     const listed = await mcp(ciToken, "tools/list");
     const names = (listed.tools ?? []).map((one) => one.name);
@@ -846,18 +846,12 @@ ${cases.map((name) => `<testcase classname="recette" name="${name.replace(/&/g, 
       arguments: { projectId, fingerprint: "0".repeat(64), decision: "accepted" },
     });
     expect(refused.isError).toBe(true);
-    // Her own agent, with a token she made herself (the device grant never gives the client side one, KO-1062): it holds
-    // her rights, not her signature.
-    const { token } = await rpc<{ token: string }>(marie, "agents.createToken", {
-      name: "Agent de Marie",
+    // She has no agent of her own: the client side mints no token, at any door (KO-1062).
+    const minted = await marie.request.post("/rpc/agents/createToken", {
+      data: { json: { name: "Agent de Marie" } },
+      headers: { origin: ORIGIN },
     });
-    const hers = await mcp(token, "tools/list");
-    expect((hers.tools ?? []).map((one) => one.name)).not.toContain("acceptance_sign");
-    const hersRefused = await mcp(token, "tools/call", {
-      name: "acceptance_sign",
-      arguments: { projectId, fingerprint: "0".repeat(64), decision: "accepted" },
-    });
-    expect(hersRefused.isError, JSON.stringify(hersRefused)).toBe(true);
+    expect(minted.status(), await minted.text()).toBe(403);
   });
 
   await test.step("Marie signs the report: the version may go live", async () => {

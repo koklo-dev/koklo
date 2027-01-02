@@ -28,6 +28,11 @@ import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { deliverToAcceptance, type GithubAcceptanceDeps } from "./github-acceptance.ts";
 import { createStateSigner } from "./github-app.ts";
+import {
+  deliverToDelivery,
+  type GithubDeliveryDeps,
+  startDeliveryHealth,
+} from "./github-delivery.ts";
 import { deliverToTickets, type GithubTicketsDeps } from "./github-tickets.ts";
 import { invitationPageRoutes } from "./invitation-page.ts";
 import { clientStandingOf } from "./koklo-agent/client-standing.ts";
@@ -61,7 +66,7 @@ import { operationsRouter, screenSessionOf, toRpcError } from "./operations/rpc.
 import { temporaryModules } from "./operations/temporary-modules.ts";
 import { operationTracing } from "./operations/tracing.ts";
 import { usageOperations } from "./operations/usage.ts";
-import { versionsModule, versionsOperations } from "./operations/versions.ts";
+import { markVersionDelivered, versionsModule, versionsOperations } from "./operations/versions.ts";
 import { preferencesResolverOf } from "./preferences.ts";
 import { downloadableArchive } from "./privacy/jobs.ts";
 import { privacyOperations } from "./privacy/operations.ts";
@@ -105,6 +110,11 @@ export type AppOptions = {
    * served when `framing` is one of them, and the screen reads the list from `/api/config`.
    */
   readonly previewModules?: readonly PreviewModuleId[];
+  /**
+   * Runs Delivery's site check every 20 seconds (KO-1105), when the module is on: the server turns it on, tests call
+   * `sweepDeliveryHealth` themselves.
+   */
+  readonly watchDeliveries?: boolean;
   /** The modules' message catalogs, for `ctx.t`; the Kit's own always comes first. */
   readonly messages?: readonly MessageCatalog[];
   /** Wrap every operation call, on every door, inside its trace (KO-017): rate limits (KO-026). */
@@ -296,9 +306,23 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
           checks: deps.checkQueue,
         }
       : null;
+  // What Delivery records of GitHub (KO-1102) and its site check (KO-1105), when the module is on.
+  const githubDelivery: GithubDeliveryDeps | null = modules.modules.some(
+    (module) => module.id === "delivery",
+  )
+    ? {
+        db: deps.db,
+        catalog: eventCatalogOf(registry.modules),
+        translator,
+        access,
+        github: deps.github,
+        markDelivered: (projectId, version) => markVersionDelivered(deps, projectId, version),
+      }
+    : null;
   return {
     githubTickets,
     githubAcceptance,
+    githubDelivery,
     registry,
     access,
     router,
@@ -319,6 +343,8 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   const app = new Hono();
   const operations = operationDoorsOf(deps, options);
+  if (options.watchDeliveries && operations.githubDelivery)
+    startDeliveryHealth(operations.githubDelivery);
 
   app.use(requestIds());
 
@@ -691,6 +717,17 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
           "A GitHub event could not be applied to the acceptance",
         );
       });
+    }
+    // A deployment workflow's run, the release pull request and its `koklo/version` check (KO-1102).
+    if (operations.githubDelivery) {
+      await deliverToDelivery(operations.githubDelivery, eventName, payload).catch(
+        (error: unknown) => {
+          logger.warn(
+            { event: eventName, error: error instanceof Error ? error.message : String(error) },
+            "A GitHub event could not be applied to the delivery",
+          );
+        },
+      );
     }
     if (eventName !== "push") return c.body(null, 204);
     const branch = payload.ref?.startsWith("refs/heads/")

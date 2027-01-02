@@ -26,7 +26,7 @@ import { ClientKokloUnavailable } from "../koklo/client-card.tsx";
 import { KokloChat } from "../koklo/koklo-chat.tsx";
 import { callOperation, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
-import { useProjectEvents } from "../lib/events.ts";
+import { dependentsOf, useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate, type WebMessages } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import { sharedQuery } from "../lib/shared-reads.ts";
@@ -380,7 +380,7 @@ export function clientAppStatus(
     acceptance: {
       line: m["web.clientDesktop.line.trials"]({ played: trials.played, total: trials.total }),
     },
-    "client-site": { line: m["web.clientDesktop.line.afterTrials"]() },
+    delivery: { line: m["web.clientDesktop.line.afterTrials"]() },
   };
 }
 
@@ -511,7 +511,8 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   // Her groups (`clientGroup`) stay once a version was handed to her, whatever the current version is.
   const groupStage = clientGroupStage(stage, current?.versionHanded ?? false);
   const notifications = useNotifications(workspace.catalogs);
-  useProjectEvents(projectId, notifications.arrive);
+  const dependents = useMemo(() => dependentsOf(workspace.modules), [workspace.modules]);
+  useProjectEvents(projectId, notifications.arrive, undefined, dependents);
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
   const account = useAccount(me, {

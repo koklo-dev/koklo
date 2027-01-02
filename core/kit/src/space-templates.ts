@@ -65,6 +65,8 @@ const DESIGNER_NOT_CODE = [
   "versions.merge",
   // Opening the acceptance campaign, recording its results and sending the report (sprint 10, KO-1001).
   "acceptance.manage",
+  // Telling Koklo about a deployment, and making a failed go-live's ticket (sprint 11, KO-1102).
+  "delivery.report",
 ] as const;
 
 /** Versions are created, renumbered and deleted by the Owner and Admin only (ADR 0003). */
@@ -98,6 +100,15 @@ const AGENCY_TICKETS = ["tickets.read", "tickets.manage"] as const;
  * team's campaign, its scenarios or its classification.
  */
 const AGENCY_ACCEPTANCE = ["acceptance.read", "acceptance.manage", "acceptance.comment"] as const;
+
+/**
+ * Delivery is how the agency follows a version to production (sprint 11): the client reads her own `Votre site`
+ * (`delivery.clientRead`, KO-1107), never the environments, the runs or the pull requests.
+ */
+const AGENCY_DELIVERY = ["delivery.read", "delivery.report"] as const;
+
+/** The project's journal is the agency's record of who did what (KO-1109): the client side reads none of it. */
+const AGENCY_JOURNAL = ["journal.read"] as const;
 
 /** Her trials and her signature (sprint 10): the client plays and signs; a viewer of her company only reads. */
 const CLIENT_ACCEPTANCE = ["acceptance.clientTry", "acceptance.sign"] as const;
@@ -157,6 +168,10 @@ export const productSpace = defineSpaceTemplate({
     "tickets",
     // The Acceptance app (KO-1001), likewise for acceptance.read and acceptance.manage.
     "acceptance",
+    // The Delivery app (KO-1101), likewise for delivery.read and delivery.report.
+    "delivery",
+    // The Journal app (KO-1109), likewise for journal.read.
+    "journal",
     "versions",
     "project-info",
   ],
@@ -182,6 +197,8 @@ export const clientSpace = defineSpaceTemplate({
         ...AGENCY_DELIVERABLES,
         ...AGENCY_TICKETS,
         ...AGENCY_ACCEPTANCE,
+        ...AGENCY_DELIVERY,
+        ...AGENCY_JOURNAL,
       ],
     },
     {
@@ -196,6 +213,8 @@ export const clientSpace = defineSpaceTemplate({
         ...AGENCY_DELIVERABLES,
         ...AGENCY_TICKETS,
         ...AGENCY_ACCEPTANCE,
+        ...AGENCY_DELIVERY,
+        ...AGENCY_JOURNAL,
       ],
     },
   ],
@@ -213,6 +232,8 @@ export const clientSpace = defineSpaceTemplate({
     "tickets",
     // Her trials and her signature of the acceptance report (KO-1001, played from KO-1005).
     "acceptance",
+    // Her `Votre site` (`delivery.clientRead`, KO-1107).
+    "delivery",
     "project-info",
   ],
 });

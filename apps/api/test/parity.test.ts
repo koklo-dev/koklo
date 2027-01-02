@@ -508,6 +508,36 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.operations.filter((id) => id.startsWith("acceptance."))).toEqual([]);
   });
 
+  it("serves the Delivery module's operations on every door only when it is on (KO-1101 to KO-1107)", () => {
+    const inventory = inventoryOf({
+      ...optionsWith(),
+      previewModules: ["framing", "versions", "design", "tickets", "acceptance", "delivery"],
+    });
+    expect(parityProblems(inventory)).toEqual([]);
+    // Koklo reads GitHub and never deploys: reading, telling a deployment another CI ran, a failure's ticket; her site.
+    for (const tool of [
+      "delivery_overview",
+      "delivery_goLive",
+      "delivery_history",
+      "delivery_report",
+      "delivery_failureTicket",
+      "delivery_clientSite",
+      "acceptance_signed",
+    ]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
+    expect(inventory.rpcRoutes).toContain("/rpc/delivery/report");
+    expect(
+      inventory.operations.filter((id) => /^delivery\..*(deploy|merge|tag)/i.test(id)),
+    ).toEqual([]);
+    const without = inventoryOf({
+      ...optionsWith(),
+      previewModules: ["framing", "versions", "design", "tickets", "acceptance"],
+    });
+    expect(without.operations.filter((id) => id.startsWith("delivery."))).toEqual([]);
+  });
+
   it("refuses the client's own answers on the trials and her signature to any agent token, hers included (KO-1005, KO-1006, KO-1010)", async () => {
     const options = {
       ...optionsWith(),

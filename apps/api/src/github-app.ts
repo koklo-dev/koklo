@@ -1,6 +1,11 @@
 import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import type { GithubRepo } from "@koklo/contract";
-import { type GithubAppSettings, listInstallationRepos } from "@koklo/github";
+import {
+  type GithubAppSettings,
+  listInstallationRepos,
+  type RunFailure,
+  readRunFailure,
+} from "@koklo/github";
 
 /** Path of the return from GitHub after installation (the app's "Setup URL"). */
 export const INSTALL_CALLBACK_PATH = "/api/github/callback";
@@ -27,6 +32,8 @@ export type GithubAccess = {
    */
   verifyInstallation(code: string, installationId: number): Promise<VerifiedInstallation | null>;
   listRepos(installationId: number): Promise<GithubRepo[]>;
+  /** A failed workflow run's failed job and its log (Delivery, KO-1106), with the installation's token. */
+  readRunFailure?(installationId: number, repository: string, runId: number): Promise<RunFailure>;
 };
 
 const b64 = (value: Buffer | string) => Buffer.from(value).toString("base64url");
@@ -115,5 +122,7 @@ export function githubAccess(
     },
 
     listRepos: (installationId) => listInstallationRepos(app, installationId),
+    readRunFailure: (installationId, repository, runId) =>
+      readRunFailure(app, installationId, repository, runId),
   };
 }

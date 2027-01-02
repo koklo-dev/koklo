@@ -18,6 +18,7 @@
     "@formatjs/intl-localematcher": "0.10.4",
     "@hono/node-server": "1.19.18",
     "@koklo/acceptance": "workspace:*",
+    "@koklo/delivery": "workspace:*",
     "@koklo/agents": "workspace:*",
     "@koklo/architecture": "workspace:*",
     "@koklo/contract": "workspace:*",

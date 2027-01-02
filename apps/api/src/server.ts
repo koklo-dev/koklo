@@ -197,6 +197,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       // Every installed module's catalog: a log line, a module's text or an error over MCP in the reader's language.
       messages: installedMessages,
       previewModules: config.previewModules,
+      watchDeliveries: true,
       ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
     },
   );
