@@ -52,10 +52,14 @@ const firstOf = (name: string) => firstNameOf(name, "");
 
 /**
  * What her role holds, as the template's roles say it (ADR 0006): a Client reads, comments and validates, a Viewer
- * (the Business role) reads only. The windows ask it to show their controls; the server decides again on every call.
+ * (the Business role) reads only; both read what the modules keep for the client side (`<module>.clientRead`: her
+ * `Avancement`, KO-912, the summaries of the team's documents, KO-1307). The windows ask it to show their controls; the
+ * server decides again on every call.
  */
 export const clientCanOf = (role: Role | undefined) => (permission: string) =>
-  (role === "business" ? /\.read$/ : /\.(read|comment|validate)$/).test(permission);
+  (role === "business" ? /\.(read|clientRead)$/ : /\.(read|clientRead|comment|validate)$/).test(
+    permission,
+  );
 
 /** The version prepared after one she signed (`release` of `desktop.get`, KO-608). */
 export type ClientRelease = DesktopProject["release"];

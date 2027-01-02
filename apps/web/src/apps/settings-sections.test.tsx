@@ -80,15 +80,17 @@ describe("what her role holds on her desktop", () => {
       can("idea.comment"),
       can("idea.validate"),
       can("idea.write"),
-    ]).toEqual([true, true, true, false]);
+      can("tickets.clientRead"),
+    ]).toEqual([true, true, true, false, true]);
   });
 
   it("lets a Viewer read and nothing else", () => {
     const can = clientCanOf("business");
-    expect([can("idea.read"), can("idea.comment"), can("idea.validate")]).toEqual([
-      true,
-      false,
-      false,
-    ]);
+    expect([
+      can("idea.read"),
+      can("idea.comment"),
+      can("idea.validate"),
+      can("tickets.clientRead"),
+    ]).toEqual([true, false, false, true]);
   });
 });
