@@ -5,20 +5,31 @@ import type { ModuleHost } from "@koklo/shell";
  * v0.1.0 signed by Marie and not broken down yet, Koklo proposing 14 tickets in 2 sprints (`tickets.breakdown`,
  * KO-902); `&tickets=sprints` once its 14 tickets exist, in 2 sprints with 9 done, three tickets waiting for a person
  * and 2 agents at work (board FinTickets, `tickets.sprints` and `tickets.search`, KO-903); `&tickets=sprint` on sprint
- * 2's board (boards FinTicketsSprint, FinTicketsListe and FinTicketsSombre, `tickets.sprint`, KO-904); `&tickets=none` before any
+ * 2's board (boards FinTicketsSprint, FinTicketsListe and FinTicketsSombre, `tickets.sprint`, KO-904); `&tickets=ticket` on
+ * TK-110's page (board FinTicketsTicket, `tickets.ticket` and `tickets.history`, KO-905); `&tickets=none` before any
  * version is signed; `loading` never answers; `failed` cannot read. The signed version's card in Versions
  * (`?versions=signed`, board FinVersionsSignee) reads the same, so it offers `Générer les tickets`.
  */
-export type TicketsDemo = "decoupage" | "sprints" | "sprint" | "none" | "loading" | "failed";
+export type TicketsDemo =
+  | "decoupage"
+  | "sprints"
+  | "sprint"
+  | "ticket"
+  | "none"
+  | "loading"
+  | "failed";
 
-const DEMOS: readonly TicketsDemo[] = ["sprints", "sprint", "none", "loading", "failed"];
+const DEMOS: readonly TicketsDemo[] = ["sprints", "sprint", "ticket", "none", "loading", "failed"];
+
+/** The demos where v0.1.0's tickets exist. */
+const built = (demo: TicketsDemo) => demo === "sprints" || demo === "sprint" || demo === "ticket";
 
 export const ticketsDemoOf = (value: string | null): TicketsDemo =>
   DEMOS.find((demo) => demo === value) ?? "decoupage";
 
-/** The page the window opens on: sprint 2's board for `&tickets=sprint`, else the app's start. */
+/** The page the window opens on: sprint 2's board, TK-110's page, else the app's start. */
 export const ticketsDemoAt = (demo: TicketsDemo): string | undefined =>
-  demo === "sprint" ? "/sprint/2" : undefined;
+  demo === "sprint" ? "/sprint/2" : demo === "ticket" ? "/ticket/TK-110" : undefined;
 
 /** `tickets.overview` as the module answers it for the board's project. */
 function overviewOf(demo: TicketsDemo) {
@@ -32,7 +43,7 @@ function overviewOf(demo: TicketsDemo) {
     canManage: true,
   };
   if (demo === "none") return { ...base, version: null, proposed: null };
-  if (demo !== "sprints" && demo !== "sprint") return base;
+  if (!built(demo)) return base;
   return {
     ...base,
     version: { number: "0.1.0", state: "construction" },
@@ -68,12 +79,12 @@ const PROPOSED: readonly [string, number, string, string][] = [
 /** `tickets.breakdown` as the module answers it for the board's project, before the tickets are created. */
 function breakdownOf(demo: TicketsDemo) {
   let feature = 0;
-  const built = demo === "sprints" || demo === "sprint";
+  const done = built(demo);
   return {
-    version: { number: "0.1.0", state: built ? "construction" : "validated" },
+    version: { number: "0.1.0", state: done ? "construction" : "validated" },
     signature: { by: "Marie Lefèvre", at: "2027-02-09T10:00:00.000Z" },
-    brokenDown: built,
-    proposal: built
+    brokenDown: done,
+    proposal: done
       ? null
       : {
           id: "00000000-0000-4000-8000-000000000902",
@@ -218,6 +229,108 @@ function searchOf(input: unknown) {
   return { items: [], tickets: found, total: found.length };
 }
 
+/** Board FinTicketsTicket's mockup in its 268 × 148 px frame: its bars, its eight tiles, its dark button. */
+const MOCKUP_WIDTH = 1280;
+const px = (value: number) => `${((value * MOCKUP_WIDTH) / 268).toFixed(2)}px`;
+const block = (x: number, y: number, width: number, height: number, color: string, radius = 4) =>
+  `<div style="position:absolute;left:${px(x)};top:${px(y)};width:${px(width)};height:${px(height)};border-radius:${px(radius)};background:${color}"></div>`;
+const MOCKUP_HTML = [
+  '<!doctype html><html><head><meta charset="utf-8"></head>',
+  '<body style="margin:0;background:#f8f8fa"><main data-k="page" style="position:relative;height:100vh">',
+  block(12, 12, 146, 10, "#d4d2dd", 5),
+  block(12, 28, 98, 8, "#e8e7ee"),
+  ...[48, 83].flatMap((y, row) =>
+    [12, 74, 137, 199].map((x, index) =>
+      block(
+        x,
+        y,
+        index === 1 ? 58 : 57,
+        row === 0 ? 30 : 29,
+        row === 0 && index === 2 ? "#d4d2dd" : "#e8e7ee",
+      ),
+    ),
+  ),
+  block(186, 118, 70, 18, "#16141f", 9).replace("<div ", '<div data-k="pay" '),
+  "</main></body></html>",
+].join("");
+
+/**
+ * `tickets.ticket` of TK-110 (board FinTicketsTicket): `À relire`, Moussa's with Claude Code, three features and 9
+ * criteria, screen S-06 validated by Marie on the desktop and the phone, a built screen pushed.
+ */
+function ticketOf() {
+  const deposit = { id: "acompte", title: "Paiement de l’acompte" };
+  return {
+    version: { number: "0.1.0", state: "construction" },
+    ticket: {
+      key: "TK-110",
+      number: 110,
+      title: "Payer l’acompte",
+      state: "in_review",
+      sprint: 2,
+      blockedReason: null,
+      assignee: { id: "moussa", name: "Moussa Keita" },
+      agent: { client: "claude-code" },
+    },
+    features: [
+      { id: "F-016", title: "Payer un acompte", group: deposit, criteria: 5, scenario: "@TS-016" },
+      { id: "F-017", title: "Recevoir un reçu", group: deposit, criteria: 2, scenario: "@TS-017" },
+      {
+        id: "F-011",
+        title: "Garder le créneau pendant le paiement",
+        group: { id: "reservation", title: "Réservation d’un créneau" },
+        criteria: 2,
+        scenario: "@TS-011",
+      },
+    ],
+    criteria: 9,
+    driftLimit: 4,
+    screen: {
+      id: "S-06",
+      title: "Paiement de l’acompte",
+      mockup: { support: "desktop", width: MOCKUP_WIDTH, html: MOCKUP_HTML },
+      validated: {
+        by: "Marie Lefèvre",
+        at: "2027-02-08T10:00:00.000Z",
+        supports: ["phone", "desktop"],
+      },
+      pushed: true,
+    },
+    canManage: true,
+  };
+}
+
+/** `tickets.history` of TK-110: moved to `À relire`, taken, created. */
+const HISTORY = {
+  entries: [
+    {
+      id: "00000000-0000-4000-8000-000000009053",
+      operationId: "tickets.move",
+      text: "a passé TK-110 à « À relire »",
+      author: "Moussa, par son agent",
+      occurredAt: "2027-02-19T10:42:00.000Z",
+      when: "19 févr. 2027, 11:42",
+    },
+    {
+      id: "00000000-0000-4000-8000-000000009052",
+      operationId: "tickets.assign",
+      text: "a attribué TK-110",
+      author: "Karim",
+      occurredAt: "2027-02-18T09:05:00.000Z",
+      when: "18 févr. 2027, 10:05",
+    },
+    {
+      id: "00000000-0000-4000-8000-000000009051",
+      operationId: "tickets.create",
+      text: "a créé 14 tickets pour v0.1.0 (TK-101 à TK-114)",
+      author: "Awa",
+      occurredAt: "2027-02-09T11:00:00.000Z",
+      when: "9 févr. 2027, 12:00",
+    },
+  ],
+  complete: true,
+};
+
 export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost {
   const answer = <Output>(operation: string, input: unknown, next: ModuleHost["call"]) => {
     if (!operation.startsWith("tickets.")) return next<Output>(operation, input);
@@ -228,6 +341,8 @@ export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost
     if (operation === "tickets.sprints") return Promise.resolve(sprintsOf() as Output);
     if (operation === "tickets.search") return Promise.resolve(searchOf(input) as Output);
     if (operation === "tickets.sprint") return Promise.resolve(sprintOf(input) as Output);
+    if (operation === "tickets.ticket") return Promise.resolve(ticketOf() as Output);
+    if (operation === "tickets.history") return Promise.resolve(HISTORY as Output);
     // Creating or moving the tickets is not played in the demo: the board's state stays as it is.
     return Promise.reject(new Error("The demo changes no tickets."));
   };
