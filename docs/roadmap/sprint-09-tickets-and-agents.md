@@ -302,7 +302,7 @@ and the pages, where the board draws it; the rest shifted by the one-window rule
 
 ### KO-903 · See the version's sprints and what needs a look now
 
-**Module** `tickets` · **Size** M · **Status** To do · **Depends on** KO-902
+**Module** `tickets` · **Size** M · **Status** In review · **Depends on** KO-902
 
 **Screens**: `FinTickets`.
 
@@ -336,6 +336,19 @@ a person.
 **Data**: none new.
 
 **Out of scope**: creating or reordering sprints by hand (follow-up if asked), burndown charts.
+
+**Built** (in review): the rules are pure in the module's domain (`sprintState`, `waitingTickets`, `searchTickets`).
+A sprint is `Terminé` once all its tickets are done, `À venir` before its first day, else `En cours` (also past its last
+day while tickets remain); "today" is the person's day. What waits is one row a ticket with its most urgent reason, a
+pull request to review first, then blocked, then a screen drift, then by number; a done ticket never waits. Only the
+blocked reason is stored yet: `tickets.sprints` feeds the pull request's review and the screen drift once KO-907 and
+KO-908 store them (the domain takes them already). The signature's day comes from `versions.get`, and the people's
+names from `ctx.people.names` (a former member's avatar stays blank). `tickets.search` is made with `defineSearch`, so
+it is also the module's search ⌘K (results open the sprints until the ticket's page, KO-905); the page lists at most 50
+results, with how many were found. The waiting rows and the sprint rows draw their chevron but open nothing until the
+ticket's page (KO-905) and the sprint's (KO-904) exist. Board FinTickets is compared on its whole content (the left
+part shifted by the one-window rule, what stands against the window's right edge where the board draws it); the demo's
+assignees are named so their avatars take the board's tones.
 
 ---
 
