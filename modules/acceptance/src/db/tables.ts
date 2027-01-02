@@ -1,5 +1,6 @@
 import { date, defineTable, integer, json, person, text, timestamp, uuid } from "@koklo/kit";
 import { CAMPAIGN_STATES } from "../domain/campaign.ts";
+import { NOTES_AUTHORS, type NoteLine } from "../domain/notes.ts";
 import { TRIAL_AUTHORS } from "../domain/proposal.ts";
 import type { TagCounts } from "../domain/results.ts";
 
@@ -239,5 +240,31 @@ export const acceptanceAttachments = defineTable(
   {
     indexes: [{ columns: ["organizationId", "returnId"] }],
     checks: [{ column: "type", oneOf: ["image/png", "image/jpeg"] }],
+  },
+);
+
+/**
+ * The release notes of a campaign (KO-1008): one sentence per group of the signed version (`lines`, in the spec's
+ * order), whom they are written for, what comes next (`later`, null when nothing is planned) and the version it names,
+ * who wrote them (`koklo`, `rules`, or `team` once edited by hand: Koklo then rewrites them only when asked), when, and
+ * who edited them last. One row per campaign; a new campaign of the version starts from the team's words.
+ */
+export const acceptanceReleaseNotes = defineTable(
+  "acceptance_release_notes",
+  {
+    projectId: uuid(),
+    campaignId: uuid(),
+    lines: json<NoteLine[]>(),
+    audience: text().optional(),
+    later: text().optional(),
+    laterVersion: text().optional(),
+    writtenBy: text(),
+    writtenAt: timestamp(),
+    editedBy: person().optional(),
+    editedAt: timestamp().optional(),
+  },
+  {
+    indexes: [{ columns: ["organizationId", "campaignId"], unique: true }],
+    checks: [{ column: "writtenBy", oneOf: NOTES_AUTHORS }],
   },
 );

@@ -1,6 +1,6 @@
 /**
  * The window's pages: the campaign's overview, a group's checks and a feature's scenarios (KO-1004), a trial of the
- * client (KO-1006), the returns and one return (KO-1007), and the campaign Koklo proposes (KO-1002).
+ * client (KO-1006), the returns and one return (KO-1007), the release notes (KO-1008), and the campaign Koklo proposes (KO-1002).
  */
 export const CAMPAIGN_ROUTE = "/campaign";
 export const PROPOSAL_ROUTE = "/proposal";
@@ -11,6 +11,8 @@ export const trialRoute = (key: string): string => `/trial/${key}`;
 export const RETURNS_ROUTE = "/returns";
 export const returnRoute = (id: string): string => `/return/${id}`;
 export const trialFromReturnsRoute = (key: string): string => `/trial/${key}?from=returns`;
+/** The release notes (KO-1008). */
+export const NOTES_ROUTE = "/notes";
 
 /** The page shown, or why there is none: no signed version, or a version not built yet. */
 export type Page =
@@ -22,4 +24,5 @@ export type Page =
   | { readonly feature: string }
   | { readonly trial: string; readonly fromReturns?: boolean }
   | "returns"
-  | { readonly return: string };
+  | { readonly return: string }
+  | "notes";

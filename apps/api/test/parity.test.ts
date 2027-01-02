@@ -476,6 +476,17 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       expect(inventory.agentTools).toContain(tool);
     }
     expect(inventory.rpcRoutes).toContain("/rpc/acceptance/classify");
+    // KO-1008: the release notes, written by Koklo or edited by hand; the client reads hers.
+    for (const tool of [
+      "acceptance_writeNotes",
+      "acceptance_editNotes",
+      "acceptance_notes",
+      "acceptance_clientNotes",
+    ]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
+    expect(inventory.rpcRoutes).toContain("/rpc/acceptance/editNotes");
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets"],

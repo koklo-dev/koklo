@@ -1,5 +1,6 @@
-import type { OperationContext, TableColumn } from "@koklo/kit";
+import { createTranslator, kitMessages, type OperationContext, type TableColumn } from "@koklo/kit";
 import { vi } from "vitest";
+import { acceptanceMessages } from "../src/messages.ts";
 
 export const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
@@ -198,6 +199,7 @@ export function contextOf(options: Options = {}) {
     projectId: PROJECT,
     actor: { kind: "person", userId: "awa" },
     timeZone: "Europe/Paris",
+    t: createTranslator([kitMessages, acceptanceMessages]).forLocale("fr-FR"),
     can: async (permission: string) => permissions.has(permission),
     spec: {
       versions: async () =>

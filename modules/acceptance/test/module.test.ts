@@ -80,10 +80,11 @@ describe("the Acceptance module (KO-1001)", () => {
       "/trial/$trial",
       "/returns",
       "/return/$return",
+      "/notes",
     ]);
   });
 
-  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns; KO-1007: classify)", () => {
+  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns; KO-1007: classify; KO-1008: the release notes)", () => {
     expect(acceptance.tables?.map((table) => table.name)).toEqual([
       "acceptance_campaigns",
       "acceptance_proposals",
@@ -92,6 +93,7 @@ describe("the Acceptance module (KO-1001)", () => {
       "acceptance_runs",
       "acceptance_returns",
       "acceptance_attachments",
+      "acceptance_release_notes",
     ]);
     expect(
       acceptance.operations.map((operation) => [
@@ -121,6 +123,10 @@ describe("the Acceptance module (KO-1001)", () => {
       ["acceptance.addReturn", "acceptance.comment", "write"],
       ["acceptance.proposeClass", "acceptance.manage", "write"],
       ["acceptance.classify", "acceptance.manage", "write"],
+      ["acceptance.writeNotes", "acceptance.manage", "write"],
+      ["acceptance.editNotes", "acceptance.manage", "write"],
+      ["acceptance.notes", "acceptance.read", "read"],
+      ["acceptance.clientNotes", "acceptance.clientRead", "read"],
     ]);
     expect(Object.keys(acceptance.events ?? {})).toEqual(["acceptance.changed"]);
     // A defect's ticket done closes its return (KO-1007).

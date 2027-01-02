@@ -84,6 +84,16 @@ of Later) through `functional.planRequest`. When the defect's ticket is done (mo
 merged), Tickets emits `tickets.defectChanged` and the subscription `acceptance.close-fixed-return` closes the return
 and puts her trial back to `À rejouer`. A defect whose ticket has started, and a planned change, keep their class.
 
+The release notes (KO-1008). `/notes` (board `FinRecetteNotes`) shows one plain sentence per group and `Pour la suite`
+with `acceptance.notes`. The first time the team opens it, `acceptance.writeNotes` (`acceptance.manage`, asks Koklo)
+writes them: Koklo's line for a group is kept only when it holds (200 characters at most, no `F-`, `TK-`, `TS-` number),
+else the group's description as the client signed it (and every line without AI); `Pour la suite` lists the change
+requests planned from her returns and the next version's new features. `Modifier` edits them
+(`acceptance.editNotes`); the notes then read "revues par" the editor, Koklo rewrites them only when asked
+(`Réécrire avec Koklo`, `rewrite`), and a new campaign of the version starts from the team's words. They live in
+`acceptance_release_notes` and freeze once the report is sent; `acceptance.clientNotes` (`acceptance.clientRead`) gives
+them to the client from then on, for Delivery's "Votre site".
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A

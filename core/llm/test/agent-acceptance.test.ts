@@ -5,6 +5,8 @@ import {
   CLASS_INSTRUCTIONS_MARK,
   classAnswer,
   KOKLO_PROPOSAL_ANSWERS,
+  NOTES_INSTRUCTIONS_MARK,
+  notesAnswer,
   SIMULATED_MODEL,
   SimulatedLlm,
   TRIALS_INSTRUCTIONS_MARK,
@@ -93,5 +95,37 @@ describe("the simulated Acceptance answers (sprint 10)", () => {
     });
     expect(trialsAnswer("{not json")).toEqual({ trials: [] });
     expect(TRIALS_INSTRUCTIONS_MARK).toBe("You write the few trials the client plays");
+  });
+
+  it("writes a release note per group for Marie and her team (KO-1008)", async () => {
+    const groups = JSON.stringify([
+      {
+        group: "acompte",
+        title: "Acompte",
+        description: "Un acompte confirme le rendez-vous.",
+        features: [],
+      },
+      {
+        group: "rappels",
+        title: "Rappels",
+        description: "",
+        features: [{ id: "F-020", title: "Recevoir un rappel" }],
+      },
+    ]);
+    const draft = await runDraft(complete, {
+      ...base,
+      moduleInstructions: trusted`You write the release notes of a version of a product.`,
+      sources: [groups, JSON.stringify({ client: "Marie" })],
+    });
+    if (draft.status !== "draft") throw new Error("expected a draft");
+    expect(draft.output).toEqual({
+      audience: "Marie et son équipe",
+      lines: [
+        { group: "acompte", text: "Un acompte confirme le rendez-vous." },
+        { group: "rappels", text: "Vous pouvez maintenant : recevoir un rappel." },
+      ],
+    });
+    expect(notesAnswer("plain")).toEqual({ audience: "vous et votre équipe", lines: [] });
+    expect(NOTES_INSTRUCTIONS_MARK).toBe("You write the release notes of a version");
   });
 });

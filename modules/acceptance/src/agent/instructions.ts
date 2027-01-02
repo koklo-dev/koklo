@@ -53,3 +53,30 @@ export const CLASS_SCHEMA: Readonly<Record<string, unknown>> = {
     reason: { type: "string" },
   },
 };
+
+/**
+ * What Koklo is told when it writes the release notes (KO-1008). A `Trusted` instruction: the signed groups, features
+ * and criteria reach Koklo as data. Each line is checked afterwards; one that fails is written by the rules.
+ */
+export const notesInstructions = trusted`You write the release notes of a version of a product, for the client who ordered it and her team, before it goes live. They are not technical.
+Work only from the groups, features and acceptance criteria given as data, and the client's first name. Never add a feature or a promise the criteria do not hold.
+Answer with one JSON object with exactly two keys. "audience": whom the notes are for, at most 80 characters, in the language of the data, such as "Marie et l’équipe du salon". "lines": exactly one entry per group in the data, each with "group" (the group's id in the data) and "text": one or two plain sentences, at most 200 characters, in the language of the data, saying what her customers or her team can now do, such as "Un acompte de 10 € confirme le rendez-vous. Il est remboursé si elles annulent plus de 24 h avant.". Never a feature, ticket or scenario number, a tool, a commit or a technical word.`;
+
+/** The JSON object Koklo answers with when it writes the release notes. */
+export const NOTES_SCHEMA: Readonly<Record<string, unknown>> = {
+  type: "object",
+  additionalProperties: false,
+  required: ["audience", "lines"],
+  properties: {
+    audience: { type: "string" },
+    lines: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["group", "text"],
+        properties: { group: { type: "string" }, text: { type: "string" } },
+      },
+    },
+  },
+};

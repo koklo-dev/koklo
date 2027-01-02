@@ -15,6 +15,7 @@ import type { OverviewRead } from "../../operations/overview.ts";
 import { CampaignPage } from "./campaign.tsx";
 import { FeaturePage } from "./feature.tsx";
 import { GroupPage } from "./group.tsx";
+import { NotesPage } from "./notes.tsx";
 import { ProposalPage } from "./proposal.tsx";
 import { ReturnView } from "./return.tsx";
 import { ReturnsPage } from "./returns.tsx";
@@ -22,6 +23,7 @@ import {
   CAMPAIGN_ROUTE,
   featureRoute,
   groupRoute,
+  NOTES_ROUTE,
   type Page,
   PROPOSAL_ROUTE,
   RETURNS_ROUTE,
@@ -43,6 +45,7 @@ export {
   CAMPAIGN_ROUTE,
   featureRoute,
   groupRoute,
+  NOTES_ROUTE,
   type Page,
   PROPOSAL_ROUTE,
   RETURNS_ROUTE,
@@ -110,6 +113,7 @@ export function pageOf(path: string, data: OverviewRead): Page {
         : { trial: trial.toUpperCase() };
     }
     if (asked === RETURNS_ROUTE) return "returns";
+    if (asked === NOTES_ROUTE) return "notes";
     const found = /^\/return\/([0-9a-f-]{36})$/i.exec(asked)?.[1];
     if (found) return { return: found.toLowerCase() };
     if (asked === CAMPAIGN_ROUTE) return "campaign";
@@ -195,7 +199,9 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
               ? [{ id: "proposal", label: m["acceptance.trail.proposal"]() }]
               : page === "returns"
                 ? [{ id: "returns", label: m["acceptance.trail.returns"]() }]
-                : []
+                : page === "notes"
+                  ? [{ id: "notes", label: m["acceptance.sidebar.notes"]() }]
+                  : []
       }
     />
   );
@@ -292,6 +298,8 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
             onReturn={(id) => navigate(returnRoute(id))}
             m={m}
           />
+        ) : page === "notes" ? (
+          <NotesPage version={version.number} m={m} />
         ) : feature ? (
           <FeaturePage
             key={feature}

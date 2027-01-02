@@ -667,7 +667,7 @@ un retour" sits under the table, where the board draws nothing. Follow-ups: KO-1
 
 ### KO-1008 · Let Koklo write the release notes, without jargon
 
-**Module** `acceptance` · **Size** M · **Status** To do · **Depends on** KO-1007
+**Module** `acceptance` · **Size** M · **Status** In review · **Depends on** KO-1007
 
 **Screens**: `FinRecetteNotes`.
 
@@ -706,6 +706,26 @@ later, on her site's page.
 **Data**: `acceptance_release_notes` (migration).
 
 **Out of scope**: publishing them on GitHub's release (Delivery), a changelog for developers (release-please writes it).
+
+**Built** (in review): `acceptance.writeNotes` (asks Koklo), `acceptance.editNotes`, `acceptance.notes` and
+`acceptance.clientNotes` on the three doors, migration `0005_release-notes` (`acceptance_release_notes`: the campaign,
+one line per group, whom they are for, `Pour la suite` and the version it names, `written_by` `koklo` | `rules` |
+`team`, edited by and at; the editor is exported and erased with her). The page `/notes` (FinRecetteNotes, the
+sidebar's `Notes de version` now opens it): the title, who wrote them for whom, `Modifier`, one row per group and
+`Pour la suite`, the footnote; skeleton rows while Koklo writes, `Modifier` edits every line and `Pour la suite` by hand
+with `Réécrire avec Koklo` beside `Enregistrer` and `Annuler`. Each Koklo line is checked (one per group, 200
+characters, no `F-`, `TK-`, `TS-` or `@TS-` number); a line that fails, and every line without AI, is the group's
+description as Marie signed it, its title without one. `Pour la suite` is composed in the client's language from the
+change requests planned from her returns in the next version, then that version's new features (`functional.diff`),
+five at most; no next version or nothing in it, no row. `&acceptance=notes` demos the board; FinRecetteNotes is
+compared and passes. `KOKLO_LLM=fake` answers the notes (each group's description, for "Marie et son équipe").
+Differences from the plan: the notes are written the first time the team opens their page (or when KO-1009 asks), not
+when the campaign opens, since `acceptance.open` would otherwise wait for the model; a member without
+`acceptance.manage` (the Designer) who opens the page first sees "Pas encore de notes de version". Whom they are for
+("Marie et l’équipe du salon") is Koklo's words, checked like a line, else "Marie et son équipe", because the client's
+trade is known to no module. Marie reads them (`acceptance.clientNotes`) only once the report was sent to her, since
+they go with it; they freeze at the same moment (`acceptance.error.notesFrozen`). A team member's line is limited to 200
+characters too. No follow-up.
 
 ---
 

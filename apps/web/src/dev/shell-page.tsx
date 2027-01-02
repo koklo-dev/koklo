@@ -393,7 +393,7 @@ function TeamShellPage() {
       : versionsDemo === "sent"
         ? ("validation" as const)
         : acceptanceOpen &&
-            ["open", "ready", "group", "feature", "trial", "returns", "classify"].includes(
+            ["open", "ready", "group", "feature", "trial", "returns", "classify", "notes"].includes(
               acceptanceDemo,
             )
           ? ("acceptance" as const)

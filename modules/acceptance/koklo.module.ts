@@ -3,13 +3,16 @@ import {
   acceptanceAttachments,
   acceptanceCampaigns,
   acceptanceProposals,
+  acceptanceReleaseNotes,
   acceptanceReturns,
   acceptanceRuns,
   acceptanceScenarios,
   acceptanceTrials,
 } from "./src/db/tables.ts";
 import { classify, proposeClass } from "./src/operations/classify.ts";
+import { readClientNotes } from "./src/operations/client-notes.ts";
 import { markWorks, readTrials } from "./src/operations/client-trials.ts";
+import { editNotes, readNotes, writeNotes } from "./src/operations/notes.ts";
 import { openCampaign } from "./src/operations/open.ts";
 import { readOverview } from "./src/operations/overview.ts";
 import { readFeature, readGroup } from "./src/operations/pages.ts";
@@ -54,7 +57,9 @@ export {
   toReplay,
 } from "./src/domain/results.ts";
 export { acceptanceMessages } from "./src/messages.ts";
+export type { ClientNotesRead } from "./src/operations/client-notes.ts";
 export type { TrialsRead } from "./src/operations/client-trials.ts";
+export type { NotesRead } from "./src/operations/notes.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
 export type { FeatureRead, GroupRead } from "./src/operations/pages.ts";
 export type { ProposalRead } from "./src/operations/read-proposal.ts";
@@ -126,6 +131,10 @@ export const acceptance = defineModule({
     addReturn,
     proposeClass,
     classify,
+    writeNotes,
+    editNotes,
+    readNotes,
+    readClientNotes,
   ],
   // A defect's ticket done closes its return and sends her trial back to replay (KO-1007).
   subscriptions: [closeFixedReturn],
@@ -142,6 +151,7 @@ export const acceptance = defineModule({
     acceptanceRuns,
     acceptanceReturns,
     acceptanceAttachments,
+    acceptanceReleaseNotes,
   ],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
@@ -166,6 +176,8 @@ export const acceptance = defineModule({
         // The returns, and one return found while reviewing or by a scenario, to classify (KO-1007).
         { path: "/returns", load: screen },
         { path: "/return/$return", load: screen },
+        // The release notes (KO-1008).
+        { path: "/notes", load: screen },
       ],
       start: "/",
       // The campaign, its groups and what is left to finish are content the screen gives.

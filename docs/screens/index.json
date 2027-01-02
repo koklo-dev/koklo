@@ -20522,10 +20522,23 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "reason": "Built in sprint 10 (Acceptance): the release notes Koklo writes for the client and her team (KO-1008).",
       "ticket": "KO-1008",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "demoState": "acceptanceNotes",
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb, badge and the app", "x": 20, "y": 16, "width": 670, "height": 44, "status": "compared"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Recette: Campagne R-1, Vue d’ensemble and its six groups, Pour finir, Notes de version current", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"},
+        {"name": "window title Notes de version", "x": 305, "y": 96, "width": 200, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title Notes de version 0.1.0 and who wrote them for whom", "x": 329, "y": 176, "width": 700, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Modifier", "x": 1090, "y": 187, "width": 119, "height": 40, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the six groups' sentences and Pour la suite", "x": 329, "y": 259, "width": 880, "height": 372, "status": "compared", "tolerance": 0.02, "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "where the notes go", "x": 329, "y": 648, "width": 600, "height": 22, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
+      ]
     },
     "FinRecettePVPasPret": {
       "title": "Recette · procès-verbal pas encore prêt",
