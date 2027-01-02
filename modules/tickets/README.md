@@ -119,14 +119,22 @@ handed to her, her signature; then the last sprint's end, the trials the day aft
 lists its features ten a page with what to check and `Rechercher`; a feature gives its criteria, `Demander un
 changement` (the Functional spec's change request, recorded on the signed version for the team to plan later) and `Un
 mot pas clair ?` (Koklo). A feature is `Prête` when every ticket carrying it is done, `En construction` when one is
-started, else `À venir`; `tickets.progress` never gives a ticket, a person, an agent nor a feature's number.
+started, else `À venir`; `tickets.progress` never gives a ticket, a person, an agent nor a feature's number. It reads
+the project's tickets across spaces (KO-913): the client's own spaces do not include the project's.
 
 In Versions, the signed version's card shows `Générer les tickets` to those who may create them (`tickets.manage`)
 while the version has no tickets, where the Tickets app is on; it opens the app on the breakdown. Once the tickets
 exist, it reads `Ouvrir les tickets` (board `FinVersionsSignee`).
 
 It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES`, with `versions` and `design`
-(which it requires; see [preview modules](../../docs/guides/preview-modules.md)).
+(which it requires; see [preview modules](../../docs/guides/preview-modules.md)). It stays previewed until v0.4.0 is
+complete (sprints 10 and 11, KO-913): the Versions and Design it breaks down are previewed themselves. The client's
+space holds the module for `tickets.clientRead` alone (migration `0041_tickets-in-client-spaces`, KO-913).
+
+How a coding agent connects, takes a ticket, reports, pushes its screen in CI and hands its pull request to a person
+is in [Agents over MCP](../../docs/guides/agents-over-mcp.md). The tickets journey (`e2e/journey/tickets.spec.ts`,
+KO-913) runs the whole path on the real stack. Every screen is audited by axe in the dark theme and on a phone
+(`e2e/a11y/dark.spec.ts`).
 
 ## Permissions
 

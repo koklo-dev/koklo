@@ -64,6 +64,13 @@ KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,tec
   served, no Tickets tile is on the dock, and the signed version's card in Versions shows no `Générer les tickets`.
   Product spaces hold the module since the platform's roles (migration `0002_legacy_roles_to_spaces`): the team's
   roles have `tickets.read`, and `tickets.manage` but for the Designer; the client's roles never hold them.
+- The Agents app (KO-909) needs no other module: with `agents` off, no Agents window opens and the organization's dock
+  keeps its coming-up `Agents`.
+  With it on, that dock entry opens the real app, where an agent's consent lands (KO-910, KO-913). The tickets journey
+  (`e2e/playwright.tickets.config.ts`, KO-913) turns on `framing`, `functional`, `review`, `versions`, `design`,
+  `mockups`, `tickets` and `agents`. Both stay previewed until v0.4.0 is complete (sprints 10 and 11): the Versions and
+  Design they build on are previewed themselves, and Acceptance and Delivery are still to come. The client's space holds
+  `tickets` for `tickets.clientRead` alone (migration `0041_tickets-in-client-spaces`).
 - The three engine deliverables are described in the [deliverable format](deliverable-format.md) guide. The
   deliverables journey (`e2e/playwright.deliverables.config.ts`, KO-1312) turns on `framing`, `functional`, `review`,
   `versions`, `data` and `technical`; the `/dev/shell` demo shows them with `deliverables=fige` (its boards
