@@ -1,6 +1,7 @@
 import type { bindMessages } from "@koklo/kit";
+import { readOf, useModuleHost, useShell } from "@koklo/shell";
 import { Button, Icon, Modal, Table, useFormat } from "@koklo/ui";
-import { type CSSProperties, type FormEvent, useId, useState } from "react";
+import { type CSSProperties, type FormEvent, useEffect, useId, useState } from "react";
 import {
   beforeSubmission,
   compareNumbers,
@@ -41,6 +42,16 @@ import {
 } from "./styles.ts";
 
 export type Messages = ReturnType<typeof bindMessages<typeof versionsMessages>>;
+
+/** The Tickets app (KO-901), which breaks a signed version down: the signed card opens it. */
+const TICKETS_APP = "tickets";
+
+/** What the signed card reads of `tickets.overview`, called by its id (Versions does not depend on the Tickets module). */
+interface TicketsOverview {
+  readonly version: { readonly number: string } | null;
+  readonly brokenDown: boolean;
+  readonly canManage: boolean;
+}
 
 const STATE_WORDS = {
   ideas: "versions.state.ideas",
@@ -494,9 +505,52 @@ function TagLine({ tag, m }: { tag: NonNullable<VersionPage["signature"]>["tag"]
 
 /**
  * `Signée par Marie le 9 févr.` (board FinVersionsSignee, KO-605): who signed and when, that the content no longer moves
- * and where a change goes (the next version by number, else `une version suivante`), and the tag line (KO-606).
- * `Générer les tickets` waits for the Tickets app (sprint 9).
+ * and where a change goes (the next version by number, else `une version suivante`), and the tag line (KO-606). Where
+ * the Tickets app is on (KO-901), `Générer les tickets` opens it on the breakdown while the version has no tickets, for
+ * those who may create them; once they exist, `Ouvrir les tickets`.
  */
+/**
+ * The Tickets app's button on a signed version (KO-901): `tickets.overview` for that version, read through the windows'
+ * shared reads and again when something changed; nothing while it is read, when it fails, or where the app is off.
+ */
+function TicketsButton({ version, m }: { version: string; m: Messages }) {
+  const host = useModuleHost();
+  const { openApp, hasApp } = useShell();
+  const on = hasApp(TICKETS_APP);
+  const read = readOf(host);
+  const { projectId, onChanged } = host;
+  const [tickets, setTickets] = useState<TicketsOverview>();
+  useEffect(() => {
+    if (!on) return;
+    let current = true;
+    const load = () =>
+      read<TicketsOverview>("tickets.overview", { projectId, versionId: version }).then(
+        (overview) => current && setTickets(overview),
+        () => undefined,
+      );
+    void load();
+    const stop = onChanged?.(() => void load());
+    return () => {
+      current = false;
+      stop?.();
+    };
+  }, [on, read, onChanged, projectId, version]);
+  if (!on || !tickets || tickets.version?.number !== version) return null;
+  if (tickets.brokenDown) {
+    return (
+      <Button variant="primary" onClick={() => openApp(TICKETS_APP, "/sprints")}>
+        {m["versions.signed.openTickets"]()}
+      </Button>
+    );
+  }
+  if (!tickets.canManage) return null;
+  return (
+    <Button variant="primary" onClick={() => openApp(TICKETS_APP, "/breakdown")}>
+      {m["versions.signed.generateTickets"]()}
+    </Button>
+  );
+}
+
 function SignedCard({ page, m }: Pick<CardProps, "page" | "m">) {
   const format = useFormat();
   const titleId = useId();
@@ -511,17 +565,20 @@ function SignedCard({ page, m }: Pick<CardProps, "page" | "m">) {
     .sort(compareNumbers)[0];
   return (
     <section style={BOX} aria-labelledby={titleId}>
-      <div style={CARD_TITLES}>
-        <h2 id={titleId} style={H2}>
-          {by
-            ? m["versions.signed.title"]({ client: by, date })
-            : m["versions.signed.titleNoName"]({ date })}
-        </h2>
-        <p style={LEAD}>
-          {next
-            ? m["versions.signed.lead"]({ version, next })
-            : m["versions.signed.leadNoNext"]({ version })}
-        </p>
+      <div style={CARD_HEAD}>
+        <div style={CARD_TITLES}>
+          <h2 id={titleId} style={H2}>
+            {by
+              ? m["versions.signed.title"]({ client: by, date })
+              : m["versions.signed.titleNoName"]({ date })}
+          </h2>
+          <p style={LEAD}>
+            {next
+              ? m["versions.signed.lead"]({ version, next })
+              : m["versions.signed.leadNoNext"]({ version })}
+          </p>
+        </div>
+        <TicketsButton version={version} m={m} />
       </div>
       <TagLine tag={signature.tag} m={m} />
     </section>

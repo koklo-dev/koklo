@@ -138,8 +138,10 @@ The window's pages (`pathInUrl`: the page is in the address):
   (its number, or "une version suivante"), and the tag line (KO-606) says "Version signée : Koklo a posé le repère
   `spec-v0.1.0` sur le dépôt. Les tickets seront reliés à ce contenu." once set, "Version signée · repère en attente"
   until then, that Koklo could not set it after its retries, or that a tag of that name set by hand holds it. Any
-  version's page says a `spec-v*` tag of its number set by hand ("Koklo ne l’importe pas"). "Générer les tickets"
-  comes with the Tickets app (sprint 9).
+  version's page says a `spec-v*` tag of its number set by hand ("Koklo ne l’importe pas"). Where the Tickets app is
+  on (KO-901), the card offers "Générer les tickets" while the version has no tickets, to those who hold
+  `tickets.manage` (it opens the Tickets app on the breakdown), and "Ouvrir les tickets" once they exist; it reads
+  `tickets.overview` by its id, Versions not depending on the Tickets module.
 - `/later`: "Plus tard" (`FinParPlusTard`): its chip, what it is for, and the same table with "Sans version".
 
 The sidebar lists "Toutes les versions", then each version with its state in words ("en cadrage", "à cadrer",
@@ -176,8 +178,7 @@ The desktop (KO-603, boards `FinParMenu`, `FinParBureauV2`, `FinParSombre`, `Fin
 
 ## Not built yet
 
-"Générer les tickets" and the move to "en
-construction" come with the Tickets app (sprint 9), withdrawing a signature is not planned. The
+The move to "en construction" comes with the tickets' creation (KO-902), withdrawing a signature is not planned. The
 badge menu's planned go-live line ("mise en ligne prévue le 4 mars") waits for Delivery (KO-1213), and the project
 card's ticket counts for a version in construction wait for the Tickets app (KO-1207). Renaming and deleting a version have no screen until a board
 draws them. A planned go-live date comes with Delivery (KO-1213):
