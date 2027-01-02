@@ -32,7 +32,7 @@ import { useOrganizationData } from "./org/org-data-source.ts";
 import {
   noEventsYet,
   type OrgState,
-  organizationApps,
+  organizationAppsWith,
   organizationModule,
 } from "./org/org-modules.ts";
 import { appStatusOf, projectBadge, projectBadgeTone, projectLine } from "./project-stage.ts";
@@ -170,7 +170,8 @@ const MANAGER_PERMISSIONS: ReadonlySet<string> = new Set([
 
 /**
  * The apps on the desktop. A project open: its apps, with the repository's modules in development (KO-015). None
- * open: the organization's desktop (KO-105), made of its cards, Team, Agents and Activity (coming apps) and Settings.
+ * open: the organization's desktop (KO-105), made of its cards, Team, Agents and Activity (coming apps,
+ * or the module that brings one) and Settings.
  * A client has her own desktop (KO-306), not this one.
  */
 function useDesktopModules(options: {
@@ -196,7 +197,9 @@ function useDesktopModules(options: {
       ];
     // The organization's own apps: the repository's modules that ask for it (Team), then the ones still to come.
     const own = workspace.filter(isOrganizationModule);
-    const coming = organizationApps.filter((app) => !own.some((module) => module.id === app.id));
+    const coming = organizationAppsWith(workspace).filter(
+      (app) => !own.some((module) => module.id === app.id),
+    );
     return [organizationModule(state, canManage), ...own, ...coming, ...organizationAccountModules];
   }, [projectId, state, canManage, workspace]);
   return { modules, can };

@@ -176,5 +176,23 @@ export const organizationApps: readonly AnyModule[] = [
   }),
 ];
 
+/**
+ * The organization dock's apps once the repository's modules are known: a module that brings one of them (the Agents
+ * module, KO-909) takes its place in the dock, at its order, instead of its coming-up screen. So an address that opens
+ * it on the organization's desktop, with no project, reaches it: the consent page an agent sends its person to
+ * (`?w=agents&at=/device/…`, KO-910), found by the tickets journey (KO-913).
+ */
+export function organizationAppsWith(workspace: readonly AnyModule[]): AnyModule[] {
+  return organizationApps.map((coming) => {
+    const real = workspace.find((module) => module.id === coming.id);
+    const place = coming.apps?.[0]?.desktop;
+    if (!real || !place) return coming;
+    return {
+      ...real,
+      apps: real.apps?.map((app) => (app.id === coming.id ? { ...app, desktop: place } : app)),
+    } as AnyModule;
+  });
+}
+
 /** Nothing of the organization's apps has happened yet: every one of them opens on its coming-up screen. */
 export const noEventsYet = () => false;
