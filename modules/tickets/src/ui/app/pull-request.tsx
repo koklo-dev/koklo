@@ -51,7 +51,7 @@ const TITLES = {
 const GLYPHS = {
   passed: {
     icon: "check_circle",
-    color: "var(--ko-green-text)",
+    color: "var(--ko-green)",
     label: "tickets.checkState.passed",
   },
   failed: { icon: "cancel", color: "var(--ko-red-text)", label: "tickets.checkState.failed" },
@@ -72,9 +72,9 @@ const CARD: CSSProperties = {
   boxSizing: "border-box",
   display: "flex",
   alignItems: "center",
-  gap: 12,
+  gap: 15,
   minBlockSize: 70,
-  padding: "12px 16px 12px 18px",
+  padding: "11px 16px 13px 17px",
   border: "1px solid var(--ko-border)",
   borderRadius: 12,
   background: "var(--ko-raised)",
@@ -83,7 +83,7 @@ const CHECK: CSSProperties = {
   boxSizing: "border-box",
   display: "flex",
   alignItems: "center",
-  gap: 14,
+  gap: 12,
   minBlockSize: 61,
   padding: "10px 18px",
 };
@@ -144,7 +144,7 @@ export function PullRequestTab({
   }
   const { pullRequest: pull, conventions } = state.data;
   const footer = (
-    <p style={{ ...LEAD, fontSize: 14, marginBlockStart: 2 }}>
+    <p style={{ ...LEAD, fontSize: 14, marginBlockStart: 0 }}>
       {m["tickets.pullRequest.footer"]()}
     </p>
   );
@@ -166,7 +166,11 @@ export function PullRequestTab({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBlockStart: 2 }}>
       <div style={CARD} data-state={pull.state}>
-        <Icon name="merge" size={20} style={{ flex: "none", ...MUTED }} />
+        <Icon
+          name="merge"
+          size={20}
+          style={{ flex: "none", position: "relative", top: 1, ...MUTED }}
+        />
         <div style={{ flex: 1, minInlineSize: 0 }}>
           <p style={TITLE}>{`#${pull.number} · ${pull.title}`}</p>
           <p style={DETAIL}>{sublineOf(m, pull, time)}</p>
