@@ -434,3 +434,122 @@ describe("a ticket's page and brief over Postgres (KO-905)", () => {
     expect((await instance("tickets/brief")("awa", { ticket: "TK-999" })).status).toBe(404);
   });
 });
+
+/** A person's agent over MCP with one personal token, named as she named it (KO-906: one agent, several calls). */
+async function agentOf(user: string, name: string) {
+  const h = harness(db, {
+    as: (request) => people[request.headers.get("x-test-user") ?? ""],
+    previewModules: ["framing", "versions", "design", "tickets"],
+    modules: loadModules(installedModules, [
+      "idea",
+      "framing",
+      "functional",
+      "review",
+      "versions",
+      "design",
+      "team",
+      "tickets",
+    ]),
+    messages: [versionsMessages, ticketsMessages],
+  });
+  const minted = (await (
+    await h.app.request(`${PUBLIC_URL}/rpc/agents/createToken`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
+      body: JSON.stringify({ json: { name } }),
+    })
+  ).json()) as { json: { token: string } };
+  return async (tool: string, args: Json) => {
+    const client = new Client({ name: "test-agent", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${PUBLIC_URL}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${minted.json.token}` } },
+        fetch: async (url, init) => h.app.fetch(new Request(url, init)),
+      }),
+    );
+    const result = (await client.callTool({ name: tool, arguments: args })) as CallToolResult;
+    await client.close();
+    return { error: result.isError === true, json: result.structuredContent as Json };
+  };
+}
+
+describe("an agent's session on a ticket over Postgres (KO-906, KO-1285)", () => {
+  it("takes TK-101, notes the brief it read and the steps it reports, then ends; others are refused", async () => {
+    await validatedScreens();
+    await sign();
+    await instance("tickets/proposeBreakdown")("awa");
+    await instance("tickets/create")("moussa");
+    const agent = await agentOf("moussa", "Claude Code sur le MacBook de Moussa");
+
+    const mine = await agent("tickets_mine", { projectId });
+    expect(mine).toMatchObject({ error: false, json: { sprint: 1, tickets: [] } });
+    const taken = await agent("tickets_take", { projectId, ticket: "TK-101" });
+    expect(taken).toMatchObject({
+      error: false,
+      json: { key: "TK-101", state: "in_progress", assigneeId: "moussa", session: true },
+    });
+    const held = await agent("tickets_mine", { projectId });
+    expect(held.json.tickets).toEqual([expect.objectContaining({ key: "TK-101", taken: true })]);
+
+    // Reading the brief is noted in the session (KO-1285); Awa reading it on the screen adds nothing.
+    expect((await agent("tickets_brief", { projectId, ticket: "TK-101" })).error).toBe(false);
+    expect((await instance("tickets/brief")("awa", { ticket: "TK-101" })).status).toBe(200);
+    const reported = await agent("tickets_report", {
+      projectId,
+      ticket: "TK-101",
+      step: "tests_written",
+      count: 9,
+    });
+    expect(reported.json.step.text).toBe("Wrote 9 tests, one per criterion");
+    await agent("tickets_report", { projectId, ticket: "TK-101", words: "Je relis l’accueil" });
+
+    const session = await instance("tickets/session")("lea", { ticket: "TK-101" });
+    expect(session.status).toBe(200);
+    expect(session.json.session).toMatchObject({
+      state: "working",
+      client: "claude-code",
+      person: { id: "moussa", name: "Moussa Keita", role: "dev" },
+    });
+    expect(session.json.session.steps.map((step: Json) => [step.source, step.text])).toEqual([
+      [
+        "koklo",
+        expect.stringMatching(
+          /^A lu TK-101 : \d+ fonctionnalités?, \d+ critères? et l’écran S-01$/,
+        ),
+      ],
+      ["agent", "A écrit 9 tests, un par critère"],
+      ["agent", "Je relis l’accueil"],
+    ]);
+
+    // The robot on its card, the agent on its page, one agent at work.
+    const board = await instance("tickets/sprint")("lea", { sprint: 1 });
+    expect(
+      board.json.tickets.filter((ticket: Json) => ticket.agent).map((ticket: Json) => ticket.key),
+    ).toEqual(["TK-101"]);
+    const page = await instance("tickets/ticket")("lea", { ticket: "TK-101" });
+    expect(page.json.ticket.agent).toEqual({ client: "claude-code" });
+    expect((await instance()("lea")).json.agents).toEqual({ working: 1 });
+
+    // Taken by Moussa: refused to Awa; a Designer's agent cannot take tickets; Karim's agent reports nothing.
+    const awa = await instance("tickets/take")("awa", { ticket: "TK-101" });
+    expect(awa.status).toBe(409);
+    const designer = await agentOf("lea", "Cursor de Léa");
+    expect((await designer("tickets_take", { projectId, ticket: "TK-102" })).error).toBe(true);
+    const other = await agentOf("awa", "Codex");
+    expect(
+      (await other("tickets_report", { projectId, ticket: "TK-101", step: "tests_passing" })).error,
+    ).toBe(true);
+
+    const ended = await agent("tickets_endSession", { projectId, ticket: "TK-101" });
+    expect(ended.error).toBe(false);
+    const after = await instance("tickets/session")("lea", { ticket: "TK-101" });
+    expect(after.json.session.state).toBe("ended");
+    const history = await instance("tickets/history")("lea", { ticket: "TK-101" });
+    expect(history.json.entries.map((entry: Json) => entry.operationId)).toEqual([
+      "tickets.endSession",
+      "tickets.take",
+      "tickets.create",
+    ]);
+    expect((await instance("tickets/session")("marie", { ticket: "TK-101" })).status).toBe(403);
+  });
+});
