@@ -45,22 +45,109 @@ export type InstallationWebhook = {
   readonly account: WebhookAccount;
 };
 
+/**
+ * The repository a pull request or check event is about: its id and its full name (`acme/portail`), the way a project
+ * names its repository. The owner's login is the only account name it carries.
+ */
+export type WebhookRepository = {
+  readonly id: string;
+  readonly fullName: string;
+};
+
+/**
+ * Who acted on GitHub, by login only: a person, or a bot or an app (`dependabot[bot]`, a GitHub App), whose approval is
+ * not a human review (KO-907).
+ */
+export type WebhookActor = {
+  readonly login: string;
+  readonly bot: boolean;
+};
+
+/** A pull request as the tickets read it (KO-907): no body, no commit message, no author beyond the login. */
+export type WebhookPullRequest = {
+  readonly number: number;
+  readonly title: string;
+  readonly headBranch: string;
+  readonly headSha: string;
+  readonly base: string;
+  readonly state: "open" | "closed";
+  readonly merged: boolean;
+  readonly author: WebhookActor | null;
+};
+
+export type PullRequestWebhook = {
+  readonly event: "pull_request";
+  readonly deliveryId: string;
+  readonly action: string | null;
+  readonly installationId: string | null;
+  readonly repository: WebhookRepository;
+  readonly pullRequest: WebhookPullRequest;
+};
+
+/** Review states GitHub sends, lower case. */
+export const WEBHOOK_REVIEW_STATES = Object.freeze([
+  "approved",
+  "changes_requested",
+  "commented",
+  "dismissed",
+] as const);
+
+export type WebhookReviewState = (typeof WEBHOOK_REVIEW_STATES)[number];
+
+export type PullRequestReviewWebhook = {
+  readonly event: "pull_request_review";
+  readonly deliveryId: string;
+  readonly action: string | null;
+  readonly installationId: string | null;
+  readonly repository: WebhookRepository;
+  readonly pullRequest: Pick<WebhookPullRequest, "number" | "title" | "headBranch">;
+  readonly review: {
+    readonly state: WebhookReviewState;
+    readonly reviewer: WebhookActor;
+    /** The commit reviewed; null when GitHub does not say. */
+    readonly commitSha: string | null;
+  };
+};
+
+/**
+ * A check run, or a check suite named by its app, on a head commit (KO-907): its name, status and conclusion, and the
+ * numbers of the pull requests of the same repository GitHub links it to.
+ */
+export type CheckWebhook = {
+  readonly event: "check_run" | "check_suite";
+  readonly deliveryId: string;
+  readonly action: string | null;
+  readonly installationId: string | null;
+  readonly repository: WebhookRepository;
+  readonly check: {
+    readonly name: string;
+    readonly headSha: string;
+    /** `queued`, `in_progress`, `completed`… as GitHub says it. */
+    readonly status: string;
+    /** `success`, `failure`, `neutral`, `skipped`…; null until completed. */
+    readonly conclusion: string | null;
+    /** The app that runs it (`github-actions`, `koklo`); null when GitHub does not say. */
+    readonly app: string | null;
+  };
+  readonly pullRequests: readonly number[];
+};
+
 /** Minimal envelope of the other events: no body as long as no consumer reads it. */
 export type OtherWebhook = {
-  readonly event:
-    | "pull_request"
-    | "pull_request_review"
-    | "check_suite"
-    | "check_run"
-    | "workflow_run"
-    | "deployment_status";
+  readonly event: "workflow_run" | "deployment_status";
   readonly deliveryId: string;
   readonly action: string | null;
   readonly installationId: string | null;
   readonly repositoryId: string | null;
 };
 
-export type NormalizedWebhook = PushWebhook | InstallationWebhook | OtherWebhook;
+export type NormalizedWebhook =
+  | PushWebhook
+  | InstallationWebhook
+  | PullRequestWebhook
+  | PullRequestReviewWebhook
+  | CheckWebhook
+  | OtherWebhook;
 
 /** Payload of a queue job: the identifier of the delivery row, nothing else. */
 export type WebhookDeliveryJob = { readonly deliveryId: string };

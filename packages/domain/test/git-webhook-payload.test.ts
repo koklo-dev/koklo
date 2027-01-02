@@ -2,12 +2,16 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type {
+  CheckWebhook,
   InstallationWebhook,
   InstallationWebhookAction,
   NormalizedWebhook,
   OtherWebhook,
+  PullRequestReviewWebhook,
+  PullRequestWebhook,
   PushWebhook,
   WebhookAccount,
+  WebhookActor,
   WebhookDeliveryErrorCode,
   WebhookDeliveryJob,
 } from "../src/index.ts";
@@ -136,19 +140,33 @@ describe("TK-45a shapes of the normalized payloads (types), continued", () => {
     expectTypeOf<OtherWebhook>().toHaveProperty("installationId").toEqualTypeOf<string | null>();
     expectTypeOf<OtherWebhook>().toHaveProperty("repositoryId").toEqualTypeOf<string | null>();
     expectTypeOf<OtherWebhook>().not.toHaveProperty("payload");
-    expectTypeOf<OtherWebhook["event"]>().toEqualTypeOf<
-      | "pull_request"
-      | "pull_request_review"
-      | "check_suite"
-      | "check_run"
-      | "workflow_run"
-      | "deployment_status"
-    >();
+    expectTypeOf<OtherWebhook["event"]>().toEqualTypeOf<"workflow_run" | "deployment_status">();
   });
 
-  it("NormalizedWebhook is the union of the three shapes, discriminated by event", () => {
+  it("KO-907: pull requests, reviews and checks carry what the tickets read, by login only", () => {
+    expectTypeOf<PullRequestWebhook["pullRequest"]>()
+      .toHaveProperty("headBranch")
+      .toEqualTypeOf<string>();
+    expectTypeOf<PullRequestWebhook["pullRequest"]>().not.toHaveProperty("body");
+    expectTypeOf<PullRequestReviewWebhook["review"]["reviewer"]>().toEqualTypeOf<WebhookActor>();
+    expectTypeOf<WebhookActor>().toEqualTypeOf<{ readonly login: string; readonly bot: boolean }>();
+    expectTypeOf<CheckWebhook["event"]>().toEqualTypeOf<"check_run" | "check_suite">();
+    expect([...domain.WEBHOOK_REVIEW_STATES]).toEqual([
+      "approved",
+      "changes_requested",
+      "commented",
+      "dismissed",
+    ]);
+  });
+
+  it("NormalizedWebhook is the union of the shapes, discriminated by event", () => {
     expectTypeOf<NormalizedWebhook>().toEqualTypeOf<
-      PushWebhook | InstallationWebhook | OtherWebhook
+      | PushWebhook
+      | InstallationWebhook
+      | PullRequestWebhook
+      | PullRequestReviewWebhook
+      | CheckWebhook
+      | OtherWebhook
     >();
   });
 
