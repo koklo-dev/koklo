@@ -1,4 +1,5 @@
 import type { Me } from "@koklo/contract";
+import type { AnyModule } from "@koklo/kit";
 import { createTranslator, kitMessages } from "@koklo/kit";
 import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
 import { useEffect, useMemo, useState } from "react";
@@ -60,6 +61,12 @@ const DEMO_ME: Me = {
 
 const query = () => new URLSearchParams(window.location.search);
 const theme = () => (query().get("theme") === "dark" ? "dark" : "light");
+
+/** A stand-in whose apps have no place on the desktop or in the dock while the real module loads. */
+const hiddenApps = (module: AnyModule): AnyModule => ({
+  ...module,
+  apps: module.apps?.map((app) => ({ ...app, desktop: { page: "hidden" as const } })),
+});
 
 /**
  * /dev/shell, development only: the desktop fed by demo modules, to compare with the boards FinBureau*, FinBarres and
@@ -316,6 +323,10 @@ function TeamShellPage() {
               ) {
                 return framing.tickets ?? demo;
               }
+              // The Agents module takes the stand-in's place while its window is open (KO-909); until it is loaded, the
+              // stand-in is hidden, or the dock would show it for a moment beside the open window (KO-913: the flaky
+              // dock of FinAgents and FinAgentsLea in CI, where that moment is long enough to be drawn).
+              if (agentsOpen && demo.id === "agents") return framing.agents ?? hiddenApps(demo);
               if (versionsDemo && demo.id === "versions") return framing.versions ?? demo;
               if (framingOver && demo.id === "versions") {
                 return {
@@ -330,7 +341,6 @@ function TeamShellPage() {
             ...(framing.functional ? [framing.functional] : []),
             ...(framing.design ? [framing.design] : []),
             ...(deliverables ? framing.deliverables : []),
-            ...(agentsOpen && framing.agents ? [framing.agents] : []),
             projectInfoModule,
           ],
     [

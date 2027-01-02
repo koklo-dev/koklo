@@ -8,7 +8,8 @@ import { type BoardEntry, loadIndex, type Variant } from "../screens/screens-ind
  * twin, and Marie's pages theirs (`…-dark`); axe audits them as `axe.spec.ts` audits the boards (WCAG 2.2 A and AA, a
  * serious or critical violation fails). A state a board already shows is left to `axe.spec.ts`. Marie's screen page is
  * audited on a phone too. KO-1312 adds the engine's deliverables: the Data, Technical and Architecture windows in the dark
- * theme and on a phone, and Marie's pages of the Data and the Technical.
+ * theme and on a phone, and Marie's pages of the Data and the Technical. KO-913 adds sprint 9: every screen of the
+ * Tickets and Agents apps in the dark theme and on a phone, and Marie's Avancement.
  *
  * `KOKLO_STATE=mockupsRelireDark` runs one state.
  */
@@ -20,7 +21,7 @@ const onBoards = new Set(Object.values(loadIndex().boards).map((entry) => entry.
 
 const states = Object.keys(DEMO_STATES).filter(
   (name) =>
-    /^(design|mockups|client-screen|data|technical|architecture|client-data|client-technical)/.test(
+    /^(design|mockups|client-screen|data|technical|architecture|client-data|client-technical|tickets|agents|client-progress)/.test(
       name,
     ) &&
     /(Dark|-dark)$/.test(name) &&
@@ -30,7 +31,10 @@ const states = Object.keys(DEMO_STATES).filter(
 
 /**
  * Marie's screen page on a phone (KO-811): her window's sidebar as a strip above the page, the supports stacked. The
- * deliverables' window (the section picker above the page) and her summary pages on a phone (KO-1312).
+ * deliverables' window (the section picker above the page) and her summary pages on a phone (KO-1312). The Tickets
+ * and Agents apps (one column of the sprint with its picker, the comparison's frames one under the other) and Marie's
+ * Avancement on a phone (KO-913). The agents' rights stay out until KO-1313: on a phone their window's body scrolls with
+ * nothing in it to focus.
  */
 const PHONE = [
   "client-screen",
@@ -42,6 +46,21 @@ const PHONE = [
   "architectureSchema",
   "client-data",
   "client-technical",
+  "ticketsDecoupage",
+  "ticketsSprints",
+  "ticketsSprint",
+  "ticketsTicket",
+  "ticketsPullRequest",
+  "ticketsComparer",
+  "ticketsAgents",
+  "agentsList",
+  "agentsFiche",
+  "agentsActions",
+  "agentsConnect",
+  "agentsAuthorize",
+  "client-progress",
+  "client-progress-group",
+  "client-progress-feature",
 ];
 
 const audits: [string, Variant][] = [
