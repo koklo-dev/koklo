@@ -170,7 +170,7 @@ reads a minute while she reviews and freezes, the organization's limit, so two p
 
 ### KO-901 · Open the Tickets app, and "Générer les tickets" on a signed version
 
-**Module** `tickets` (new), `versions` · **Size** M · **Status** To do · **Depends on** KO-605, KO-1280
+**Module** `tickets` (new), `versions` · **Size** M · **Status** In review · **Depends on** KO-605, KO-1280
 
 **Screens**: `FinTickets` (frame, sidebar), `FinTicketsDecoupage` (sidebar before tickets exist), `FinVersionsSignee`
 ("Générer les tickets").
@@ -214,6 +214,19 @@ collapses).
 **Data**: the module's tables above (first migration: `tickets_sprints`, `tickets_tickets`, `tickets_breakdowns`).
 
 **Out of scope**: the breakdown (KO-902), the sprints' page (KO-903).
+
+**Built** (in review): the previewed module `modules/tickets` (requires `versions` and `design`; on in development and
+staging), its first migration (`tickets_breakdowns`, `tickets_sprints`, `tickets_tickets`), `tickets.overview` and the
+window (sidebar, `/sprints`, `/breakdown`, no signed version, loading, error, refusal), read through `readOf(host)`;
+the client's roles never hold `tickets.read` or `tickets.manage` (`AGENCY_TICKETS` in the client template). The
+signed card in Versions reads `tickets.overview` by its id: "Générer les tickets" (only with `tickets.manage`) or
+"Ouvrir les tickets". The version followed is the desktop's when it is signed, else the lowest signed version not
+delivered (the desktop follows v0.2.0 once v0.1.0 is signed), else the last delivered. Until KO-904 and KO-909 the
+sprint lines and `Agents` open nothing (shown, `aria-disabled`); the agents at work count 0 until KO-906's sessions.
+The badge's "en construction" comes with the tickets' creation (KO-902): the FinVersionsSignee drifts on the badge and
+the state keep `KO-1215` until then. Boards FinTicketsDecoupage and FinTickets are compared on the frame, the sidebar
+(one-window-rule), the trail and the title; their content is `pending` for KO-902 and KO-903; FinVersionsSignee's
+button is compared.
 
 ---
 
