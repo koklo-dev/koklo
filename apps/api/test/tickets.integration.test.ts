@@ -692,6 +692,59 @@ describe("a ticket's pull request and its checks over Postgres (KO-907)", () => 
       detail: "Approuvée par awa-d sur GitHub",
     });
 
+    // KO-908: the built S-01 puts `cta` 6 px lower: the check fails and the card shows it; Awa asks the fix, which
+    // Moussa's agent reads; pushed again 1 px off, the desktop passes.
+    const cta = (y: number) => ({
+      key: "cta",
+      x: 386,
+      y,
+      width: 107,
+      height: 40,
+      role: "button",
+      text: "Continuer",
+    });
+    const screenOf = (y: number) => ({
+      projectId,
+      ticket: "TK-101",
+      supports: [
+        { support: "desktop", width: 1280, height: 800, mockup: [cta(268)], built: [cta(y)] },
+      ],
+    });
+    const drifting = await agent("tickets_pushScreen", screenOf(274));
+    expect(drifting).toMatchObject({ error: false, json: { passed: false, drift: 6 } });
+    const blocked = await instance("tickets/pullRequest")("lea", { ticket: "TK-101" });
+    expect(blocked.json.pullRequest).toMatchObject({ blocking: true });
+    expect(blocked.json.pullRequest.checks[2]).toEqual({
+      id: "screen",
+      state: "failed",
+      detail: "S-01 · le bouton « Continuer » est 6 px trop bas, seuil 4 px",
+    });
+    const card = (await instance("tickets/sprint")("lea", { sprint: 1 })).json.tickets.find(
+      (row: { key: string }) => row.key === "TK-101",
+    );
+    expect(card.drift).toBe(6);
+    expect((await instance("tickets/requestFix")("awa", { ticket: "TK-101" })).json).toMatchObject({
+      requested: true,
+    });
+    const mine = await agent("tickets_mine", { projectId });
+    const fix = mine.json.tickets.find((row: { key: string }) => row.key === "TK-101").fix;
+    expect(fix.elements).toEqual([
+      expect.objectContaining({ key: "cta", kind: "down", pixels: 6, support: "desktop" }),
+    ]);
+    const compared = await instance("tickets/screenCheck")("lea", { ticket: "TK-101" });
+    const desktop = compared.json.supports.find(
+      (entry: { support: string }) => entry.support === "desktop",
+    );
+    expect(desktop.built).toMatchObject({ passed: false, fixRequested: true });
+    // The desktop passes; the check waits for the phone, the other support S-01 is drawn on.
+    expect(await agent("tickets_pushScreen", screenOf(269))).toMatchObject({
+      json: {
+        passed: true,
+        drift: 1,
+        check: { state: "pending", detail: "S-01 · not pushed yet on phone" },
+      },
+    });
+
     // A person merges on GitHub: TK-101 is Terminé and its sprint counts one more done.
     const before = (await instance("tickets/sprint")("lea", { sprint: 1 })).json.sprint
       .done as number;
