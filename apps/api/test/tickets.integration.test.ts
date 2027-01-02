@@ -1,5 +1,7 @@
 import { coreRoleGrants, coreShares, type Database, projects, projectVersions } from "@koklo/db";
+import { finDesignFrozenEntities } from "@koklo/design";
 import { productSpace } from "@koklo/kit";
+import { defaultCodecs, writeEntity } from "@koklo/sync";
 import { ticketsMessages } from "@koklo/tickets";
 import { versionsMessages } from "@koklo/versions";
 import { eq, sql } from "drizzle-orm";
@@ -27,6 +29,7 @@ beforeEach(async () => {
   for (const [id, name, role] of [
     ["awa", "Awa Diallo", "owner"],
     ["lea", "Léa Martin", "designer"],
+    ["moussa", "Moussa Keita", "dev"],
     ["marie", "Marie Lefèvre", "client"],
   ] as const) {
     await seedMember(db, { id, name }, { id: "org-a", role });
@@ -70,7 +73,7 @@ afterAll(async () => {
 // biome-ignore lint/suspicious/noExplicitAny: each test reads the shape its operation returns.
 type Json = Record<string, any>;
 
-function instance() {
+function instance(operation = "tickets/overview") {
   const h = harness(db, {
     as: (request) => people[request.headers.get("x-test-user") ?? ""],
     previewModules: ["framing", "versions", "design", "tickets"],
@@ -87,7 +90,7 @@ function instance() {
     messages: [versionsMessages, ticketsMessages],
   });
   return async (user: string, input: Json = {}) => {
-    const response = await h.app.request(`${PUBLIC_URL}/rpc/tickets/overview`, {
+    const response = await h.app.request(`${PUBLIC_URL}/rpc/${operation}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -155,5 +158,76 @@ describe("tickets.overview over the screen's door (KO-901)", () => {
     await sign();
     const marie = await instance()("marie");
     expect(marie.status).toBe(403);
+  });
+});
+
+/** Board FinDesignFige's Design: 14 screens validated by Marie, in their journeys, written the way every door writes. */
+async function validatedScreens() {
+  const codecs = defaultCodecs();
+  const author = { id: "awa", name: "Awa Diallo", email: "awa@example.com" };
+  for (const entity of finDesignFrozenEntities("marie")) {
+    await writeEntity(db, codecs, {
+      op: "create",
+      kind: entity.kind,
+      data: entity.data,
+      projectId,
+      author,
+    });
+  }
+}
+
+describe("the breakdown over Postgres (KO-902)", () => {
+  it("proposes 14 tickets in 2 sprints, creates TK-101 to TK-114 once, and the version reads en construction", async () => {
+    await validatedScreens();
+    await sign();
+    const proposed = await instance("tickets/proposeBreakdown")("awa");
+    // No AI in these tests: the tickets are named after their screens.
+    expect(proposed).toMatchObject({
+      status: 200,
+      json: { version: "0.1.0", tickets: 14, sprints: 2, naming: "rules" },
+    });
+    const read = await instance("tickets/breakdown")("lea");
+    expect(read.json.proposal).toMatchObject({ namedBy: "rules", screens: 14, sprints: 2 });
+    expect(read.json.proposal.tickets[0]).toMatchObject({ key: "TK-101", sprint: 1 });
+    expect(read.json.proposal.tickets.at(-1)).toMatchObject({ key: "TK-114", sprint: 2 });
+    expect(read.json.canManage).toBe(false);
+    expect((await instance("tickets/overview")("awa")).json.proposed).toBe(14);
+
+    // The Designer reads the proposal and creates nothing; the developer creates the tickets.
+    expect((await instance("tickets/create")("lea")).status).toBe(403);
+    const created = await instance("tickets/create")("moussa");
+    expect(created).toMatchObject({
+      status: 200,
+      json: { version: "0.1.0", tickets: 14, sprints: 2, first: "TK-101", last: "TK-114" },
+    });
+    const [version] = await db
+      .select()
+      .from(projectVersions)
+      .where(eq(projectVersions.projectId, projectId));
+    expect(version?.state).toBe("construction");
+    const overview = await instance("tickets/overview")("awa");
+    expect(overview.json).toMatchObject({
+      version: { number: "0.1.0", state: "construction" },
+      brokenDown: true,
+      tickets: { total: 14, done: 0 },
+    });
+    expect(overview.json.sprints.map((sprint: Json) => sprint.total)).toEqual([7, 7]);
+
+    const again = await instance("tickets/create")("awa");
+    expect(again.status).toBe(409);
+    expect((await instance("tickets/proposeBreakdown")("awa")).status).toBe(409);
+  });
+
+  it("refuses a proposal without a validated screen, and versions.markBuilding for an unsigned version", async () => {
+    await sign();
+    const empty = await instance("tickets/proposeBreakdown")("awa");
+    expect(empty.status).toBe(400);
+    await db
+      .update(projectVersions)
+      .set({ state: "framing" })
+      .where(eq(projectVersions.projectId, projectId));
+    const unsigned = await instance("versions/markBuilding")("awa", { version: "0.1.0" });
+    expect(unsigned.status).toBe(400);
+    expect((await instance("versions/markBuilding")("lea", { version: "0.1.0" })).status).toBe(403);
   });
 });
