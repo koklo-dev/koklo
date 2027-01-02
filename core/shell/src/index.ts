@@ -57,7 +57,7 @@ export {
   deliverableTranslate,
 } from "./deliverable/view.ts";
 export { type ShellMessages, shellMessages } from "./i18n.ts";
-export { type ModuleHost, useModuleHost } from "./module-host.tsx";
+export { type ModuleHost, readOf, useModuleHost } from "./module-host.tsx";
 export { type ShellApi, useShell } from "./shell-context.tsx";
 export { matchPath, resolveRoute, startPath } from "./state/app-routes.ts";
 export {

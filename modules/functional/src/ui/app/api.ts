@@ -1,4 +1,4 @@
-import type { ModuleHost } from "@koklo/shell";
+import { type ModuleHost, readOf } from "@koklo/shell";
 import type { RunOut } from "../../operations/run.ts";
 import type { FeatureOut } from "../../operations/shared.ts";
 
@@ -136,7 +136,8 @@ export function functionalApi(host: ModuleHost) {
   const framing = <Out>(operation: string, input: object = {}) =>
     host.call<Out>(`framing.${operation}`, { projectId, ...input });
   return {
-    framing: () => framing<Framing>("overview"),
+    // Shared with the desktop and the other windows reading the overview (KO-1280).
+    framing: () => readOf(host)<Framing>("framing.overview", { projectId }),
     freeze: () => framing("freeze", { deliverable: "functional" }),
     reopen: () => framing("reopen", { deliverable: "functional" }),
     dismiss: (reason: string) => framing("dismiss", { deliverable: "functional", reason }),

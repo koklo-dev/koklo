@@ -1,6 +1,7 @@
 import { bindMessages } from "@koklo/kit";
 import {
   type AppWindowProps,
+  readOf,
   useModuleHost,
   useShell,
   useWindowSubtitle,
@@ -47,8 +48,9 @@ export default function DeliverableScreen({ appKey }: AppWindowProps) {
   const [failed, setFailed] = useState(false);
   const read = useCallback(() => {
     // Without the framing's answer the window still says what the deliverable will hold.
-    call<FramingOverview>("framing.overview", { projectId }).then(setData, () => undefined);
-  }, [call, projectId]);
+    // Shared with the desktop and the other windows reading the overview (KO-1280).
+    readOf(host)<FramingOverview>("framing.overview", { projectId }).then(setData, () => undefined);
+  }, [host, projectId]);
   useEffect(() => read(), [read]);
   useEffect(() => host.onChanged?.(read), [host.onChanged, read]);
   const line = data?.deliverables.find((item) => item.id === id);

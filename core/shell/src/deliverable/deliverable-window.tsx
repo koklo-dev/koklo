@@ -19,7 +19,7 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { WindowBreadcrumb, type WindowCrumb } from "../components/window-breadcrumb.tsx";
 import { WindowSidebarSection } from "../components/window-sidebar-section.tsx";
 import { type ShellMessages, shellMessagesFor } from "../i18n.ts";
-import { type ModuleHost, useModuleHost } from "../module-host.tsx";
+import { type ModuleHost, readOf, useModuleHost } from "../module-host.tsx";
 import { useShell } from "../shell-context.tsx";
 import type { AppWindowProps } from "../types.ts";
 import {
@@ -104,8 +104,14 @@ export function DeliverableWindow({
       host.call<Output>(`${view.module}.${operation}`, { projectId: host.projectId, ...input }),
     [host, view.module],
   );
+  // What is read again after a change is shared with the other windows (KO-1280).
+  const read = useCallback(
+    <Output,>(operation: string, input: Record<string, unknown> = {}) =>
+      readOf(host)<Output>(`${view.module}.${operation}`, { projectId: host.projectId, ...input }),
+    [host, view.module],
+  );
   const overview = useRead(host, canRead ? `overview@${host.version ?? ""}` : undefined, () =>
-    call<DeliverableOverview>("overview", host.version ? { version: host.version } : {}),
+    read<DeliverableOverview>("overview", host.version ? { version: host.version } : {}),
   );
   const data = overview.value;
   const sections = data?.sections ?? [];
@@ -115,7 +121,7 @@ export function DeliverableWindow({
   const grouped = section?.kind === "list" && !section.flat;
   const groupsKey = section && grouped ? `groups:${section.id}@${version ?? ""}` : undefined;
   const groups = useRead(host, groupsKey, () =>
-    call<DeliverableGroups>("groups", { section: section?.id, ...versionInput(version) }),
+    read<DeliverableGroups>("groups", { section: section?.id, ...versionInput(version) }),
   );
   const groupList = groupsKey && groups.readFor === groupsKey ? groups.value : undefined;
   const words: Words = { m, t, app, module: view.module };

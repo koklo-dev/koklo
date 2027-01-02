@@ -1,5 +1,5 @@
 import { bindMessages } from "@koklo/kit";
-import { useModuleHost, useShell, WidgetCount, type WidgetProps } from "@koklo/shell";
+import { readOf, useModuleHost, useShell, WidgetCount, type WidgetProps } from "@koklo/shell";
 import { AppTile, Icon, useFormat } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
 import { DELIVERABLE_LOOKS } from "../../domain/deliverables.ts";
@@ -57,14 +57,21 @@ export default function DecideWidget({ emptyState }: WidgetProps) {
   const m = useMemo(() => bindMessages(framingMessages, locale), [locale]);
   const { openApp, hasApp } = useShell();
   const host = useModuleHost();
-  const { projectId, call, onChanged, version: followed } = host;
+  const { projectId, onChanged, version: followed } = host;
+  // Shared with the desktop and the windows reading the same overview (KO-1280).
+  const shared = readOf(host);
   const [data, setData] = useState<FramingOverview>();
   const read = useCallback(() => {
-    call<FramingOverview>(
-      "framing.overview",
-      followed ? { projectId, version: followed } : { projectId },
-    ).then(setData, () => setData(undefined));
-  }, [call, projectId, followed]);
+    // The current version's overview is the one the Framing tile reads: asked first, it is read once for both; the
+    // followed version's is read only when it is another one.
+    shared<FramingOverview>("framing.overview", { projectId })
+      .then((current) =>
+        !followed || current.version.number === followed
+          ? current
+          : shared<FramingOverview>("framing.overview", { projectId, version: followed }),
+      )
+      .then(setData, () => setData(undefined));
+  }, [shared, projectId, followed]);
   useEffect(() => {
     read();
     // Read again after a change made in a window here, and when the person comes back to the page.

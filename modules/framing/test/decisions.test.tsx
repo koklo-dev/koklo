@@ -91,9 +91,12 @@ function Desktop({
 /** A desktop over a framing whose stored states the operations change, as the API does. */
 function desktop(state: State, windows?: ShellProps["windows"], version?: string) {
   const listeners = new Set<() => void>();
-  const call = vi.fn(async (id: string, input: { deliverable?: string }) => {
+  const call = vi.fn(async (id: string, input: { deliverable?: string; version?: string }) => {
     if (id === "framing.dismiss") state.stored[input.deliverable as string] = "dismissed";
     if (id === "framing.restore") delete state.stored[input.deliverable as string];
+    // Without a version, the current one's overview: another version followed is read on its own (KO-1280).
+    if (id === "framing.overview" && version && !input.version)
+      return overview({ ...state, number: "0.1.0" });
     return overview(state);
   });
   const host = {
@@ -177,6 +180,14 @@ describe('"To decide" on the desktop (board FinCadrageBureau)', () => {
     expect(call).toHaveBeenCalledWith("framing.overview", { projectId: "p1", version: "0.2.0" });
     expect(item.textContent).toContain("Cadrage › Fonctionnel · F-029, F-020");
     expect(screen.queryByText("Rien à décider pour l’instant.")).toBeNull();
+  });
+
+  it("reads the current version's overview once when the desktop follows it, as the Framing tile does (KO-1280)", async () => {
+    const { call } = desktop({ stored: {}, toFrame: ["F-029"] }, undefined, "0.1.0");
+    await screen.findByRole("button", { name: /Cadrer/ });
+    expect(call.mock.calls.filter(([id]) => id === "framing.overview")).toEqual([
+      ["framing.overview", { projectId: "p1" }],
+    ]);
   });
 
   it("speaks of the client when the project names none", async () => {

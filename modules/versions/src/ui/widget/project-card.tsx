@@ -1,5 +1,5 @@
 import { bindMessages } from "@koklo/kit";
-import { useModuleHost, useShell, type WidgetProps, WidgetTitle } from "@koklo/shell";
+import { readOf, useModuleHost, useShell, type WidgetProps, WidgetTitle } from "@koklo/shell";
 import { Button, Icon, Skeleton, useFormat } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { placeAmong, signed, type VersionState, type VersionStep } from "../../domain/page.ts";
@@ -169,7 +169,10 @@ const STATE_WORDS = {
 
 /** What the card reads: the versions and the followed one's page, read again after a change here or elsewhere. */
 function useCard() {
-  const { projectId, call, onChanged, version } = useModuleHost();
+  const host = useModuleHost();
+  const { projectId, onChanged, version } = host;
+  // Shared with the other windows reading the same after a change (KO-1280).
+  const shared = readOf(host);
   const [read, setRead] = useState<{ list: VersionsList; page: VersionPage } | null>();
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
@@ -177,18 +180,18 @@ function useCard() {
     latest.current += 1;
     const mine = latest.current;
     setFailed(false);
-    call<VersionsList>("versions.list", { projectId })
+    shared<VersionsList>("versions.list", { projectId })
       .then(async (list) => {
         const followed = list.followed ?? version;
         if (!followed) return null;
-        const page = await call<VersionPage>("versions.get", { projectId, version: followed });
+        const page = await shared<VersionPage>("versions.get", { projectId, version: followed });
         return { list, page };
       })
       .then(
         (next) => mine === latest.current && setRead(next),
         () => mine === latest.current && setFailed(true),
       );
-  }, [call, projectId, version]);
+  }, [shared, projectId, version]);
   useEffect(() => {
     reload();
     window.addEventListener("focus", reload);

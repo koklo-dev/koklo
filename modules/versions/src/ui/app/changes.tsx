@@ -1,4 +1,4 @@
-import { useModuleHost } from "@koklo/shell";
+import { readOf, useModuleHost } from "@koklo/shell";
 import {
   Button,
   frameGeometry,
@@ -35,7 +35,10 @@ import {
  * elsewhere (a feature edited, a request planned); what was read stays meanwhile, until another version is asked for.
  */
 export function useDiff(to: string) {
-  const { projectId, call, onChanged } = useModuleHost();
+  const host = useModuleHost();
+  const { projectId, onChanged } = host;
+  // Shared with the other windows reading the same after a change (KO-1280).
+  const shared = readOf(host);
   const [read, setRead] = useState<VersionDiffRead>();
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
@@ -43,11 +46,11 @@ export function useDiff(to: string) {
     latest.current += 1;
     const mine = latest.current;
     setFailed(false);
-    call<VersionDiffRead>("versions.diff", { projectId, to }).then(
+    shared<VersionDiffRead>("versions.diff", { projectId, to }).then(
       (answer) => mine === latest.current && setRead(answer),
       () => mine === latest.current && setFailed(true),
     );
-  }, [call, projectId, to]);
+  }, [shared, projectId, to]);
   useEffect(() => {
     setRead(undefined);
     reload();
