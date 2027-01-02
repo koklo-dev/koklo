@@ -19824,11 +19824,9 @@
           "y": 716,
           "width": 222,
           "height": 42,
-          "status": "compared",
-          "shift": {
-            "y": 1
-          },
-          "reason": "the pager sits 1 px lower than the board's; compared where it stands"
+          "status": "drift",
+          "ticket": "KO-1295",
+          "reason": "the pager sits 1 px lower than the board's, with the Agents app's other spacing gaps"
         }
       ]
     },
