@@ -198,14 +198,16 @@ describe("the Acceptance window (KO-1001)", () => {
       "descriptionNotes de version",
       "signatureProcès-verbalpas prêt",
     ]);
-    // The returns and the notes open their pages (KO-1007, KO-1008); the report waits for its own.
+    // The returns, the notes and the report open their pages (KO-1007, KO-1008, KO-1009).
     expect(finish[0]?.getAttribute("aria-disabled")).toBeNull();
     expect(finish[1]?.getAttribute("aria-disabled")).toBeNull();
-    expect(finish[2]?.getAttribute("aria-disabled")).toBe("true");
+    expect(finish[2]?.getAttribute("aria-disabled")).toBeNull();
     await user.click(finish[0] as HTMLElement);
     expect(navigate).toHaveBeenCalledWith("/returns");
     await user.click(finish[1] as HTMLElement);
     expect(navigate).toHaveBeenCalledWith("/notes");
+    await user.click(finish[2] as HTMLElement);
+    expect(navigate).toHaveBeenCalledWith("/report");
     await user.click(overview);
     expect(navigate).toHaveBeenCalledWith("/campaign");
     await a11y(view.container);

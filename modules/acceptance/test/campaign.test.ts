@@ -103,9 +103,11 @@ describe("the Acceptance app's rules (KO-1001)", () => {
     ]);
   });
 
-  it("says the report is signed once the client signed it, else not ready", () => {
-    expect(reportStateOf(null)).toBe("not_ready");
-    expect(reportStateOf({ state: "open" })).toBe("not_ready");
-    expect(reportStateOf({ state: "signed" })).toBe("signed");
+  it("says the report is signed once the client signed it, sent while it waits for her, else ready or not", () => {
+    expect(reportStateOf(null, true)).toBe("not_ready");
+    expect(reportStateOf({ state: "open" }, false)).toBe("not_ready");
+    expect(reportStateOf({ state: "open" }, true)).toBe("ready");
+    expect(reportStateOf({ state: "sent" }, true)).toBe("sent");
+    expect(reportStateOf({ state: "signed" }, false)).toBe("signed");
   });
 });

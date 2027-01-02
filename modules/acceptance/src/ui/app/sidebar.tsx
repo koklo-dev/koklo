@@ -7,6 +7,7 @@ import {
   NOTES_ROUTE,
   type Page,
   PROPOSAL_ROUTE,
+  REPORT_ROUTE,
   RETURNS_ROUTE,
 } from "./acceptance-screen.tsx";
 
@@ -14,8 +15,7 @@ import {
  * The sidebar (boards FinRecette, FinRecettePret): `Campagne R-1` with `Vue d’ensemble` and one line per group with its
  * checks passed out of all, then `Pour finir`: `Retours` with those open, `Notes de version`, `Procès-verbal` with where
  * it stands. Before a campaign exists, only `Campagne proposée`. A group's line opens its checks (KO-1004); the returns,
- * `Retours` opens the returns (KO-1007), `Notes de version` the release notes (KO-1008); the report opens its page with
- * KO-1009: until then it is shown, not clickable.
+ * `Retours` opens the returns (KO-1007), `Notes de version` the release notes (KO-1008), `Procès-verbal` the report (KO-1009).
  */
 export function AcceptanceSidebar({
   data,
@@ -49,7 +49,6 @@ export function AcceptanceSidebar({
       />
     );
   }
-  const later = () => undefined;
   return (
     <>
       <WindowSidebarSection
@@ -103,8 +102,8 @@ export function AcceptanceSidebar({
             label: m["acceptance.sidebar.report"](),
             icon: "signature",
             count: m["acceptance.sidebar.reportState"]({ state: data.report }),
-            disabled: true,
-            onSelect: later,
+            current: page === "report",
+            onSelect: () => onNavigate(REPORT_ROUTE),
           },
         ]}
       />

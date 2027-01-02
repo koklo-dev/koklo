@@ -28,6 +28,7 @@ import {
   type ScenarioResult,
   scenarioAfterRun,
   scenarioIdFrom,
+  type TagCounts,
   toReplay,
 } from "../domain/results.ts";
 import { message } from "../messages.ts";
@@ -108,6 +109,63 @@ async function replayAfterMove(ctx: OperationContext, campaign: Campaign, scenar
   return replayed;
 }
 
+/**
+ * The campaign takes a run (KO-1003): its commit becomes the campaign's (what was played on a feature a defect fixed
+ * since goes back to replay), each scenario is recomputed from the run's tags, and a failed one opens a return to
+ * classify. Also used when a withdrawn report lets the campaign follow the latest run again (KO-1009).
+ */
+export async function takeRun(
+  ctx: OperationContext,
+  campaign: Campaign,
+  scenarios: Scenario[],
+  run: { readonly id: string; readonly commit: string; readonly tags: TagCounts },
+): Promise<{ replayed: number; returnsOpened: number }> {
+  const moved = campaign.commit !== run.commit;
+  if (moved) {
+    await ctx.db.update(acceptanceCampaigns, { id: campaign.id }, { commit: run.commit });
+  }
+  const replayed = moved ? await replayAfterMove(ctx, campaign, scenarios) : 0;
+  // One update per outcome, not per scenario: a run of ninety scenarios writes a handful of times.
+  const groups = new Map<
+    string,
+    { playedBy: ScenarioPlayer; result: ScenarioResult; ids: string[] }
+  >();
+  const failed: Scenario[] = [];
+  for (const scenario of scenarios) {
+    const next = scenarioAfterRun(scenario, run.tags);
+    if (next.playedBy === "team" && scenario.playedBy === "team") continue;
+    const key = `${next.playedBy}:${next.result}`;
+    const group = groups.get(key) ?? { ...next, ids: [] };
+    group.ids.push(scenario.id);
+    groups.set(key, group);
+    if (next.playedBy === "ci" && next.result === "failed") failed.push(scenario);
+    scenario.playedBy = next.playedBy;
+    scenario.result = next.result;
+  }
+  const at = new Date();
+  for (const group of groups.values()) {
+    const fromCi = group.playedBy === "ci";
+    await ctx.db.update(
+      acceptanceScenarios,
+      { id: group.ids },
+      {
+        playedBy: group.playedBy,
+        result: group.result,
+        commit: fromCi ? run.commit : null,
+        runId: fromCi ? run.id : null,
+        recordedBy: null,
+        recordedAt: fromCi ? at : null,
+        note: null,
+      },
+    );
+  }
+  let returnsOpened = 0;
+  for (const scenario of failed) {
+    if (await openScenarioReturn(ctx, campaign, scenario, "")) returnsOpened += 1;
+  }
+  return { replayed, returnsOpened };
+}
+
 export const reportRun = defineOperation({
   id: "acceptance.reportRun",
   summary: `Reports the tests the CI ran on the test environment after deploying a commit (KO-1003; what \`koklo acceptance report --junit\` sends): the repository (owner/name), the commit (7 to 40 hexadecimal characters) and every test with its \`name\`, \`outcome\` (passed, failed, skipped) and scenario \`tags\` (a criterion's @TS-016-1, or a feature's @TS-016 that proves all its criteria; those in its name count too), ${REPORT_TESTS_MAX} tests at most. The run is kept; while the campaign of the version the app follows is open, the commit becomes the campaign's and each scenario is recomputed: passed when every test carrying its tag passes, failed when one does not (a return to classify opens for it), played by the team when no test carries it. Once the report was sent the campaign stays on its commit. Refused before a campaign is open (acceptance.error.noCampaign) and for another repository than the campaign's (acceptance.error.otherRepository). The agency's, not the Designer's (acceptance.manage).`,
@@ -176,49 +234,11 @@ export const reportRun = defineOperation({
       await ctx.emit("acceptance.changed", {});
       return { ...base, taken: false, scenarios: tally(scenarios), returnsOpened: 0, replayed: 0 };
     }
-    const moved = campaign.commit !== input.commit;
-    if (moved) {
-      await ctx.db.update(acceptanceCampaigns, { id: campaign.id }, { commit: input.commit });
-    }
-    const replayed = moved ? await replayAfterMove(ctx, campaign, scenarios) : 0;
-    // One update per outcome, not per scenario: a run of ninety scenarios writes a handful of times.
-    const groups = new Map<
-      string,
-      { playedBy: ScenarioPlayer; result: ScenarioResult; ids: string[] }
-    >();
-    const failed: Scenario[] = [];
-    for (const scenario of scenarios) {
-      const next = scenarioAfterRun(scenario, count.tags);
-      if (next.playedBy === "team" && scenario.playedBy === "team") continue;
-      const key = `${next.playedBy}:${next.result}`;
-      const group = groups.get(key) ?? { ...next, ids: [] };
-      group.ids.push(scenario.id);
-      groups.set(key, group);
-      if (next.playedBy === "ci" && next.result === "failed") failed.push(scenario);
-      scenario.playedBy = next.playedBy;
-      scenario.result = next.result;
-    }
-    const at = new Date();
-    for (const group of groups.values()) {
-      const fromCi = group.playedBy === "ci";
-      await ctx.db.update(
-        acceptanceScenarios,
-        { id: group.ids },
-        {
-          playedBy: group.playedBy,
-          result: group.result,
-          commit: fromCi ? input.commit : null,
-          runId: fromCi ? run.id : null,
-          recordedBy: null,
-          recordedAt: fromCi ? at : null,
-          note: null,
-        },
-      );
-    }
-    let returnsOpened = 0;
-    for (const scenario of failed) {
-      if (await openScenarioReturn(ctx, campaign, scenario, "")) returnsOpened += 1;
-    }
+    const { replayed, returnsOpened } = await takeRun(ctx, campaign, scenarios, {
+      id: run.id,
+      commit: input.commit,
+      tags: count.tags,
+    });
     await ctx.emit("acceptance.changed", {});
     return { ...base, taken: true, scenarios: tally(scenarios), returnsOpened, replayed };
   },

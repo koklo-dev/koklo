@@ -2079,6 +2079,15 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** The acceptance report not ready yet: 7 of Marie's 12 trials played and TK-115 in progress (KO-1009). */
+  acceptanceReport: {
+    path: "/dev/shell?open=acceptance&acceptance=report",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Procès-verbal de recette" }).waitFor();
+      await page.getByText("TK-115 en cours").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** A project whose idea is not published yet: Acceptance opens on its coming-up screen (KO-012). */
   "acceptance-coming-up": {
     path: "/dev/shell?stage=idee",

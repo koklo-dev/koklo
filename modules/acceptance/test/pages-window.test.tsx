@@ -68,6 +68,7 @@ const READY: OverviewRead = {
   trials: { toDo: 0 },
   allPlayed: true,
   returns: { open: 0, blocking: 0 },
+  report: "ready",
 };
 
 /** Board FinRecetteParcours: Rappels, three features and two trials of Marie. */
@@ -223,14 +224,16 @@ describe("the campaign's overview (KO-1004, board FinRecette)", () => {
   });
 
   it("says everything is played and offers to send the report once nothing blocks (FinRecettePret)", async () => {
-    open("/campaign", {}, READY);
+    const { navigate, user } = open("/campaign", {}, READY);
     expect(
       await screen.findByRole("heading", {
         level: 2,
         name: "Tout est joué, aucune anomalie bloquante",
       }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Envoyer le procès-verbal à Marie" })).toBeTruthy();
+    // The button opens the report, where it is sent (KO-1009).
+    await user.click(screen.getByRole("button", { name: "Envoyer le procès-verbal à Marie" }));
+    expect(navigate).toHaveBeenCalledWith("/report");
     expect(screen.getByText("96 vérifications passées sur 96")).toBeTruthy();
     expect(screen.queryByText(/La CI n’a encore rien rejoué/)).toBeNull();
   });

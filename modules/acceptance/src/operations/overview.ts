@@ -2,6 +2,7 @@ import { defineOperation, type OperationContext, z } from "@koklo/kit";
 import {
   acceptanceCampaigns,
   acceptanceProposals,
+  acceptanceReleaseNotes,
   acceptanceReturns,
   acceptanceRuns,
   acceptanceScenarios,
@@ -22,6 +23,7 @@ import {
   totalsOf,
   type VersionFact,
 } from "../domain/campaign.ts";
+import { isTrialPlayed, reportReadiness } from "../domain/report.ts";
 import { clientOf } from "./client.ts";
 
 /** A version of the project (`0.2.0`, or `v0.2.0`). */
@@ -96,7 +98,7 @@ export const OverviewOut = z.object({
     .nullable(),
   /** The returns still open (`2 ouverts`), and the blocking defects among them. */
   returns: z.object({ open: z.number().int(), blocking: z.number().int() }),
-  /** Where the acceptance report stands (`pas prêt`, `prêt`, `signé`). */
+  /** Where the acceptance report stands (`pas prêt`, `prêt`, `envoyé`, `signé`, KO-1009). */
   report: z.enum(REPORT_STATES),
   /** Whether the person opens the campaign and records its results (`acceptance.manage`): a Designer reads only. */
   canManage: z.boolean(),
@@ -119,6 +121,7 @@ async function campaignFacts(
   trialsToDo: number;
   run: { commit: string; at: string; total: number; passed: number } | null;
   proposal: { scenarios: number; trials: number } | null;
+  ready: boolean;
 }> {
   if (campaignId === null) {
     const [waiting] = await ctx.db.select(acceptanceProposals, {
@@ -136,9 +139,10 @@ async function campaignFacts(
       trialsToDo: 0,
       run: null,
       proposal: waiting ? { scenarios: waiting.scenarios, trials: trials.length } : null,
+      ready: false,
     };
   }
-  const [scenarios, trials, open, [run]] = await Promise.all([
+  const [scenarios, trials, open, [run], [notes]] = await Promise.all([
     ctx.db.select(acceptanceScenarios, { where: { campaignId } }),
     ctx.db.select(acceptanceTrials, { where: { campaignId } }),
     ctx.db.select(acceptanceReturns, { where: { campaignId, closedAt: null } }),
@@ -147,7 +151,24 @@ async function campaignFacts(
       orderBy: [{ column: "createdAt", direction: "desc" }],
       limit: 1,
     }),
+    ctx.db.select(acceptanceReleaseNotes, { where: { campaignId }, limit: 1 }),
   ]);
+  // The report's four conditions (KO-1009), read from what the overview already holds: no ticket is asked for.
+  const { ready } = reportReadiness({
+    trials: {
+      played: trials.filter((trial) => isTrialPlayed(trial.state)).length,
+      total: trials.length,
+    },
+    blocking: open
+      .filter((row) => row.class === "blocking")
+      .map((row) => ({ ticket: row.ticket ?? null, state: null })),
+    toClassify: open.filter((row) => row.class === "to_classify").length,
+    checks: {
+      passed: scenarios.filter((scenario) => scenario.result === "passed").length,
+      total: scenarios.length,
+    },
+    notes: notes ? (notes.writtenBy as "koklo" | "rules" | "team") : null,
+  });
   return {
     checks: [
       ...scenarios.map((scenario) => ({
@@ -176,6 +197,7 @@ async function campaignFacts(
         }
       : null,
     proposal: null,
+    ready,
   };
 }
 
@@ -267,7 +289,7 @@ export const readOverview = defineOperation({
       client,
       run: facts.run,
       returns: { open: facts.openReturns, blocking: facts.blocking },
-      report: reportStateOf(campaign ?? null),
+      report: reportStateOf(campaign ?? null, facts.ready),
       canManage,
     };
   },
