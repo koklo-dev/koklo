@@ -11,6 +11,9 @@ import { productSpace } from "@koklo/kit";
 import { defaultCodecs, writeEntity } from "@koklo/sync";
 import { ticketsMessages } from "@koklo/tickets";
 import { versionsMessages } from "@koklo/versions";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -20,7 +23,8 @@ import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
 
 /**
- * KO-901: the Tickets app's overview over Postgres and the screen's door. It follows the signed version, counts its
+ * KO-901: the Tickets app's overview over Postgres and the screen's door. KO-902 to KO-905: the breakdown, the sprint's
+ * board, a ticket's page, its brief (over MCP) and its history. It follows the signed version, counts its
  * sprints once its tickets exist, reads only for a Designer, and is refused to the client.
  */
 
@@ -335,5 +339,98 @@ describe("a sprint's board over Postgres (KO-904)", () => {
     });
     expect(stranger.status).toBe(400);
     expect((await instance("tickets/sprint")("marie", { sprint: 2 })).status).toBe(403);
+  });
+});
+
+/** What a tool answered over MCP, with the person's own agent token (KO-905: the coding agent reads its brief). */
+async function toolAs(user: string, name: string, args: Json) {
+  const h = harness(db, {
+    as: (request) => people[request.headers.get("x-test-user") ?? ""],
+    previewModules: ["framing", "versions", "design", "tickets"],
+    modules: loadModules(installedModules, [
+      "idea",
+      "framing",
+      "functional",
+      "review",
+      "versions",
+      "design",
+      "team",
+      "tickets",
+    ]),
+    messages: [versionsMessages, ticketsMessages],
+  });
+  const minted = (await (
+    await h.app.request(`${PUBLIC_URL}/rpc/agents/createToken`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
+      body: JSON.stringify({ json: { name: `${user}'s agent` } }),
+    })
+  ).json()) as { json: { token: string } };
+  const client = new Client({ name: "test-agent", version: "1.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${PUBLIC_URL}/mcp`), {
+      requestInit: { headers: { authorization: `Bearer ${minted.json.token}` } },
+      fetch: async (url, init) => h.app.fetch(new Request(url, init)),
+    }),
+  );
+  const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+  await client.close();
+  return { error: result.isError === true, json: result.structuredContent as Json };
+}
+
+describe("a ticket's page and brief over Postgres (KO-905)", () => {
+  it("gives TK-101 with its validated screen, its brief to the agent over MCP, and its history from the log", async () => {
+    await validatedScreens();
+    await sign();
+    await instance("tickets/proposeBreakdown")("awa");
+    await instance("tickets/create")("moussa");
+    await instance("tickets/move")("moussa", { ticket: "TK-101", state: "in_progress" });
+    await instance("tickets/assign")("awa", { ticket: "TK-101", assigneeId: "moussa" });
+    await instance("tickets/block")("awa", { ticket: "TK-102", reason: "attend" });
+
+    // The Designer reads the page (read-only): S-01, its title, the drift limit, Moussa without agent yet.
+    const page = await instance("tickets/ticket")("lea", { ticket: "TK-101" });
+    expect(page).toMatchObject({
+      status: 200,
+      json: {
+        version: { number: "0.1.0", state: "construction" },
+        ticket: {
+          key: "TK-101",
+          state: "in_progress",
+          sprint: 1,
+          assignee: { id: "moussa", name: "Moussa Keita" },
+          agent: null,
+        },
+        driftLimit: 4,
+        screen: { id: "S-01", title: "Accueil du salon", pushed: false },
+        canManage: false,
+      },
+    });
+
+    const brief = await toolAs("moussa", "tickets_brief", { projectId, ticket: "TK-101" });
+    expect(brief.error).toBe(false);
+    expect(brief.json).toMatchObject({
+      key: "TK-101",
+      tag: "spec-v0.1.0",
+      branch: "tk-101-accueil-du-salon",
+      pullRequestTitle: "Accueil du salon (TK-101)",
+      commands: ["koklo tickets screen push TK-101"],
+      screen: { screen: { id: "S-01" }, driftLimit: 4 },
+    });
+    // The agent reads in its person’s language, English here (no browser says otherwise).
+    expect(brief.json.rules[0]).toMatch(/^Never merge the pull request/);
+
+    // Its history: given, moved, and the creation it was one of; TK-102's block is not in it.
+    const history = await instance("tickets/history")("lea", { ticket: "TK-101" });
+    expect(history.json.complete).toBe(true);
+    expect(history.json.entries.map((entry: Json) => [entry.operationId, entry.text])).toEqual([
+      ["tickets.assign", "a attribué TK-101"],
+      ["tickets.move", "a passé TK-101 à « En cours »"],
+      ["tickets.create", "a créé 14 tickets pour v0.1.0 (TK-101 à TK-114)"],
+    ]);
+    expect(history.json.entries[0].author).toBe("Awa Diallo");
+
+    expect((await instance("tickets/ticket")("marie", { ticket: "TK-101" })).status).toBe(403);
+    expect((await instance("tickets/brief")("awa", { ticket: "TK-999" })).status).toBe(404);
   });
 });
