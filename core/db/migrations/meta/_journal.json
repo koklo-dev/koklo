@@ -309,6 +309,13 @@
       "when": 1798909097681,
       "tag": "0043_version-accepted",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798912697681,
+      "tag": "0044_delivery-and-journal-in-spaces",
+      "breakpoints": true
     }
   ]
 }

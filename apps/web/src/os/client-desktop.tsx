@@ -380,7 +380,7 @@ export function clientAppStatus(
     acceptance: {
       line: m["web.clientDesktop.line.trials"]({ played: trials.played, total: trials.total }),
     },
-    "client-site": { line: m["web.clientDesktop.line.afterTrials"]() },
+    delivery: { line: m["web.clientDesktop.line.afterTrials"]() },
   };
 }
 

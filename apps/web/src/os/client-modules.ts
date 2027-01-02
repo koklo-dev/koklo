@@ -81,7 +81,7 @@ export const clientComingModules: readonly AnyModule[] = [
     waits: "web.clientDesktop.trials.stage",
   }),
   comingApp({
-    id: "client-site",
+    id: "delivery",
     stage: "delivery",
     icon: "language",
     color: "#0d9488",

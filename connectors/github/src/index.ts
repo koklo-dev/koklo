@@ -49,6 +49,7 @@ export {
   GitReadCache,
   type GitReadCacheOptions,
 } from "./read-cache.ts";
+export { type RunFailure, readRunFailure } from "./run-failure.ts";
 export {
   InvalidWebhookPayloadError,
   type InvalidWebhookPayloadReason,

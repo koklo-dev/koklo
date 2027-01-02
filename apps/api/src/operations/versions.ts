@@ -200,6 +200,7 @@ function versionsList(api: ApiDeps) {
           ...view(row, current),
           content: contents.byVersion.get(row.id) ?? empty,
           accepted: row.acceptedAt !== null,
+          deliveredAt: row.deliveredAt?.toISOString() ?? null,
         })),
         later: contents.later,
         proposed: formatVersion(nextVersionOf(versions)),
@@ -1681,6 +1682,43 @@ function versionsMarkAccepted(api: ApiDeps) {
       return { version: number, commit: input.commit, at: at.toISOString(), changed: true };
     },
   });
+}
+
+/** Koklo writes `versions.yaml` when a version goes live: no person acts (the site answered, KO-1105). */
+const KOKLO_AUTHOR = { id: "koklo", name: "Koklo", email: "noreply@koklo.invalid" };
+
+/**
+ * A signed version went live (KO-1105): Delivery saw its go-live deployment succeed and its site answer, so it moves to
+ * `delivered` with the time it did, which Versions, the badges and the desktops read; `versions.yaml` follows, written by
+ * Koklo, and the sync is asked for once the transaction commits. Run as the platform (no person merges nor deploys in
+ * Koklo); a version already delivered, or not signed, is left as it is. Returns whether it moved.
+ */
+export async function markVersionDelivered(
+  api: ApiDeps,
+  projectId: string,
+  number: string,
+  at: Date = new Date(),
+): Promise<boolean> {
+  const moved = await api.db.transaction(async (tx) => {
+    await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.id, projectId))
+      .for("update");
+    const versions = await readVersions(tx, projectId);
+    const version = versions.find((row) => formatVersion(row) === number.replace(/^v/, ""));
+    if (!version || !["validated", "construction", "acceptance"].includes(version.state))
+      return false;
+    await tx
+      .update(projectVersions)
+      .set({ state: "delivered", deliveredAt: at, updatedAt: at })
+      .where(and(eq(projectVersions.id, version.id), ne(projectVersions.state, "delivered")));
+    await writeVersionsFile(tx, api.codecs, projectId, KOKLO_AUTHOR);
+    await publish(tx, { type: "framing.changed", projectId });
+    return true;
+  });
+  if (moved) await api.requestSync(projectId);
+  return moved;
 }
 
 /**
