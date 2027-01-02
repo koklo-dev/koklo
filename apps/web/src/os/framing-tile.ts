@@ -2,8 +2,7 @@ import type { AnyModule, Translate } from "@koklo/kit";
 import { ORPCError } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { callOperation } from "../lib/api.ts";
-import { framingKey } from "../lib/framing-key.ts";
+import { sharedQuery } from "../lib/shared-reads.ts";
 
 export const FRAMING = "framing";
 
@@ -36,11 +35,11 @@ export function useFramingTile(
   t: Translate,
 ): { readonly line: string | undefined; readonly hidden: boolean } {
   const present = modules.some((module) => module.id === FRAMING);
+  // Shared with the Framing folder and the windows reading the overview (KO-1280); refused by the rate limit, it is
+  // tried again after the delay the API asks, keeping the line meanwhile.
   const read = useQuery({
-    queryKey: framingKey(projectId),
-    queryFn: () => callOperation<FramingCounts>("framing.overview", { projectId }),
+    ...sharedQuery<FramingCounts>("framing.overview", { projectId }),
     enabled: projectId !== undefined && present,
-    retry: false,
   });
   const line = read.data ? framingLine(t, read.data) : undefined;
   // A later read that is refused hides it too, although the earlier answer is still held.
