@@ -8,7 +8,7 @@ import {
   salonFrozenAt,
 } from "./demo/salon.ts";
 
-/** The salon's 4 domains, 6 tables and 3 sample sets, planned for v0.1.0. */
+/** The salon's 5 domains, 12 tables and 3 sample sets, planned for v0.1.0. */
 async function salon(spec: NonNullable<SeedArgs["spec"]>): Promise<void> {
   await spec.create(GROUP_KIND, {
     tables: SALON_DOMAINS.map((domain) => ({ ...domain })),
@@ -20,6 +20,7 @@ async function salon(spec: NonNullable<SeedArgs["spec"]>): Promise<void> {
         ...table,
         fields: table.fields.map((field) => ({ ...field })),
         relations: table.relations.map((relation) => ({ ...relation })),
+        sources: [...table.sources],
       },
       "0.1.0",
     );
@@ -30,9 +31,9 @@ async function salon(spec: NonNullable<SeedArgs["spec"]>): Promise<void> {
 }
 
 /**
- * The Data module's demo data (KO-1304). `data-salon` is the salon's data model being framed: v0.1.0 in framing, its 6
- * tables in 4 domains and its 3 sample sets written by the team, to edit by hand. `data-fige` reproduces boards
- * FinDonnees, FinDonneesTables, FinDonneesGroupe, FinDonneesTable and FinDonneesYaml: the same model frozen for v0.1.0
+ * The Data module's demo data (KO-1304). `data-salon` is the salon's data model being framed: v0.1.0 in framing, its 12
+ * tables in 5 domains and its 3 sample sets written by the team, to edit by hand. `data-fige` reproduces boards
+ * DaDonnees*, FinDonneesTables, FinDonneesGroupe, FinDonneesTable and FinDonneesYaml: the same model frozen for v0.1.0
  * on 6 Feb. with Koklo's summary for the client (board FinMarieDonnees), then v0.1.0 signed and being built. The default state holds no data model, as a new project's.
  */
 export const dataSeed = defineSeed({

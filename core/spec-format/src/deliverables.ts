@@ -305,13 +305,32 @@ export type TechnicalEnvironment = z.output<typeof TechnicalEnvironmentSchema>;
 
 // --- Architecture -------------------------------------------------------------------------------------------------
 
+/**
+ * What a component is, as the schema draws it (board DaArchi): a person who uses the site, an application, a service,
+ * a database, a queue, or something outside (a provider, an external storage), drawn dashed.
+ */
+export const ARCHITECTURE_COMPONENT_KINDS = [
+  "person",
+  "app",
+  "service",
+  "store",
+  "queue",
+  "ext",
+] as const;
+
 /** A component (`architecture/components/<id>.yaml`), grouped by layer, with its links to the others. */
 export const ArchitectureComponentSchema = z.strictObject({
   id: itemId,
   ...ITEM_GROUP,
   title: label(120),
+  /** What it is; read from its layer when left out (a person in Utilisateurs, a service elsewhere). */
+  kind: z.enum(ARCHITECTURE_COMPONENT_KINDS).optional(),
   role: oneLine(500).default(""),
   technology: label(120).optional(),
+  /** The tables of the Data it owns (`rendez_vous`). */
+  owns: z.array(itemId).max(200).optional(),
+  /** The features it serves (`F-004`). */
+  serves: z.array(featureRef).max(200).optional(),
   links: z
     .array(
       z.strictObject({
@@ -336,6 +355,15 @@ export const ArchitectureAdrSchema = z.strictObject({
   context: prose(20_000).default(""),
   decision: prose(20_000).default(""),
   consequences: prose(20_000).default(""),
+  /** The options set aside, each with why (board DaArchiDecision). */
+  alternatives: z
+    .array(z.strictObject({ option: label(200), reason: oneLine(500).default("") }))
+    .max(20)
+    .optional(),
+  /** The decision in plain words for the client (`En clair`). */
+  plain: oneLine(1000).optional(),
+  /** The components it concerns. */
+  components: z.array(itemId).max(50).optional(),
   ...ITEM_ENVELOPE,
 });
 export type ArchitectureAdr = z.output<typeof ArchitectureAdrSchema>;
@@ -353,6 +381,10 @@ export const ArchitectureFlowSchema = z.strictObject({
         to: itemId,
         label: label(200),
         async: z.boolean().optional(),
+        /** An answer going back (drawn dashed in the sequence). */
+        reply: z.boolean().optional(),
+        /** The case it belongs to (`Paiement réussi`): the steps of a case are framed together. */
+        branch: oneLine(120).optional(),
       }),
     )
     .max(100)

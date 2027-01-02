@@ -1,6 +1,8 @@
 import {
   DELIVERABLE_NO_GROUP,
   type DeliverableGroups,
+  type DeliverableItemPage,
+  type DeliverableItemsPage,
   type DeliverableOverview,
   type DeliverableSummaryRead,
 } from "@koklo/kit";
@@ -52,7 +54,14 @@ import {
 } from "./proposal.tsx";
 import { SummarySection } from "./summary.tsx";
 import { useRead } from "./use-read.ts";
-import type { DeliverableKinds, DeliverableTranslate, DeliverableView } from "./view.ts";
+import type {
+  DeliverableGo,
+  DeliverableKinds,
+  DeliverablePlace,
+  DeliverableSectionView,
+  DeliverableTranslate,
+  DeliverableView,
+} from "./view.ts";
 
 export interface DeliverableWindowProps extends AppWindowProps {
   readonly view: DeliverableView;
@@ -119,11 +128,28 @@ export function DeliverableWindow({
   // The lists hold the items of the version the desktop follows, as the counts do; every item without versions.
   const version = host.version ?? data?.version ?? undefined;
   const grouped = section?.kind === "list" && !section.flat;
-  const groupsKey = section && grouped ? `groups:${section.id}@${version ?? ""}` : undefined;
+  const shownSection = section ? viewOf(view, section.id) : undefined;
+  // A drawing lists the groups of the section it draws (Data's diagram, the domains of `tables`).
+  const groupsSection = grouped ? section?.id : shownSection?.groupsFrom;
+  const groupsKey = groupsSection ? `groups:${groupsSection}@${version ?? ""}` : undefined;
   const groups = useRead(host, groupsKey, () =>
-    read<DeliverableGroups>("groups", { section: section?.id, ...versionInput(version) }),
+    read<DeliverableGroups>("groups", { section: groupsSection, ...versionInput(version) }),
   );
   const groupList = groupsKey && groups.readFor === groupsKey ? groups.value : undefined;
+  // A flat list that shows its items in the sidebar (Architecture's flows): its first page, as the list reads it.
+  const sideItemsKey =
+    section?.kind === "list" && section.flat && shownSection?.listItems
+      ? `items:${section.id}/@${version ?? ""}#1`
+      : undefined;
+  const sideItems = useRead(host, sideItemsKey, () =>
+    read<DeliverableItemsPage>("items", {
+      section: section?.id,
+      ...versionInput(version),
+      page: 1,
+    }),
+  );
+  const sideItemList =
+    sideItemsKey && sideItems.readFor === sideItemsKey ? sideItems.value : undefined;
   const words: Words = { m, t, app, module: view.module };
   // The search swaps the page under the field while the person types: the field that comes with it keeps the focus.
   const typing = useRef(false);
@@ -169,10 +195,44 @@ export function DeliverableWindow({
     go,
     openSection: (id) => go({ section: id }),
     openGroup: (group) => go({ section: section?.id, group }),
-    openItem: (sectionId, group, id) =>
-      go({ section: sectionId, group: groupSegment(group), item: id }),
+    openItem: (sectionId, group, id) => {
+      // A drawing opens its items beside it: the diagram of the section, on the item.
+      const drawn = viewOf(view, sectionId);
+      if (drawn?.canvas && sections.find((item) => item.id === sectionId)?.kind !== "list") {
+        go({ section: sectionId, group: groupSegment(group), item: id });
+        return;
+      }
+      go({ section: sectionId, group: groupSegment(group), item: id });
+    },
   };
   const sectionTitle = (item: Section) => t(viewOf(view, item.id)?.title ?? item.id);
+  /** What the sidebar lists under an open drawing (its domains) or an open flat list (its items). */
+  const sideChildren = (item: Section) => {
+    const shown = viewOf(view, item.id);
+    if (shown?.groupsFrom && groupList) {
+      return {
+        current: !address.group || address.group === DELIVERABLE_NO_GROUP,
+        children: groupList.groups.map((entry) => ({
+          id: `${item.id}/${entry.id}`,
+          label: entry.title,
+          count: entry.count,
+          current: entry.id === address.group,
+          onSelect: () => go({ section: item.id, group: entry.id }),
+        })),
+      };
+    }
+    if (shown?.listItems && sideItemList && sideItemList.items.length > 0) {
+      return {
+        children: sideItemList.items.map((entry) => ({
+          id: `${item.id}/${entry.id}`,
+          label: entry.title,
+          current: entry.id === address.item,
+          onSelect: () => nav.openItem(item.id, null, entry.id),
+        })),
+      };
+    }
+    return {};
+  };
   const createLabel = section ? viewOf(view, section.id)?.create : undefined;
   // `Proposer avec Koklo`: the module's own, else the window's dialog where the deliverable has a proposal.
   const propose = !data.canWrite
@@ -314,6 +374,8 @@ export function DeliverableWindow({
       proposing={proposal.writing ? proposingText(words, proposal.run) : null}
       onEdit={onEdit}
       onAsk={() => openPanel("koklo")}
+      openApp={openApp}
+      hasApp={hasApp}
     />
   ) : (
     <EmptyState title={m["shell.deliverable.kindMissing"]()} />
@@ -323,7 +385,16 @@ export function DeliverableWindow({
     <>
       <WindowBreadcrumb
         label={m["shell.deliverable.trail"]({ app })}
-        items={trailOf({ app, section, grouped, groupList, address, words, nav, sectionTitle })}
+        items={trailOf({
+          app,
+          section,
+          grouped: grouped || Boolean(shownSection?.groupsFrom),
+          groupList,
+          address,
+          words,
+          nav,
+          sectionTitle,
+        })}
       />
       <WindowSidebarSection
         label={m["shell.deliverable.sections"]({ app })}
@@ -360,10 +431,11 @@ export function DeliverableWindow({
                   })),
                 }
               : {}),
+            ...(open ? sideChildren(item) : {}),
           };
         })}
       />
-      <Page>
+      <Page canvas={Boolean(shownSection?.canvas && (section?.kind !== "list" || address.item))}>
         {sections.length > 1 ? (
           <DeliverableSectionPicker
             label={m["shell.deliverable.picker"]()}
@@ -454,7 +526,11 @@ function trailOf({
           },
         ]
       : []),
-    ...(section && grouped && group && groupTitle
+    ...(section &&
+    grouped &&
+    group &&
+    groupTitle &&
+    !(section.kind !== "list" && group === DELIVERABLE_NO_GROUP)
       ? [
           {
             id: "group",
@@ -562,6 +638,8 @@ function SectionPage({
   proposing,
   onEdit,
   onAsk,
+  openApp,
+  hasApp,
 }: {
   host: ModuleHost;
   call: Call;
@@ -582,6 +660,8 @@ function SectionPage({
   proposing: string | null;
   onEdit: DeliverableWindowProps["onEdit"];
   onAsk(): void;
+  openApp(app: string, path?: string): void;
+  hasApp(app: string): boolean;
 }) {
   const { m, t, app } = words;
   const shown = viewOf(view, section.id) ?? { id: section.id, icon: "article", title: section.id };
@@ -598,6 +678,28 @@ function SectionPage({
   const grouped = section.kind === "list" && !section.flat;
   const group = address.group;
   const list = { host, call, section, shown, words, end };
+  // `-` holds the place of the group when an item is selected on the whole drawing.
+  const place: DeliverablePlace = {
+    group: address.group === DELIVERABLE_NO_GROUP ? undefined : address.group,
+    item: address.item,
+    yaml: address.yaml,
+  };
+  const goHere: DeliverableGo = (next, options) => {
+    const keep = (value: string | null | undefined, now: string | undefined) =>
+      value === null ? undefined : value === undefined ? now : value;
+    const group = keep(next.group, place.group);
+    const item = keep(next.item, address.item);
+    nav.go(
+      {
+        section: section.id,
+        // An item sits under its group segment (`-` for none, or the whole drawing).
+        group: group ?? (item ? DELIVERABLE_NO_GROUP : undefined),
+        item,
+        yaml: item ? (next.yaml ?? (next.item === undefined ? address.yaml : false)) : false,
+      },
+      options?.replace,
+    );
+  };
 
   // An empty deliverable welcomes the person on every section, its diagram too: never a blank page.
   if (overview.items === 0 && overview.sections.every((item) => item.groups === 0)) {
@@ -618,7 +720,8 @@ function SectionPage({
     const Kind = kinds[section.kind];
     return (
       <>
-        {head}
+        {/* A drawing fills the page: its title stays for the screen readers and the trail says where it is. */}
+        {shown.canvas && Kind ? <h1 className="ko-visually-hidden">{title}</h1> : head}
         {!Kind && section.kind === "summary" ? (
           <SummarySection
             host={host}
@@ -638,6 +741,16 @@ function SectionPage({
             call={call}
             openItem={nav.openItem}
             openSection={nav.openSection}
+            place={place}
+            go={goHere}
+            openApp={openApp}
+            hasApp={hasApp}
+            actions={
+              <>
+                {end.status}
+                {end.actions}
+              </>
+            }
           />
         ) : (
           <EmptyState title={m["shell.deliverable.kindMissing"]()} />
@@ -657,6 +770,25 @@ function SectionPage({
         onOpen={(row) => nav.openItem(section.id, row.group, row.id)}
         onClear={() => nav.openSection(section.id)}
         onAsk={onAsk}
+      />
+    );
+  }
+  if (address.item && shown.itemPage) {
+    return (
+      <DrawnItemPage
+        key={`${section.id}/${address.item}`}
+        host={host}
+        call={call}
+        section={section}
+        shown={shown}
+        id={address.item}
+        words={words}
+        end={end}
+        place={place}
+        go={goHere}
+        nav={nav}
+        openApp={openApp}
+        hasApp={hasApp}
       />
     );
   }
@@ -767,6 +899,83 @@ function GroupsPage({
         pagination: paginationOf(m),
       }}
       onOpen={onOpen}
+    />
+  );
+}
+
+/** An item whose page the module draws (`itemPage`): read with `<module>.item`, then handed to it. */
+function DrawnItemPage({
+  host,
+  call,
+  section,
+  shown,
+  id,
+  words,
+  end,
+  place,
+  go,
+  nav,
+  openApp,
+  hasApp,
+}: {
+  host: ModuleHost;
+  call: Call;
+  section: Section;
+  shown: DeliverableSectionView;
+  id: string;
+  words: Words;
+  end: End;
+  place: DeliverablePlace;
+  go: DeliverableGo;
+  nav: Navigation;
+  openApp(app: string, path?: string): void;
+  hasApp(app: string): boolean;
+}) {
+  const { m, t, app } = words;
+  const item = useRead(host, `item:${section.id}/${id}`, () =>
+    call<DeliverableItemPage>("item", { section: section.id, id }),
+  );
+  const Drawn = shown.itemPage;
+  if (!item.value || !Drawn) {
+    return (
+      <div className="ko-deliverable-page__pad">
+        <DeliverableHeader
+          title={id}
+          back={{
+            label: m["shell.deliverable.backToSection"]({ section: t(shown.title) }),
+            onBack: () => nav.openSection(section.id),
+          }}
+          {...end}
+        />
+        {item.error === "kit.error.notFound" ? (
+          <EmptyState title={m["shell.deliverable.itemMissing"]()} />
+        ) : item.error ? (
+          <Failed words={words} onRetry={item.reload} />
+        ) : (
+          <SkeletonList label={m["shell.deliverable.loading"]({ app })} />
+        )}
+      </div>
+    );
+  }
+  return (
+    <Drawn
+      module={words.module ?? ""}
+      section={shown}
+      item={item.value}
+      t={t}
+      place={place}
+      go={go}
+      call={call}
+      openItem={nav.openItem}
+      openSection={nav.openSection}
+      openApp={openApp}
+      hasApp={hasApp}
+      actions={
+        <>
+          {end.status}
+          {end.actions}
+        </>
+      }
     />
   );
 }

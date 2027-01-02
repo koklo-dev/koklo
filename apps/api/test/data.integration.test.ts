@@ -99,10 +99,23 @@ function instance(options: { llm?: boolean } = {}) {
 }
 
 /** The salon's tables, written so that every table a field names already exists. */
-const ORDER = ["clientes", "employees", "prestations", "creneaux", "rendez_vous", "acomptes"];
+const ORDER = [
+  "clientes",
+  "consentements",
+  "categories",
+  "prestations",
+  "employees",
+  "horaires",
+  "creneaux",
+  "fermetures",
+  "rendez_vous",
+  "rappels_sms",
+  "acomptes",
+  "remboursements",
+];
 
 async function salon(ok: ReturnType<typeof instance>["ok"]) {
-  for (const title of ["Réservations", "Clientes", "Salon", "Paiements"]) {
+  for (const title of ["Clientes", "Réservations", "Salon", "Messages", "Paiements"]) {
     await ok("data.createGroup", { section: "tables", title });
   }
   for (const id of ORDER) {
@@ -119,18 +132,19 @@ async function salon(ok: ReturnType<typeof instance>["ok"]) {
 }
 
 describe("the Data app (KO-1304)", () => {
-  it("draws the salon's 4 domains and opens creneaux's sheet from them", async () => {
+  it("draws the salon's 5 domains and opens creneaux's sheet from them", async () => {
     const { ok } = instance();
     await salon(ok);
     const diagram = await ok("data.diagram");
-    expect(diagram.tables).toBe(6);
+    expect(diagram.tables).toBe(12);
     expect(
       diagram.domains.map((domain: Json) => [domain.title, domain.tables.map((t: Json) => t.id)]),
     ).toEqual([
-      ["Réservations", ["creneaux", "rendez_vous"]],
-      ["Clientes", ["clientes"]],
-      ["Salon", ["employees", "prestations"]],
-      ["Paiements", ["acomptes"]],
+      ["Clientes", ["clientes", "consentements"]],
+      ["Réservations", ["creneaux", "fermetures", "rendez_vous"]],
+      ["Salon", ["categories", "employees", "horaires", "prestations"]],
+      ["Messages", ["rappels_sms"]],
+      ["Paiements", ["acomptes", "remboursements"]],
     ]);
     expect(diagram.ungrouped).toEqual([]);
     expect(diagram.links).toContainEqual({
@@ -138,23 +152,25 @@ describe("the Data app (KO-1304)", () => {
       to: "employees",
       cardinality: "n-1",
       optional: true,
+      field: "employee_id",
     });
     expect(diagram.links).toContainEqual({
       from: "acomptes",
       to: "rendez_vous",
       cardinality: "1-1",
       optional: false,
+      field: "rendez_vous_id",
     });
-    expect(diagram.links).toHaveLength(6);
+    expect(diagram.links).toHaveLength(13);
 
     const overview = await ok("data.overview");
     expect(overview.sections.find((section: Json) => section.id === "diagram")).toMatchObject({
-      items: 6,
-      groups: 4,
+      items: 12,
+      groups: 5,
     });
     expect(overview.measures).toEqual([
-      { unit: "table", count: 6 },
-      { unit: "field", count: 31 },
+      { unit: "table", count: 12 },
+      { unit: "field", count: 63 },
     ]);
 
     // A click on creneaux opens its sheet: its domain, its role, what it is linked to, its fields.
@@ -162,7 +178,7 @@ describe("the Data app (KO-1304)", () => {
     expect(sheet.group).toMatchObject({ id: "reservations", title: "Réservations" });
     expect(sheet.sheet.rows).toEqual([
       { label: "data.sheet.domain", value: "Réservations" },
-      { label: "data.sheet.role", value: "Les plages ouvertes à la réservation" },
+      { label: "data.sheet.role", value: "Une plage ouverte à la réservation." },
       { label: "data.sheet.linked", value: "employees" },
     ]);
     expect(sheet.sheet.table.rows).toEqual([
@@ -176,11 +192,12 @@ describe("the Data app (KO-1304)", () => {
 
     const listed = await ok("data.items", { section: "tables", group: "reservations" });
     expect(listed.items.map((item: Json) => [item.id, item.summary, ...item.cells])).toEqual([
-      ["creneaux", "Les plages ouvertes à la réservation", "4", "employees"],
+      ["creneaux", "Une plage ouverte à la réservation.", "4", "employees"],
+      ["fermetures", "Un congé, un jour férié, un créneau bloqué.", "5", "employees"],
       [
         "rendez_vous",
-        "Un rendez-vous pris par une cliente",
-        "8",
+        "Un rendez-vous pris par une cliente, pour une prestation, sur un créneau.",
+        "9",
         "clientes, creneaux, prestations, employees",
       ],
     ]);

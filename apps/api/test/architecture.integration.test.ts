@@ -219,7 +219,7 @@ describe("the Architecture app (KO-1310)", () => {
       ["Utilisateurs", 2],
       ["Applications", 2],
       ["Services", 2],
-      ["Données et externes", 4],
+      ["Données et services externes", 4],
     ]);
     // One decision per settled choice of the stack (the site and the salon's space share React + Vite), none for the
     // SMS still to settle, which Koklo leaves out.
@@ -285,7 +285,7 @@ describe("the Architecture app (KO-1310)", () => {
     const refused = await api.call("framing.dismiss", { deliverable: "architecture", reason: "x" });
     expect(refused.json.data).toMatchObject({
       key: "framing.error.deliverableNotEmpty",
-      params: { count: 20 },
+      params: { count: 18 },
     });
   });
 
@@ -296,7 +296,7 @@ describe("the Architecture app (KO-1310)", () => {
       section: "flows",
       data: {
         title: "Payer en boutique",
-        steps: [{ from: "equipe", to: "caisse", label: "Encaisse" }],
+        steps: [{ from: "gerante", to: "caisse", label: "Encaisse" }],
       },
     });
     expect(step.status).toBe(400);
@@ -342,8 +342,8 @@ describe("the Architecture app (KO-1310)", () => {
     });
     expect(hers.summary.measures).toEqual(
       expect.arrayContaining([
-        { unit: "component", count: 10 },
-        { unit: "decision", count: 7 },
+        { unit: "component", count: 11 },
+        { unit: "decision", count: 4 },
         { unit: "flow", count: 3 },
       ]),
     );

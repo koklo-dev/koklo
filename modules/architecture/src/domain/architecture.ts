@@ -10,6 +10,16 @@ import { Invalid, z } from "@koklo/kit";
 
 /** An item's id: lower case, digits, `_` or `-` (`api`, `site_reservation`). */
 export const ITEM_ID = /^[a-z0-9][a-z0-9_-]{0,62}$/;
+/**
+ * What a component is (board DaArchi): a person who uses the site, an application, a service, a database, a queue, or
+ * something outside (a provider, an external storage), drawn dashed. Read from its layer when the file says nothing.
+ */
+export const COMPONENT_KINDS = ["person", "app", "service", "store", "queue", "ext"] as const;
+export type ComponentKind = (typeof COMPONENT_KINDS)[number];
+
+/** A feature's id (`F-004`). */
+const FEATURE_ID = /^F-\d{3,}$/;
+
 /** A decision's id: `ADR-001`. */
 export const ADR_ID = /^ADR-\d{3,}$/;
 /** Where a decision stands: proposed, accepted, or replaced by a later one. */
@@ -27,7 +37,7 @@ export const LAYERS = [
   { id: "services", title: "Services", description: "Ce qui travaille derrière" },
   {
     id: "donnees",
-    title: "Données et externes",
+    title: "Données et services externes",
     description: "Où tout est rangé, et ce qui vient d’ailleurs",
   },
 ] as const;
@@ -60,6 +70,13 @@ const compact = <T extends Record<string, unknown>>(value: T): T =>
   Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
 
 const ComponentRef = z.string().trim().regex(ITEM_ID);
+/** An optional list: an empty one is left out, so the file holds only what was written. */
+const optionalList = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .max(max)
+    .optional()
+    .transform((list) => (list && list.length > 0 ? list : undefined));
 
 /** A link from a component to another: what it does (`Lit et écrit`), asynchronous when nobody waits (drawn dotted). */
 const LinkInput = z
@@ -77,8 +94,11 @@ const LinkInput = z
 export const ComponentInput = z
   .object({
     title: label(120),
+    kind: z.enum(COMPONENT_KINDS).optional(),
     role: oneLine(500).default(""),
     technology: optionalLine(120),
+    owns: optionalList(ComponentRef, 200),
+    serves: optionalList(z.string().trim().regex(FEATURE_ID), 200),
     links: z.array(LinkInput).max(50).default([]),
   })
   .transform(compact);
@@ -92,6 +112,12 @@ export const AdrInput = z
     context: prose(20_000).default(""),
     decision: prose(20_000).default(""),
     consequences: prose(20_000).default(""),
+    alternatives: optionalList(
+      z.object({ option: label(200), reason: oneLine(500).default("") }),
+      20,
+    ),
+    plain: optionalLine(1000),
+    components: optionalList(ComponentRef, 50),
   })
   .transform(compact);
 export type AdrData = z.output<typeof AdrInput>;
@@ -103,8 +129,18 @@ const StepInput = z
     to: ComponentRef,
     label: label(200),
     async: z.boolean().optional(),
+    /** An answer going back, drawn dashed. */
+    reply: z.boolean().optional(),
+    /** The case it belongs to (`Paiement réussi`): the steps of one case are framed together. */
+    branch: optionalLine(120),
   })
-  .transform((step) => compact({ ...step, async: step.async ? true : undefined }));
+  .transform((step) =>
+    compact({
+      ...step,
+      async: step.async ? true : undefined,
+      reply: step.reply ? true : undefined,
+    }),
+  );
 
 /** A flow: its title (`Réserver un créneau avec acompte`), one line of description, its steps in order. */
 export const FlowInput = z
@@ -126,6 +162,8 @@ interface Step {
   readonly to: string;
   readonly label: string;
   readonly async?: boolean;
+  readonly reply?: boolean;
+  readonly branch?: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -209,3 +247,27 @@ export function adrKey(data: Readonly<Record<string, unknown>>, used: readonly s
   const given = typeof data.id === "string" ? data.id : "";
   return ADR_ID.test(given) ? given : nextAdrId(used);
 }
+
+/** What a component is: the file's `kind`, else a person in the first layer (`utilisateurs`) and a service elsewhere. */
+export function kindOf(
+  data: Readonly<Record<string, unknown>>,
+  layer: string | null,
+): ComponentKind {
+  const kind = data.kind;
+  if (typeof kind === "string" && (COMPONENT_KINDS as readonly string[]).includes(kind)) {
+    return kind as ComponentKind;
+  }
+  return layer === "utilisateurs" ? "person" : "service";
+}
+
+/** A list of strings of a file, whatever it held. */
+export const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+
+/** A decision's options set aside, whatever the file held. */
+export const alternativesOf = (data: Readonly<Record<string, unknown>>) =>
+  (Array.isArray(data.alternatives) ? data.alternatives : []).flatMap((item) =>
+    isRecord(item) && typeof item.option === "string"
+      ? [{ option: item.option, reason: typeof item.reason === "string" ? item.reason : "" }]
+      : [],
+  );

@@ -157,8 +157,8 @@ describe("the client's summary of the Data (KO-1307)", () => {
       byKoklo: true,
       frozenAt: "2027-02-06T10:00:00.000Z",
       measures: [
-        { unit: "table", count: 6 },
-        { unit: "field", count: 31 },
+        { unit: "table", count: 12 },
+        { unit: "field", count: 63 },
       ],
     });
     expect(read.summary.points).toHaveLength(4);

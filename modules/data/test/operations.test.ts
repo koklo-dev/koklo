@@ -12,7 +12,7 @@ function salon(permissions?: readonly string[]) {
 }
 
 describe("the Data deliverable's operations (KO-1304)", () => {
-  it("counts the diagram's tables and domains, and 6 tables · 31 fields · 3 samples", async () => {
+  it("counts the diagram's tables and domains, and 12 tables · 63 fields · 3 samples", async () => {
     const overview = await salon().call("overview");
     expect(
       overview.sections.map((section: { id: string; items: number; groups: number }) => [
@@ -21,19 +21,19 @@ describe("the Data deliverable's operations (KO-1304)", () => {
         section.groups,
       ]),
     ).toEqual([
-      ["diagram", 6, 4],
-      ["tables", 6, 4],
+      ["diagram", 12, 5],
+      ["tables", 12, 5],
       ["samples", 3, 0],
       ["summary", 0, 0],
     ]);
     expect(overview.measures).toEqual([
-      { unit: "table", count: 6 },
-      { unit: "field", count: 31 },
+      { unit: "table", count: 12 },
+      { unit: "field", count: 63 },
       { unit: "sample", count: 3 },
     ]);
   });
 
-  it("draws the domains with their tables and the links", async () => {
+  it("draws the domains with their tables and fields, and the links from the fields that hold them", async () => {
     const w = salon();
     w.add("data.table", { id: "brouillon", title: "Brouillon", fields: [] }, null);
     const diagram = await w.call("diagram", { version: "v0.1.0" });
@@ -43,15 +43,42 @@ describe("the Data deliverable's operations (KO-1304)", () => {
         domain.tables.map((table) => table.id),
       ]),
     ).toEqual([
-      ["reservations", ["creneaux", "rendez_vous"]],
-      ["clientes", ["clientes"]],
-      ["salon", ["employees", "prestations"]],
-      ["paiements", ["acomptes"]],
+      ["clientes", ["clientes", "consentements"]],
+      ["reservations", ["creneaux", "fermetures", "rendez_vous"]],
+      ["salon", ["categories", "employees", "horaires", "prestations"]],
+      ["messages", ["rappels_sms"]],
+      ["paiements", ["acomptes", "remboursements"]],
     ]);
     expect(diagram.ungrouped).toEqual([]);
-    expect(diagram.links).toHaveLength(6);
+    expect(diagram.links).toHaveLength(13);
+    expect(diagram.links).toContainEqual({
+      from: "rendez_vous",
+      field: "employee_id",
+      to: "employees",
+      cardinality: "n-1",
+      optional: true,
+    });
+    const rendezVous = diagram.domains[1].tables[2];
+    expect(rendezVous).toMatchObject({ id: "rendez_vous", title: "Rendez-vous" });
+    expect(rendezVous.sources).toEqual(["F-004", "F-007", "F-015", "R-002"]);
+    expect(rendezVous.fields[0]).toEqual({
+      name: "id",
+      type: "uuid",
+      primary: true,
+      required: true,
+      reference: null,
+      personal: false,
+      note: "",
+    });
+    expect(rendezVous.fields[4]).toMatchObject({
+      name: "employee_id",
+      reference: "employees",
+      required: false,
+    });
     // Without a version, every table: the one planned for later is in no domain.
-    expect((await w.call("diagram")).ungrouped).toEqual([{ id: "brouillon", title: "Brouillon" }]);
+    expect((await w.call("diagram")).ungrouped).toEqual([
+      { id: "brouillon", title: "Brouillon", role: "", fields: [], sources: [] },
+    ]);
   });
 
   it("reads a table's row, sheet and fields as the boards show them", async () => {
@@ -61,12 +88,13 @@ describe("the Data deliverable's operations (KO-1304)", () => {
       page.items.map((item: { id: string; cells: string[] }) => [item.id, ...item.cells]),
     ).toEqual([
       ["creneaux", "4", "employees"],
-      ["rendez_vous", "8", "clientes, creneaux, prestations, employees"],
+      ["fermetures", "5", "employees"],
+      ["rendez_vous", "9", "clientes, creneaux, prestations, employees"],
     ]);
     const clientes = await w.call("item", { section: "tables", id: "clientes" });
     expect(clientes.sheet.rows).toEqual([
       { label: "data.sheet.domain", value: "Clientes" },
-      { label: "data.sheet.role", value: "Une cliente du salon" },
+      { label: "data.sheet.role", value: "Une cliente du salon." },
       { label: "data.sheet.linked", value: "data.sheet.noLink" },
     ]);
     expect(clientes.sheet.table.columns).toEqual([
@@ -79,7 +107,7 @@ describe("the Data deliverable's operations (KO-1304)", () => {
       "email",
       "data.type.text",
       "data.value.no",
-      "Sensible",
+      "Facultatif",
     ]);
     const samples = await w.call("items", { section: "samples" });
     expect(
@@ -90,8 +118,8 @@ describe("the Data deliverable's operations (KO-1304)", () => {
       ]),
     ).toContainEqual([
       "Salon de démo",
-      "12 prestations, 3 employées, 40 rendez-vous",
-      "Essais et recette",
+      "12 prestations, 3 employées, 40 rendez-vous sur 2 semaines",
+      "Recette et essais de Marie",
     ]);
     const demo = await w.call("item", { section: "samples", id: "demo" });
     expect(demo.sheet.rows.map((row: { label: string }) => row.label)).toEqual([
@@ -164,7 +192,7 @@ describe("the Data deliverable's operations (KO-1304)", () => {
         {
           id: "acomptes",
           title: "Acomptes",
-          role: "L’acompte payé à la réservation",
+          role: "L’acompte payé à la réservation.",
           fields: [
             {
               name: "montant_cents",

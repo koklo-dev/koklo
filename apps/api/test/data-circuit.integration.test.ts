@@ -116,10 +116,23 @@ type Api = ReturnType<typeof instance>;
 const dataLine = (review: Json) => review.deliverables.find((line: Json) => line.id === "data");
 
 /** The salon's tables, written by hand so that every table a field names already exists. */
-const ORDER = ["clientes", "employees", "prestations", "creneaux", "rendez_vous", "acomptes"];
+const ORDER = [
+  "clientes",
+  "consentements",
+  "categories",
+  "prestations",
+  "employees",
+  "horaires",
+  "creneaux",
+  "fermetures",
+  "rendez_vous",
+  "rappels_sms",
+  "acomptes",
+  "remboursements",
+];
 
 async function salon({ ok }: Api) {
-  for (const title of ["Réservations", "Clientes", "Salon", "Paiements"]) {
+  for (const title of ["Clientes", "Réservations", "Salon", "Messages", "Paiements"]) {
     await ok("data.createGroup", { section: "tables", title });
   }
   for (const id of ORDER) {
@@ -235,10 +248,16 @@ describe("Data in the Versions' changes (KO-1306)", () => {
     const first = await api.ok("versions.elements", { version: "0.1.0" });
     expect(first.elements.map((element: Json) => element.id)).toEqual([
       "acomptes",
+      "categories",
       "clientes",
+      "consentements",
       "creneaux",
       "employees",
+      "fermetures",
+      "horaires",
       "prestations",
+      "rappels_sms",
+      "remboursements",
       "rendez_vous",
     ]);
     expect(first.elements.at(-1)).toMatchObject({
@@ -271,9 +290,9 @@ describe("Data in the Versions' changes (KO-1306)", () => {
     });
     expect(planned.planned).toEqual({ version: "0.2.0", revision: 1 });
     const still = await api.ok("data.item", { section: "tables", id: "rendez_vous" });
-    expect(still.data.fields).toHaveLength(8);
+    expect(still.data.fields).toHaveLength(9);
     const at = await api.ok("data.item", { section: "tables", id: "rendez_vous", at: "0.2.0" });
-    expect(at.data.fields).toHaveLength(9);
+    expect(at.data.fields).toHaveLength(10);
     expect(at.planned).toEqual({ version: "0.2.0", revision: 1 });
 
     const diff = await api.ok("versions.diff", { to: "0.2.0" });
@@ -285,10 +304,10 @@ describe("Data in the Versions' changes (KO-1306)", () => {
       title: "Rendez-vous",
       change: "modified",
       part: { id: "reservations", title: "Réservations" },
-      what: { unit: "line", changed: 1, of: 12, fields: ["content"] },
+      what: { unit: "line", changed: 1, of: 13, fields: ["content"] },
       open: { app: "data", path: "/tables/reservations/rendez_vous" },
     });
-    expect(change.before).toHaveLength(11);
+    expect(change.before).toHaveLength(12);
     expect(change.before[0]).toEqual({
       id: "data.sheet.domain",
       text: "Domaine : Réservations",

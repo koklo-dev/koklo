@@ -312,10 +312,16 @@ describe("pnpm seed (KO-016)", () => {
       .orderBy(asc(specEntities.kind), asc(specEntities.key));
     expect(rows.filter((row) => row.kind === "data.table").map((row) => row.path)).toEqual([
       "data/tables/acomptes.yaml",
+      "data/tables/categories.yaml",
       "data/tables/clientes.yaml",
+      "data/tables/consentements.yaml",
       "data/tables/creneaux.yaml",
       "data/tables/employees.yaml",
+      "data/tables/fermetures.yaml",
+      "data/tables/horaires.yaml",
       "data/tables/prestations.yaml",
+      "data/tables/rappels_sms.yaml",
+      "data/tables/remboursements.yaml",
       "data/tables/rendez_vous.yaml",
     ]);
     expect(rows.filter((row) => row.kind !== "data.table")).toEqual([

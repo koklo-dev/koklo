@@ -127,6 +127,7 @@ export interface StoredTable {
   readonly role?: string;
   readonly fields?: readonly DataFieldInput[];
   readonly relations?: readonly { readonly target: string; readonly cardinality: string }[];
+  readonly sources?: readonly string[];
 }
 
 const fieldsOf = (table: StoredTable) => (Array.isArray(table.fields) ? table.fields : []);
@@ -181,9 +182,13 @@ export function linkedTables(table: StoredTable): string[] {
   ];
 }
 
-/** One link of the diagram: from a table to another, its cardinality, and whether the reference may be empty. */
+/**
+ * One link of the diagram: from a table to another, the field that holds it (null for a relation no field holds, such
+ * as a many to many), its cardinality, and whether the reference may be empty.
+ */
 export interface DataLink {
   readonly from: string;
+  readonly field: string | null;
   readonly to: string;
   readonly cardinality: DataCardinality;
   readonly optional: boolean;
@@ -205,10 +210,13 @@ export function linksOf(tables: readonly (StoredTable & { readonly id: string })
       const holding = fields.filter((field) => field.reference === target);
       return holding.length > 0 && holding.every((field) => !field.required);
     };
+    const fieldTo = (target: string) =>
+      fields.find((field) => field.reference === target)?.name ?? null;
     const declared = relationsOf(table)
       .filter((relation) => known.has(relation.target) && isCardinality(relation.cardinality))
       .map((relation) => ({
         from: table.id,
+        field: fieldTo(relation.target),
         to: relation.target,
         cardinality: relation.cardinality as DataCardinality,
         optional: optionalTo(relation.target),
@@ -219,6 +227,7 @@ export function linksOf(tables: readonly (StoredTable & { readonly id: string })
       .filter((target) => known.has(target) && !declared.some((link) => link.to === target))
       .map((target) => ({
         from: table.id,
+        field: fieldTo(target),
         to: target,
         cardinality: "n-1" as const,
         optional: optionalTo(target),
@@ -236,3 +245,14 @@ export const noteCell = (field: DataFieldInput): string =>
   field.note ?? (field.primary ? "data.field.primary" : "");
 
 export const tableFields = fieldsOf;
+
+/**
+ * The two ends of a link as the diagram writes them, the table's then its target's (`n` and `1`): an optional link's
+ * target end reads `0..1` (`rendez_vous → employees`). Pure.
+ */
+export function cardinalityEnds(
+  link: Pick<DataLink, "cardinality" | "optional">,
+): [string, string] {
+  const [from = "n", to = "1"] = link.cardinality.split(/-(?=[0-9n])/);
+  return [from, link.optional && to === "1" ? "0..1" : to];
+}

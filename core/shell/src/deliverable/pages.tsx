@@ -370,8 +370,15 @@ export function ItemPage({
   );
 }
 
-export function Page({ children }: { children: ReactNode }) {
-  return <div className="ko-deliverable-page">{children}</div>;
+/** A deliverable's page; a drawing fills it, with no margin (`canvas`). */
+export function Page({ children, canvas }: { children: ReactNode; canvas?: boolean }) {
+  return (
+    <div
+      className={canvas ? "ko-deliverable-page ko-deliverable-page--canvas" : "ko-deliverable-page"}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function Failed({ words, onRetry }: { words: Words; onRetry(): void }) {

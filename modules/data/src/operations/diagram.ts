@@ -1,10 +1,35 @@
 import { defineOperation, type OperationContext, z } from "@koklo/kit";
 import { DATA_SECTIONS, GROUP_KIND, TABLE_KIND } from "../deliverable.ts";
-import { DATA_CARDINALITIES, linksOf, type StoredTable } from "../domain/tables.ts";
+import {
+  DATA_CARDINALITIES,
+  DATA_FIELD_TYPES,
+  linksOf,
+  type StoredTable,
+  tableFields,
+} from "../domain/tables.ts";
 
 const VersionAsked = z.string().trim().max(32);
 
-const tableOut = z.object({ id: z.string(), title: z.string() });
+/** A field as the diagram draws it: its name, its type, the key, the table it cites, a personal data. */
+const fieldOut = z.object({
+  name: z.string(),
+  type: z.enum(DATA_FIELD_TYPES),
+  primary: z.boolean(),
+  required: z.boolean(),
+  reference: z.string().nullable(),
+  personal: z.boolean(),
+  note: z.string(),
+});
+
+/** A table with what the diagram and its sheet show (boards DaDonnees, DaDonneesTable). */
+const tableOut = z.object({
+  id: z.string(),
+  title: z.string(),
+  role: z.string(),
+  fields: z.array(fieldOut),
+  /** The features and rules it comes from (`F-004`, `R-002`). */
+  sources: z.array(z.string()),
+});
 
 export const diagramOutput = z.object({
   /** The domains (the Tables section's groups), in their order, each with its tables. */
@@ -18,10 +43,11 @@ export const diagramOutput = z.object({
   ),
   /** Tables in no domain. */
   ungrouped: z.array(tableOut),
-  /** The links between the tables, with their cardinality. */
+  /** The links between the tables, with the field that holds each and their cardinality. */
   links: z.array(
     z.object({
       from: z.string(),
+      field: z.string().nullable(),
       to: z.string(),
       cardinality: z.enum(DATA_CARDINALITIES),
       optional: z.boolean(),
@@ -68,20 +94,37 @@ export async function readTables(
 }
 
 /**
- * `data.diagram` (KO-1304, board FinDonnees): the domains as boxes with their tables, then the links between the
- * tables and their cardinality, for one version (the one given) or every table.
+ * `data.diagram` (KO-1304, redone on board DaDonnees): the domains with their tables and every field, then the links
+ * between the tables, from the field that holds each, with their cardinality, for one version (the one given) or every
+ * table.
  */
 export const readDiagram = defineOperation({
   id: "data.diagram",
   summary:
-    "Gives the Data deliverable's diagram: its domains in order, each with its tables, the tables in no domain, and the links between the tables with their cardinality (n-1, 1-1…) and whether they are optional, for one `version` (0.1.0) or every table.",
+    "Gives the Data deliverable's diagram: its domains in order, each with its tables and their fields (type, key, the table a field cites, personal data), the tables in no domain, and the links between the tables with the field that holds each, their cardinality (n-1, 1-1…) and whether they are optional, for one `version` (0.1.0) or every table.",
   permission: "data.read",
   effect: "read",
   input: z.object({ projectId: z.uuid(), version: VersionAsked.optional() }),
   output: diagramOutput,
   async run({ input, ctx }) {
     const { tables, domains } = await readTables(ctx, input.version);
-    const short = (table: Table) => ({ id: table.id, title: table.title });
+    const short = (table: Table) => ({
+      id: table.id,
+      title: table.title,
+      role: typeof table.role === "string" ? table.role : "",
+      fields: tableFields(table).map((field) => ({
+        name: field.name,
+        type: field.type,
+        primary: field.primary === true,
+        required: field.required === true,
+        reference: field.reference ?? null,
+        personal: field.personal === true,
+        note: field.note ?? "",
+      })),
+      sources: Array.isArray(table.sources)
+        ? table.sources.filter((item): item is string => typeof item === "string")
+        : [],
+    });
     const known = new Set(domains.map((domain) => domain.id));
     return {
       domains: domains.map((domain) => ({

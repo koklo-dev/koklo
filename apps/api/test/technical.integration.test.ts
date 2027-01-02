@@ -287,18 +287,24 @@ describe("the Technical app (KO-1308)", () => {
   });
 });
 
-/** The salon's six tables in Data, written so that every table a field names already exists. */
+/** The salon's twelve tables in Data, written so that every table a field names already exists. */
 async function salonData({ ok }: Api) {
-  for (const title of ["Réservations", "Clientes", "Salon", "Paiements"]) {
+  for (const title of ["Clientes", "Réservations", "Salon", "Messages", "Paiements"]) {
     await ok("data.createGroup", { section: "tables", title });
   }
   for (const id of [
     "clientes",
-    "employees",
+    "consentements",
+    "categories",
     "prestations",
+    "employees",
+    "horaires",
     "creneaux",
+    "fermetures",
     "rendez_vous",
+    "rappels_sms",
     "acomptes",
+    "remboursements",
   ]) {
     const { group, title, role, fields, relations } = SALON_TABLES.find(
       (table) => table.id === id,

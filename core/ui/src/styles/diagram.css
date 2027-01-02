@@ -1,0 +1,896 @@
+/*
+ * A drawing that fills its window (boards DaDonnees*, DaArchi*): the line above, the dotted canvas, the legend and the
+ * zoom, and the sheet beside it. Sizes from the boards' engine.
+ */
+.ko-diagram {
+  --ko-diagram-canvas: light-dark(#fafafc, #15141b);
+  --ko-diagram-grid: light-dark(rgba(22, 20, 31, 0.07), rgba(255, 255, 255, 0.06));
+  --ko-diagram-line: light-dark(#9b98ab, #5d5a6c);
+  --ko-diagram-accent: var(--ko-koklo-text);
+  --ko-diagram-card: light-dark(#ffffff, #1f1e27);
+  --ko-diagram-card-head: light-dark(#f6f5f9, #25232e);
+  --ko-diagram-zone: light-dark(rgba(91, 63, 217, 0.025), rgba(255, 255, 255, 0.025));
+  --ko-diagram-band: light-dark(rgba(22, 20, 31, 0.022), rgba(255, 255, 255, 0.03));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 420px;
+  min-inline-size: 0;
+}
+
+.ko-diagram__bar,
+.ko-diagram__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  min-block-size: 56px;
+  padding-inline: 16px;
+  box-sizing: border-box;
+}
+.ko-diagram__bar {
+  border-block-end: 1px solid var(--ko-border);
+}
+.ko-diagram__foot {
+  min-block-size: 48px;
+  border-block-start: 1px solid var(--ko-border);
+}
+.ko-diagram__summary {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--ko-text-caption);
+  color: var(--ko-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ko-diagram__tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ko-diagram__legend {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+.ko-diagram__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ko-diagram__legend-mono {
+  font-family: var(--ko-font-mono);
+  color: var(--ko-diagram-accent);
+}
+.ko-diagram__legend-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--ko-amber-text);
+}
+
+.ko-diagram__viewport {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  background-color: var(--ko-diagram-canvas);
+  background-image: radial-gradient(var(--ko-diagram-grid) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.ko-diagram__scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  cursor: grab;
+  touch-action: pan-x pan-y;
+}
+.ko-diagram__scroller:active {
+  cursor: grabbing;
+}
+.ko-diagram__scroller:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: -2px;
+}
+.ko-diagram__sizer {
+  flex: none;
+  position: relative;
+  margin: auto;
+}
+.ko-diagram__world {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  transform-origin: 0 0;
+}
+[dir="rtl"] .ko-diagram__world {
+  transform-origin: 100% 0;
+}
+
+.ko-diagram__lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.ko-diagram__line {
+  fill: none;
+  stroke: var(--ko-diagram-line);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.ko-diagram__line--hot {
+  stroke: var(--ko-diagram-accent);
+  stroke-width: 2;
+}
+.ko-diagram__line--dashed {
+  stroke-dasharray: 5 4;
+}
+.ko-diagram__line--thin {
+  stroke-width: 1;
+}
+.ko-diagram__arrow {
+  fill: var(--ko-diagram-line);
+}
+.ko-diagram__arrow--hot {
+  fill: var(--ko-diagram-accent);
+}
+
+.ko-diagram__tag {
+  position: absolute;
+  z-index: 4;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--ko-diagram-canvas);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--ko-weight-medium);
+  color: var(--ko-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ko-diagram__tag--mono {
+  font-family: var(--ko-font-mono);
+  font-size: 11px;
+}
+.ko-diagram__tag--hot {
+  color: var(--ko-diagram-accent);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-diagram__zoom {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ko-diagram__zoom-button,
+.ko-diagram__zoom-percent,
+.ko-diagram__fit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  block-size: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ko-text);
+  font: inherit;
+  cursor: pointer;
+}
+.ko-diagram__zoom-button {
+  inline-size: 32px;
+}
+.ko-diagram__zoom-button:disabled {
+  color: var(--ko-muted);
+  cursor: default;
+}
+.ko-diagram__zoom-percent {
+  min-inline-size: 58px;
+  font-family: var(--ko-font-mono);
+  font-size: 13px;
+}
+.ko-diagram__fit {
+  padding-inline: 10px;
+  font-size: 13px;
+  font-weight: var(--ko-weight-semibold);
+}
+.ko-diagram__fit[aria-pressed="true"] {
+  background: var(--ko-chip);
+  color: var(--ko-diagram-accent);
+}
+.ko-diagram__zoom-button:hover:not(:disabled),
+.ko-diagram__zoom-percent:hover,
+.ko-diagram__fit:hover {
+  background: var(--ko-hover);
+}
+
+.ko-diagram__minimap {
+  position: absolute;
+  inset-inline-start: 16px;
+  inset-block-end: 16px;
+  z-index: 10;
+  box-sizing: content-box;
+  padding: 10px;
+  border: 1px solid var(--ko-border);
+  border-radius: 14px;
+  background: var(--ko-raised);
+  box-shadow: 0 4px 14px rgba(22, 20, 31, 0.1);
+  cursor: pointer;
+}
+.ko-diagram__minimap-inner {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.ko-diagram__mini,
+.ko-diagram__mini-view {
+  position: absolute;
+  box-sizing: border-box;
+}
+.ko-diagram__mini--zone {
+  border: 1px solid var(--ko-border);
+  border-radius: 3px;
+  background: var(--ko-chip);
+}
+.ko-diagram__mini--node {
+  border-radius: 1.5px;
+  background: var(--ko-diagram-line);
+  opacity: 0.55;
+}
+.ko-diagram__mini--current {
+  border-radius: 1.5px;
+  background: var(--ko-ink);
+}
+.ko-diagram__mini-view {
+  border: 1.5px solid var(--ko-diagram-accent);
+  border-radius: 4px;
+  background: rgba(91, 63, 217, 0.06);
+}
+
+/* A zone (a domain) and a band (a layer) of a drawing. */
+.ko-diagram-zone {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--ko-border);
+  border-radius: 18px;
+  background: var(--ko-diagram-zone);
+}
+.ko-diagram-zone__head {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 10px;
+  display: flex;
+  align-items: center;
+  /* Still 24 px tall once the drawing is fitted to a smaller window (WCAG 2.5.8). */
+  min-block-size: 36px;
+  box-sizing: border-box;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.ko-diagram-zone__head:hover {
+  background: var(--ko-hover);
+}
+.ko-diagram-zone__name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ko-diagram-accent);
+}
+.ko-diagram-zone__count {
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+.ko-diagram-band {
+  position: absolute;
+  box-sizing: border-box;
+  inset-inline-start: 0;
+}
+.ko-diagram-band--shaded {
+  background: var(--ko-diagram-band);
+}
+.ko-diagram-band--ruled {
+  border-block-start: 1px dashed var(--ko-border-strong);
+}
+.ko-diagram-band__name {
+  position: absolute;
+  inset-inline-start: 24px;
+  inset-block-end: 14px;
+  font-size: 13px;
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-muted);
+}
+
+/* The sheet beside a drawing. */
+.ko-diagram-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  block-size: 100%;
+  min-block-size: 0;
+  padding: 16px 0 0;
+  background: var(--ko-raised);
+}
+.ko-diagram-panel__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-inline: 20px 14px;
+}
+.ko-diagram-panel__titles {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ko-diagram-panel__code {
+  font-family: var(--ko-font-mono);
+  font-size: 13px;
+  color: var(--ko-diagram-accent, var(--ko-koklo-text));
+}
+.ko-diagram-panel__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--ko-weight-semibold);
+  letter-spacing: -0.01em;
+}
+.ko-diagram-panel__views {
+  margin-inline: 20px;
+}
+.ko-diagram-panel__body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 4px 20px 24px;
+  border-block-start: 1px solid var(--ko-border);
+  padding-block-start: 16px;
+  font-size: 14px;
+}
+.ko-diagram-panel__body:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: -2px;
+}
+.ko-diagram-panel__part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ko-diagram-panel__heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: var(--ko-weight-medium);
+  color: var(--ko-muted);
+}
+.ko-diagram-panel__lead {
+  margin: 0;
+  line-height: 1.5;
+}
+.ko-diagram-panel__meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.ko-diagram-panel__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ko-diagram-panel__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 2px 12px;
+  padding: 9px 0;
+  border-block-end: 1px solid var(--ko-border);
+}
+.ko-diagram-panel__row:last-child {
+  border-block-end: 0;
+}
+.ko-diagram-panel__name {
+  font-family: var(--ko-font-mono);
+  font-size: 13px;
+  font-weight: var(--ko-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.ko-diagram-panel__type {
+  font-family: var(--ko-font-mono);
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+.ko-diagram-panel__note {
+  grid-column: 2;
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+.ko-diagram-panel__accent {
+  color: var(--ko-koklo-text);
+}
+.ko-diagram-panel__link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-family: var(--ko-font-mono);
+  font-size: 13px;
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-koklo-text);
+  cursor: pointer;
+  text-align: start;
+}
+.ko-diagram-panel__link:hover {
+  text-decoration: underline;
+}
+.ko-diagram-panel__link--text {
+  font-family: inherit;
+  font-size: inherit;
+}
+.ko-diagram-panel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ko-diagram-panel__pair {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 2px 10px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.ko-diagram-panel__pair > :first-child {
+  font-family: var(--ko-font-mono);
+  color: var(--ko-muted);
+}
+
+.ko-diagram-file {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ko-diagram-file__path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--ko-font-mono);
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+.ko-diagram-file__badge {
+  padding: 2px 8px;
+  border-radius: var(--ko-radius-pill);
+  background: var(--ko-green-bg);
+  color: var(--ko-green-text);
+  font-family: var(--ko-font-sans);
+  font-size: 11px;
+  font-weight: var(--ko-weight-semibold);
+}
+.ko-diagram-file__code {
+  margin: 0;
+  padding: 12px 12px 12px 0;
+  border: 1px solid var(--ko-border);
+  border-radius: 12px;
+  background: var(--ko-sunken);
+  font-family: var(--ko-font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ko-diagram-file__line {
+  display: block;
+  padding-inline-start: 44px;
+  text-indent: -44px;
+}
+.ko-diagram-file__number {
+  display: inline-block;
+  inline-size: 32px;
+  margin-inline-end: 12px;
+  text-align: end;
+  text-indent: 0;
+  color: var(--ko-muted);
+  opacity: 0.6;
+  user-select: none;
+}
+.ko-diagram-file__key {
+  color: var(--ko-muted);
+}
+.ko-diagram-file__value {
+  color: var(--ko-text);
+}
+.ko-diagram-file__missing,
+.ko-diagram-file__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+
+/* A record on a drawing (a table and its fields, board DaDonnees): its head, then one row per field. */
+.ko-diagram-card {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 12px;
+  background: var(--ko-diagram-card);
+  box-shadow: 0 1px 2px rgba(22, 20, 31, 0.05);
+  color: var(--ko-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ko-diagram-card:has(.ko-diagram-card__head:focus-visible) {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.ko-diagram-card--selected {
+  border: 2px solid var(--ko-ink);
+  box-shadow: 0 6px 20px rgba(22, 20, 31, 0.16);
+}
+.ko-diagram-card--neighbour {
+  border: 1.5px dashed var(--ko-border-strong);
+  background: transparent;
+  box-shadow: none;
+}
+.ko-diagram-card__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 0;
+  border-block-end: 1px solid var(--ko-border);
+  background: var(--ko-diagram-card-head);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ko-diagram-card__head:focus-visible {
+  outline: none;
+}
+/* The head's button covers the whole card: a click on a field opens the table too. */
+.ko-diagram-card__head::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.ko-diagram-card--names .ko-diagram-card__head {
+  padding: 14px;
+  border-block-end: 0;
+}
+.ko-diagram-card--neighbour .ko-diagram-card__head {
+  flex-direction: column;
+  gap: 2px;
+  background: transparent;
+  border-block-end: 0;
+}
+.ko-diagram-card__name {
+  font-family: var(--ko-font-mono);
+  font-size: 13px;
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-diagram-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ko-diagram-card--names .ko-diagram-card__name {
+  font-size: 15px;
+}
+.ko-diagram-card__sub {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--ko-muted);
+  white-space: nowrap;
+}
+.ko-diagram-card--neighbour .ko-diagram-card__sub {
+  margin-inline-start: 0;
+}
+.ko-diagram-card__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  block-size: 21px;
+  padding-inline: 12px;
+  font-family: var(--ko-font-mono);
+  font-size: 12px;
+  line-height: 1;
+}
+.ko-diagram-card__row:first-of-type {
+  margin-block-start: 3px;
+}
+.ko-diagram-card__field {
+  font-weight: var(--ko-weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ko-diagram-card__row--accent .ko-diagram-card__field {
+  color: var(--ko-diagram-accent);
+}
+.ko-diagram-card__row--key .ko-diagram-card__field {
+  font-weight: var(--ko-weight-semibold);
+}
+.ko-diagram-card__row--optional .ko-diagram-card__field {
+  opacity: 0.85;
+}
+.ko-diagram-card__personal {
+  flex: none;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--ko-amber-text);
+}
+.ko-diagram-card__type {
+  margin-inline-start: auto;
+  color: var(--ko-muted);
+  white-space: nowrap;
+}
+.ko-diagram-card__type--ref {
+  color: var(--ko-diagram-accent);
+}
+
+/* `Aller à une table`, `Aller à un composant`: a field with the names it knows. */
+.ko-diagram-goto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  block-size: 34px;
+  padding-inline: 10px;
+  border: 1px solid var(--ko-border);
+  border-radius: 17px;
+  background: var(--ko-raised);
+  color: var(--ko-muted);
+}
+.ko-diagram-goto:focus-within {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 1px;
+}
+.ko-diagram-goto__input {
+  inline-size: 150px;
+  border: 0;
+  background: transparent;
+  color: var(--ko-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+/* A component on a schema (board DaArchi): its name and what it is; a person rounded, something outside dashed. */
+.ko-diagram-node {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 12px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 12px;
+  background: var(--ko-diagram-card);
+  box-shadow: 0 1px 2px rgba(22, 20, 31, 0.05);
+  color: var(--ko-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.ko-diagram-node:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.ko-diagram-node--person {
+  border-radius: 26px;
+}
+.ko-diagram-node--store {
+  border-radius: 18px;
+}
+.ko-diagram-node--ext {
+  border: 1.5px dashed var(--ko-border-strong);
+  background: var(--ko-diagram-canvas);
+  box-shadow: none;
+}
+.ko-diagram-node--selected {
+  border: 2px solid var(--ko-ink);
+  box-shadow: 0 6px 20px rgba(22, 20, 31, 0.16);
+}
+.ko-diagram-node__name {
+  font-size: 15px;
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-diagram-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 100%;
+}
+.ko-diagram-node--person .ko-diagram-node__name {
+  color: var(--ko-text);
+}
+.ko-diagram-node__kind {
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+
+/* A flow as a sequence (board DaArchiFlux): its participants, their lifelines, its cases framed. */
+.ko-diagram-lane {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 150px;
+  block-size: 44px;
+  padding-inline: 8px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 10px;
+  background: var(--ko-diagram-card);
+  font-size: 14px;
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-diagram-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+}
+.ko-diagram-lane--person {
+  border-radius: 22px;
+  color: var(--ko-text);
+}
+.ko-diagram-frame {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 10px;
+}
+.ko-diagram-frame__kind {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  padding: 4px 10px;
+  border-inline-end: 1px solid var(--ko-border-strong);
+  border-block-end: 1px solid var(--ko-border-strong);
+  border-start-start-radius: 10px;
+  border-end-end-radius: 8px;
+  background: var(--ko-chip);
+  font-family: var(--ko-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.ko-diagram-frame__case {
+  position: absolute;
+  inset-inline-start: 56px;
+  font-size: 12px;
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-muted);
+}
+.ko-diagram-frame__split {
+  position: absolute;
+  z-index: 1;
+  border-block-start: 1px dashed var(--ko-border-strong);
+}
+
+/* A decision's page (architecture decision records): a bar, a title, the parts and an aside. */
+.ko-decision {
+  display: grid;
+  gap: 16px;
+  padding: 24px 28px 32px;
+}
+.ko-decision__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ko-decision__code {
+  font-family: var(--ko-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--ko-shim);
+}
+.ko-decision__status {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ko-green-text);
+}
+.ko-decision__path {
+  font-family: var(--ko-font-mono);
+  font-size: 12px;
+  color: var(--ko-muted);
+  margin-inline-end: auto;
+}
+.ko-decision__title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.ko-decision__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 28px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .ko-decision__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ko-decision__main,
+.ko-decision__aside {
+  display: grid;
+  gap: 20px;
+}
+.ko-decision__part {
+  display: grid;
+  gap: 6px;
+}
+.ko-decision__heading {
+  margin: 0;
+  font-size: 14px;
+}
+.ko-decision__small {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+.ko-decision__text {
+  margin: 0;
+  line-height: 1.55;
+}
+.ko-decision__point {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  line-height: 1.5;
+}
+.ko-decision__point > span {
+  font-weight: 700;
+  inline-size: 12px;
+}
+.ko-decision__point--plus > span {
+  color: var(--ko-green-text);
+}
+.ko-decision__point--minus > span {
+  color: var(--ko-danger-text);
+}
+.ko-decision__plain {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--ko-blue-bg);
+}

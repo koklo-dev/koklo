@@ -97,7 +97,7 @@ describe("the client's summary of the architecture (KO-1310)", () => {
     expect(request).toMatchObject({ module: "architecture", request: "" });
     const sources = (request?.sources ?? []).join("\n");
     expect(sources).toContain("Site de réservation");
-    expect(sources).toContain("Rappel SMS la veille");
+    expect(sources).toContain("Rappel de la veille");
     expect(out.summary.points.map((point: Json) => point.title)).toEqual([
       "Deux portes, un seul site",
       "Une réservation, pas à pas",
@@ -123,8 +123,8 @@ describe("the client's summary of the architecture (KO-1310)", () => {
       byKoklo: true,
       frozenAt: "2027-02-06T10:00:00.000Z",
       measures: [
-        { unit: "component", count: 10 },
-        { unit: "decision", count: 7 },
+        { unit: "component", count: 11 },
+        { unit: "decision", count: 4 },
         { unit: "flow", count: 3 },
       ],
     });

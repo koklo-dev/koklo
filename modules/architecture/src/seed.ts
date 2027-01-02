@@ -32,9 +32,9 @@ async function salon(spec: NonNullable<SeedArgs["spec"]>): Promise<void> {
 
 /**
  * The Architecture module's demo data (KO-1310). `architecture-salon` is the salon's architecture being framed: v0.1.0
- * in framing, its 10 components in 4 layers, 7 decisions and 3 flows written by the team, to edit.
+ * in framing, 3 people and 8 components in 4 layers, 4 decisions and 3 flows written by the team, to edit.
  * `architecture-fige` is the same architecture frozen for v0.1.0 on 6 Feb. with Koklo's summary for the client, then
- * v0.1.0 signed and being built. No board draws them yet (KO-1252). The default state holds no architecture, as a new
+ * v0.1.0 signed and being built. Boards DaArchi* draw them. The default state holds no architecture, as a new
  * project's.
  */
 export const architectureSeed = defineSeed({
@@ -42,7 +42,7 @@ export const architectureSeed = defineSeed({
     {
       name: "architecture-salon",
       summary:
-        "The salon's architecture being framed: 10 components in 4 layers, 7 decisions and 3 flows for v0.1.0.",
+        "The salon's architecture being framed: 3 people and 8 components in 4 layers, 4 decisions and 3 flows for v0.1.0.",
       async run({ spec }) {
         if (!spec?.version) return;
         await spec.version("0.1.0", "framing");
@@ -52,7 +52,7 @@ export const architectureSeed = defineSeed({
     {
       name: "architecture-fige",
       summary:
-        "The salon's 10 components, 7 decisions and 3 flows, frozen for v0.1.0 on 6 Feb. with the client's summary, v0.1.0 being built.",
+        "The salon's 11 components, 4 decisions and 3 flows, frozen for v0.1.0 on 6 Feb. with the client's summary, v0.1.0 being built.",
       async run({ spec }) {
         if (!spec?.version || !spec.deliverable) return;
         await spec.version("0.1.0", "framing");

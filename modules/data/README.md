@@ -18,9 +18,9 @@ It opens from the Framing folder's Data tile and has no tile of its own.
 | `src/domain/tables.ts`     | The closed list of field types and cardinalities, what a person writes, the reference check, the links.                            |
 | `src/domain/fields-for.ts` | The tables and fields a list of names speaks of.                                                                                   |
 | `src/operations/`          | `data.diagram` and `data.fieldsFor` (reads, `data.read`).                                                                          |
-| `src/demo/salon.ts`        | The salon's 6 tables in 4 domains and 3 sample sets of boards FinDonnees\*.                                                        |
+| `src/demo/salon.ts`        | The salon's 12 tables in 5 domains (boards DaDonnees\*) and its 3 sample sets.                                                     |
 | `src/seed.ts`              | `data-salon` (being framed) and `data-fige` (frozen for v0.1.0 on 6 Feb., the boards).                                             |
-| `src/ui/app/`              | The window (the engine's), the diagram, and the page that changes a table by hand.                                                 |
+| `src/ui/app/`              | The window (the engine's), the whole base drawn with a table's sheet and YAML, and the page that changes a table by hand.          |
 | `src/ui/client/`           | "Vos données" in the client's "Votre projet" (the shell's client pages) and its sidebar entry (KO-1307).                           |
 | `src/messages/`            | The texts: `fr.json` (reference) and `en.json`, keys `data.area.meaning`.                                                          |
 

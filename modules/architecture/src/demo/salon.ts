@@ -1,8 +1,9 @@
 /**
- * The salon's architecture (no board yet, KO-1252): 10 components in the 4 layers, following the technique's stack
- * (`modules/technical/src/demo/salon.ts`), one decision per settled choice of that stack, the 3 flows of v0.1.0, and
- * the summary Marie reads. The seed writes it; the tests read it. Koklo's simulated proposal
- * (`core/llm/src/testing/architecture-answers.ts`) gives the same components and flows.
+ * The salon's architecture, on boards DaArchi to DaArchiDecision: 3 people and 8 components in the 4 layers, following
+ * the technique's stack (`modules/technical/src/demo/salon.ts`), the 12 exchanges between them, 4 decisions with the
+ * options set aside, the 3 flows of v0.1.0 drawn as sequences, and the summary Marie reads. The seed writes it; the
+ * tests read it. A component names the Data tables it owns (`modules/data/src/demo/salon.ts`) and the features it
+ * serves.
  */
 
 export const SALON_LAYERS = [
@@ -11,104 +12,158 @@ export const SALON_LAYERS = [
   { id: "services", title: "Services", description: "Ce qui travaille derrière" },
   {
     id: "donnees",
-    title: "Données et externes",
+    title: "Données et services externes",
     description: "Où tout est rangé, et ce qui vient d’ailleurs",
   },
 ] as const;
+
+type Kind = "person" | "app" | "service" | "store" | "queue" | "ext";
 
 interface SalonComponent {
   readonly id: string;
   readonly group: string;
   readonly title: string;
+  readonly kind: Kind;
   readonly role: string;
   readonly technology?: string;
+  readonly owns?: readonly string[];
+  readonly serves?: readonly string[];
   readonly links: readonly { to: string; label: string; async?: true }[];
 }
 
 export const SALON_COMPONENTS: readonly SalonComponent[] = [
   {
-    id: "clientes",
+    id: "cliente",
     group: "utilisateurs",
-    title: "Clientes",
-    role: "Réservent depuis leur téléphone",
-    links: [{ to: "reservation", label: "Réservent, annulent" }],
+    title: "Cliente",
+    kind: "person",
+    role: "Réserve depuis son téléphone",
+    links: [{ to: "site", label: "HTTPS" }],
   },
   {
-    id: "equipe",
+    id: "employee",
     group: "utilisateurs",
-    title: "Équipe du salon",
-    role: "Tient l’agenda et les prestations",
-    links: [{ to: "salon", label: "Gère l’agenda" }],
+    title: "Employée",
+    kind: "person",
+    role: "Consulte son agenda du jour",
+    links: [{ to: "espace", label: "HTTPS" }],
   },
   {
-    id: "reservation",
+    id: "gerante",
+    group: "utilisateurs",
+    title: "Gérante",
+    kind: "person",
+    role: "Tient les horaires, l’équipe et les prestations",
+    links: [{ to: "espace", label: "HTTPS" }],
+  },
+  {
+    id: "site",
     group: "applications",
     title: "Site de réservation",
-    role: "Choisir un créneau, payer l’acompte",
+    kind: "app",
+    role: "Le site public où les clientes choisissent une prestation, un créneau, et paient l’acompte. Pensé d’abord pour le téléphone.",
     technology: "React + Vite",
-    links: [{ to: "api", label: "Appelle l’API" }],
+    serves: ["F-001", "F-003", "F-004", "F-007", "F-008"],
+    links: [{ to: "api", label: "contrat typé" }],
   },
   {
-    id: "salon",
+    id: "espace",
     group: "applications",
     title: "Espace du salon",
-    role: "L’agenda du jour, les clientes, les prestations",
+    kind: "app",
+    role: "L’espace de l’équipe du salon : agenda du jour, fermetures, horaires, équipe. Même application que le site, sur /salon.",
     technology: "React + Vite",
-    links: [{ to: "api", label: "Appelle l’API" }],
+    serves: ["F-015", "F-017", "F-018", "F-019"],
+    links: [{ to: "api", label: "contrat typé" }],
   },
   {
     id: "api",
     group: "services",
     title: "API",
-    role: "Les règles de réservation, un contrat typé",
+    kind: "service",
+    role: "Le cœur du site : applique les règles de réservation, garde les créneaux, encaisse les acomptes par Stripe et planifie les rappels.",
     technology: "Hono + oRPC",
+    owns: [
+      "clientes",
+      "consentements",
+      "rendez_vous",
+      "creneaux",
+      "fermetures",
+      "prestations",
+      "categories",
+      "employees",
+      "horaires",
+      "acomptes",
+      "remboursements",
+    ],
+    serves: [
+      "F-001",
+      "F-003",
+      "F-004",
+      "F-007",
+      "F-008",
+      "F-009",
+      "F-015",
+      "F-017",
+      "F-018",
+      "F-019",
+    ],
     links: [
-      { to: "base", label: "Lit et écrit" },
-      { to: "stripe", label: "Crée le paiement de l’acompte" },
-      { to: "taches", label: "Planifie le rappel", async: true },
+      { to: "stripe", label: "crée, rembourse" },
+      { to: "base", label: "SQL" },
+      { to: "taches", label: "planifie", async: true },
     ],
   },
   {
     id: "taches",
     group: "services",
     title: "Tâches de fond",
-    role: "Les rappels de la veille, sans personne",
+    kind: "queue",
+    role: "Ce qui tourne sans personne : le rappel SMS de la veille à 18 h, le ménage des créneaux bloqués, l’effacement après 3 ans.",
     technology: "pg-boss",
+    owns: ["rappels_sms"],
+    serves: ["F-011"],
     links: [
-      { to: "base", label: "Lit les rendez-vous du lendemain" },
-      { to: "sms", label: "Envoie le rappel", async: true },
+      { to: "base", label: "file pg-boss" },
+      { to: "brevo", label: "SMS la veille" },
     ],
-  },
-  {
-    id: "base",
-    group: "donnees",
-    title: "Base de données",
-    role: "Les 6 tables des Données, et la file des tâches",
-    technology: "PostgreSQL 16",
-    links: [],
   },
   {
     id: "stripe",
     group: "donnees",
-    title: "Paiement",
-    role: "Encaisse l’acompte de 10 €, aucune carte chez nous",
-    technology: "Stripe",
-    links: [{ to: "api", label: "Confirme le paiement", async: true }],
+    title: "Stripe",
+    kind: "ext",
+    role: "Encaisse les acomptes et les rembourse. Aucune carte ne passe par le site.",
+    technology: "Stripe Checkout",
+    serves: ["F-008", "F-009"],
+    links: [{ to: "api", label: "webhook", async: true }],
   },
   {
-    id: "sms",
+    id: "base",
     group: "donnees",
-    title: "Envoi de SMS",
-    role: "Porte le rappel jusqu’au téléphone",
+    title: "PostgreSQL",
+    kind: "store",
+    role: "Toutes les tables du modèle de données, et la file des tâches de fond.",
+    technology: "PostgreSQL 16",
+    links: [{ to: "sauvegardes", label: "chaque nuit", async: true }],
+  },
+  {
+    id: "brevo",
+    group: "donnees",
+    title: "Brevo",
+    kind: "ext",
+    role: "Envoie les SMS de rappel et les e-mails de connexion.",
     technology: "Brevo",
-    links: [{ to: "clientes", label: "Rappel de la veille", async: true }],
+    serves: ["F-011"],
+    links: [],
   },
   {
-    id: "serveur",
+    id: "sauvegardes",
     group: "donnees",
-    title: "Serveur de l’agence",
-    role: "Héberge le site, l’API, les tâches et la base",
-    technology: "VPS + Dokploy",
+    title: "Sauvegardes",
+    kind: "ext",
+    role: "Une copie chiffrée de la base, chaque nuit, gardée 30 jours hors du serveur.",
+    technology: "Cloudflare R2",
     links: [],
   },
 ];
@@ -119,115 +174,186 @@ interface SalonDecision {
   readonly status: "accepted";
   readonly context: string;
   readonly decision: string;
+  /** One consequence a line: `+ ` a gain, `- ` a cost. */
   readonly consequences: string;
+  readonly alternatives: readonly { option: string; reason: string }[];
+  readonly plain: string;
+  readonly components: readonly string[];
 }
 
-/** One decision per settled choice of the technique's stack (the site and the salon's space share React + Vite). */
+/** One decision per settled choice that shapes the schema, each with the options set aside and its words for Marie. */
 export const SALON_DECISIONS: readonly SalonDecision[] = [
   {
     id: "ADR-001",
-    title: "Une API typée dont le contrat est généré",
+    title: "Une seule API typée pour le site et l’espace du salon",
     status: "accepted",
-    context: "Le site de réservation et l’espace du salon appellent les mêmes opérations.",
+    context:
+      "Le site des clientes et l’espace du salon lisent et écrivent les mêmes réservations. Deux serveurs feraient deux fois les mêmes règles, avec le risque qu’elles divergent.",
     decision:
-      "L’API est écrite avec Hono + oRPC ; chaque contrat est généré depuis la fiche de l’opération.",
-    consequences:
-      "Aucun champ deviné par l’agent de code ; une opération change d’abord dans sa fiche.",
+      "Une seule API, au contrat typé et généré depuis la fiche technique. Le site et l’espace du salon l’appellent tous les deux.",
+    consequences: [
+      "+ Une règle de réservation n’existe qu’à un endroit",
+      "+ Le contrat casse à la compilation, pas en production",
+      "- Un changement de contrat touche les deux applications à la fois",
+    ].join("\n"),
+    alternatives: [
+      {
+        option: "Deux API séparées",
+        reason: "Les règles de réservation seraient écrites deux fois",
+      },
+      {
+        option: "Accès direct à la base depuis l’espace",
+        reason: "Aucune règle ne serait vérifiée",
+      },
+    ],
+    plain:
+      "Le site et votre espace passent par le même moteur : ce que vous voyez dans l’agenda est toujours ce que vos clientes ont réservé.",
+    components: ["site", "espace", "api"],
   },
   {
     id: "ADR-002",
-    title: "PostgreSQL range tout",
+    title: "Les tâches de fond dans PostgreSQL, avec pg-boss",
     status: "accepted",
-    context: "Six tables, des rendez-vous qui ne doivent jamais se perdre.",
-    decision: "Une seule base PostgreSQL 16, sauvegardée chaque nuit.",
-    consequences: "Un seul service de données à surveiller ; les tâches de fond y vivent aussi.",
+    context:
+      "Le site doit envoyer un SMS la veille de chaque rendez-vous, libérer les créneaux bloqués sans paiement et effacer les données après 3 ans. Il faut une file de tâches fiable, sans ajouter de serveur à surveiller sur le VPS de l’agence.",
+    decision:
+      "Les tâches vivent dans PostgreSQL, gérées par pg-boss. L’API les planifie dans la même transaction que la réservation ; les Tâches de fond les exécutent.",
+    consequences: [
+      "+ Une réservation et son rappel sont enregistrés ensemble, ou pas du tout",
+      "+ Rien de plus à héberger ni à sauvegarder",
+      "- La base porte un peu plus de charge (quelques centaines de tâches par jour)",
+      "- Si un jour le volume explose, il faudra une vraie file (Redis, SQS)",
+    ].join("\n"),
+    alternatives: [
+      {
+        option: "Redis + BullMQ",
+        reason: "Un serveur de plus à héberger, surveiller et sauvegarder",
+      },
+      {
+        option: "Cron sur le serveur",
+        reason: "Pas de reprise si le serveur redémarre pendant l’envoi",
+      },
+    ],
+    plain:
+      "Les rappels SMS partent même si le serveur redémarre : ils sont enregistrés avec le rendez-vous.",
+    components: ["api", "taches", "base"],
   },
   {
     id: "ADR-003",
-    title: "Hébergé sur le serveur de l’agence",
+    title: "Le paiement chez Stripe, aucune carte chez nous",
     status: "accepted",
-    context: "L’agence héberge ses sites sur son serveur et déploie par tag.",
+    context: "Le salon encaisse un acompte de 10 € à la réservation et doit pouvoir le rendre.",
     decision:
-      "Le site, l’API, les tâches et la base tournent sur le VPS de l’agence, avec Dokploy.",
-    consequences: "Pas de facture d’hébergement en plus ; l’agence assure les sauvegardes.",
+      "Stripe Checkout encaisse ; le site garde seulement la référence du paiement. La confirmation arrive par webhook.",
+    consequences: [
+      "+ Aucune donnée de carte à protéger",
+      "+ 3-D Secure inclus",
+      "- Frais Stripe par paiement",
+    ].join("\n"),
+    alternatives: [
+      { option: "Paiement sur place", reason: "Ne réduit pas les rendez-vous non honorés" },
+    ],
+    plain: "Les cartes de vos clientes ne passent jamais par votre site.",
+    components: ["api", "stripe"],
   },
   {
     id: "ADR-004",
-    title: "L’acompte est payé chez Stripe",
+    title: "Les SMS par Brevo",
     status: "accepted",
-    context: "Un acompte de 10 € est demandé à la réservation.",
-    decision: "Le paiement passe par Stripe, qui confirme par un webhook.",
-    consequences:
-      "Aucune carte bancaire chez nous ; une réservation attend la confirmation de Stripe.",
-  },
-  {
-    id: "ADR-005",
-    title: "Une seule application pour les clientes et le salon",
-    status: "accepted",
-    context: "Le site de réservation et l’espace du salon partagent l’agenda et les prestations.",
-    decision: "Une application React + Vite, l’espace du salon sur /salon.",
-    consequences: "Un seul code à maintenir ; l’espace du salon demande une connexion.",
-  },
-  {
-    id: "ADR-006",
-    title: "Les SMS partent par Brevo",
-    status: "accepted",
-    context: "Le rappel de la veille passe par un service d’envoi de SMS.",
-    decision: "Brevo envoie les SMS, pour son prix et sa délivrabilité en France.",
-    consequences:
-      "Une clé d’API Brevo par environnement ; un SMS non délivré est visible chez Brevo.",
-  },
-  {
-    id: "ADR-007",
-    title: "Les tâches de fond vivent dans la base",
-    status: "accepted",
-    context: "Le rappel de la veille part sans que personne n’y pense.",
-    decision: "Les tâches sont planifiées avec pg-boss, dans PostgreSQL.",
-    consequences: "Pas de file de messages en plus ; une tâche ratée est rejouée.",
+    context:
+      "Un SMS de rappel la veille, en France, au meilleur prix avec une bonne délivrabilité.",
+    decision: "Brevo envoie les SMS et les e-mails de connexion.",
+    consequences: [
+      "+ Prix et délivrabilité en France",
+      "+ Un seul fournisseur pour les SMS et les e-mails",
+      "- Dépendance à un fournisseur",
+    ].join("\n"),
+    alternatives: [{ option: "Twilio", reason: "Plus cher en France" }],
+    plain: "Les rappels partent par un service français reconnu.",
+    components: ["taches", "brevo"],
   },
 ];
+
+interface SalonStep {
+  readonly from: string;
+  readonly to: string;
+  readonly label: string;
+  readonly async?: true;
+  readonly reply?: true;
+  readonly branch?: string;
+}
 
 interface SalonFlow {
   readonly id: string;
   readonly title: string;
   readonly description: string;
-  readonly steps: readonly { from: string; to: string; label: string; async?: true }[];
+  readonly steps: readonly SalonStep[];
 }
+
+const PAID = "Paiement réussi";
+const REFUSED = "Paiement refusé";
 
 export const SALON_FLOWS: readonly SalonFlow[] = [
   {
     id: "reserver",
-    title: "Réserver un créneau avec acompte",
-    description: "De la cliente qui choisit un créneau au rendez-vous enregistré.",
+    title: "Réserver un créneau",
+    description:
+      "De la cliente qui choisit un créneau au rendez-vous confirmé, ou au créneau libéré.",
     steps: [
-      { from: "clientes", to: "reservation", label: "Choisit un créneau" },
-      { from: "reservation", to: "api", label: "POST /rendez-vous" },
+      { from: "cliente", to: "site", label: "Choisit une prestation et un créneau" },
+      { from: "site", to: "api", label: "rdv.create (créneau, prestation)" },
+      { from: "api", to: "base", label: "Bloque le créneau 10 min" },
       { from: "api", to: "stripe", label: "Crée le paiement de l’acompte" },
-      { from: "stripe", to: "api", label: "Confirme le paiement", async: true },
-      { from: "api", to: "base", label: "Enregistre le rendez-vous" },
-      { from: "api", to: "taches", label: "Planifie le rappel de la veille", async: true },
-    ],
-  },
-  {
-    id: "rappel",
-    title: "Rappel SMS la veille",
-    description: "La veille à 18 h, chaque cliente reçoit son rappel.",
-    steps: [
-      { from: "taches", to: "base", label: "Lit les rendez-vous du lendemain" },
-      { from: "taches", to: "sms", label: "Envoie le SMS", async: true },
-      { from: "sms", to: "clientes", label: "Reçoit le rappel", async: true },
+      { from: "stripe", to: "site", label: "Page de paiement", reply: true },
+      { from: "cliente", to: "stripe", label: "Paie 10 €" },
+      { from: "stripe", to: "api", label: "Webhook : paiement réussi", async: true, branch: PAID },
+      { from: "api", to: "base", label: "Confirme le rendez-vous", branch: PAID },
+      {
+        from: "api",
+        to: "taches",
+        label: "Planifie le rappel (veille, 18 h)",
+        async: true,
+        branch: PAID,
+      },
+      { from: "site", to: "cliente", label: "Rendez-vous confirmé", reply: true, branch: PAID },
+      {
+        from: "stripe",
+        to: "api",
+        label: "Webhook : paiement refusé",
+        async: true,
+        branch: REFUSED,
+      },
+      { from: "api", to: "base", label: "Libère le créneau", branch: REFUSED },
+      {
+        from: "site",
+        to: "cliente",
+        label: "Paiement refusé, créneau libéré",
+        reply: true,
+        branch: REFUSED,
+      },
     ],
   },
   {
     id: "annuler",
-    title: "Annulation",
-    description: "La cliente annule depuis le lien de son rappel.",
+    title: "Annuler un rendez-vous",
+    description: "La cliente annule depuis le lien de son rappel ; l’acompte lui est rendu.",
     steps: [
-      { from: "clientes", to: "reservation", label: "Annule depuis le lien" },
-      { from: "reservation", to: "api", label: "POST /rendez-vous/:id/annuler" },
-      { from: "api", to: "base", label: "Libère le créneau" },
-      { from: "api", to: "stripe", label: "Rembourse l’acompte, plus de 24 h avant" },
-      { from: "api", to: "taches", label: "Retire le rappel", async: true },
+      { from: "cliente", to: "site", label: "Ouvre le lien d’annulation" },
+      { from: "site", to: "api", label: "rdv.cancel (lien)" },
+      { from: "api", to: "base", label: "Annule et libère le créneau" },
+      { from: "api", to: "stripe", label: "Rembourse l’acompte" },
+      { from: "site", to: "cliente", label: "Annulation confirmée", reply: true },
+    ],
+  },
+  {
+    id: "rappel",
+    title: "Rappel de la veille",
+    description: "La veille à 18 h, chaque cliente reçoit son rappel avec le lien d’annulation.",
+    steps: [
+      { from: "taches", to: "base", label: "Rendez-vous de demain, non annulés" },
+      { from: "taches", to: "brevo", label: "Envoie le SMS", async: true },
+      { from: "brevo", to: "cliente", label: "SMS avec le lien d’annulation", async: true },
+      { from: "taches", to: "base", label: "Note le rappel envoyé" },
     ],
   },
 ];
@@ -253,7 +379,7 @@ export const SALON_SUMMARY = {
     },
     {
       title: "Tout chez l’agence",
-      text: "Le site et ses données sont sur le serveur de l’agence, sauvegardés chaque nuit.",
+      text: "Le site et ses données sont sur le serveur de l’agence, avec une copie chiffrée chaque nuit.",
     },
   ],
 } as const;

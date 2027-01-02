@@ -52,7 +52,7 @@ export const participantsOf = (data: Readonly<Record<string, unknown>>): string[
 /**
  * The Architecture deliverable on the Kit's engine (KO-1302): the schema draws the components by layer, the
  * components are grouped by layer (`architecture/groups.yaml`, section `components`: Utilisateurs, Applications,
- * Services, Données et externes), the decisions (`ADR-nnn.md`) and the flows are flat lists, and the client reads a
+ * Services, Données et services externes), the decisions (`ADR-nnn.md`) and the flows are flat lists, and the client reads a
  * summary. The engine gives the generated operations (`architecture.overview`, `architecture.items`…) with
  * `architecture.read` and `architecture.write`, the Review, Versions and Framing participations, Koklo's proposal
  * (`architecture.propose`) and the summary's operations.
@@ -136,6 +136,7 @@ export const architectureDeliverable = defineDeliverable({
         ...optionalRow("architecture.sheet.context", data.context),
         ...optionalRow("architecture.sheet.decision", data.decision),
         ...optionalRow("architecture.sheet.consequences", data.consequences),
+        ...optionalRow("architecture.sheet.plain", data.plain),
       ],
       // The window's column `Statut`.
       cells: (data) => [statusCell(data)],
