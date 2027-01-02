@@ -71,6 +71,12 @@ KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,tec
   `mockups`, `tickets` and `agents`. Both stay previewed until v0.4.0 is complete (sprints 10 and 11): the Versions and
   Design they build on are previewed themselves, and Acceptance and Delivery are still to come. The client's space holds
   `tickets` for `tickets.clientRead` alone (migration `0041_tickets-in-client-spaces`).
+- The Acceptance app (KO-1001) tries a signed version once its tickets are done: `acceptance` without `versions` and
+  `tickets` is a configuration error too. With it off, the dock's Recette and Marie's "Vos essais" keep their coming-up
+  apps, no `koklo/version` check is published and the pull request webhooks leave it alone. The acceptance journey
+  (`e2e/playwright.acceptance.config.ts`, KO-1013) turns on `framing`, `functional`, `review`, `versions`, `design`,
+  `mockups`, `tickets`, `agents` and `acceptance`. It stays previewed with the rest of v0.4.0 until Delivery is built
+  (sprint 11): they leave preview together (see [the acceptance guide](acceptance.md)).
 - The three engine deliverables are described in the [deliverable format](deliverable-format.md) guide. The
   deliverables journey (`e2e/playwright.deliverables.config.ts`, KO-1312) turns on `framing`, `functional`, `review`,
   `versions`, `data` and `technical`; the `/dev/shell` demo shows them with `deliverables=fige` (its boards

@@ -1042,7 +1042,7 @@ waiting card through events rather than its 30-second poll).
 
 ### KO-1013 · Finish the sprint: dark mode, phone, board comparison, the acceptance journey and the guide
 
-**Module** `acceptance`, `e2e`, docs · **Size** S · **Status** To do · **Depends on** KO-1001 to KO-1012
+**Module** `acceptance`, `e2e`, docs · **Size** S · **Status** In review · **Depends on** KO-1001 to KO-1012
 
 **Screens**: all the sprint's boards (`FinRecette*`, `FinMarieEssai*`, `FinMariePV*`, `FinBureauRecette`), with
 `FinRecetteSombre` and `FinMarieEssaisSombre` for dark.
@@ -1084,3 +1084,39 @@ reading budget.
 **Data**: none new.
 
 **Out of scope**: Delivery and the Activity log app (sprint 11), the Quality deliverable (sprint 15).
+
+**Built** (in review): the sprint's 22 boards are compared in `pnpm e2e:screens` (24 tests with the setup, all
+passing): `FinRecetteSombre` joins them (FinRecette's regions in the dark theme, demo state `acceptanceCampaignDark`),
+and `Voir les retours` on FinRecette and FinRecetteSombre is now a KO-1295 drift (the Button sets its words a pixel lower,
+4.5 to 4.8 %; its KO-1007 reason was stale since the returns' page exists). Every screen of the Acceptance app
+(proposal, campaign, ready, group, feature, trial, returns, classify, notes, report, signed), the project's desktop at
+the acceptance and Marie's (her desktop, trials, group, trial, answer, return dialog, all played, sign dialog, thanks)
+is audited with axe in the dark theme (19 `…Dark` twins) and at 390 px (21 states) in `e2e/a11y/dark.spec.ts`, all
+passing; `acceptanceProposal` is a new demo state. The acceptance journey runs ninth in `test:journey`
+(`e2e/journey/acceptance.spec.ts`, `e2e/playwright.acceptance.config.ts`, about two minutes locally): v0.1.0 signed and
+its 14 tickets created then moved to done; Awa opens R-1 on screen (23 scenarios, 6 trials with the simulated AI);
+`koklo acceptance report --junit` reports the staging commit with an agent token Awa made for the CI; Karim (a
+developer she invites) plays the one scenario no test carries; Marie plays her trials, "Ça ne marche pas" on two; Awa
+classifies the first a blocking defect (TK-115), it is moved to done, the CI reports the fix on a new commit and Marie
+plays it again; the second goes to v0.2.0; Koklo writes the notes; Awa sends the report; the CI's token and a token
+Marie made herself are refused `acceptance_sign` over MCP; Marie signs; the release pull request's signed webhooks
+give `koklo/version` green on the accepted commit and red on a later one. Each person's calls, the screen's and the
+journey's own over `/rpc` (the rate limit counts both), are counted, and the journey fails with the count above 240 in
+a person's busiest minute. Docs: the module's README (the check, the desktops, its operations, events and screens),
+`docs/guides/acceptance.md` (what the campaign tries, the CI step, the check to require, what Koklo never does: tag,
+merge, deploy, sign; the reading budget), links from `agents-over-mcp.md`, `preview-modules.md` and `e2e/README.md`;
+the CI e2e job may take 50 minutes. `acceptance` does **not** leave preview now: it stays previewed with Tickets, Agents,
+Versions and Design until Delivery is built (sprint 11), and they leave preview together with v0.4.0. Differences from
+the plan: the busiest minute is checked from v0.1.0 built, after a minute's pause: the journey drives the framing and
+the breakdown in about a minute, where Awa's screen alone reads 239 to 257 times on this machine, and with the
+journey's own calls once went past the 300 of the rate limit (a 429); during the acceptance Awa's busiest minute is
+about 111, Marie's 52 and Karim's 58 (KO-1060 gives these journeys a shared starting point). The check's states are
+read from the worker's `check run` log line, which now names the repository and the commit, since the journey's local
+Git keeps no check run. The journey moves the tickets to done over `/rpc` (the tickets journey builds one through an
+agent), then loads the page again: a `tickets.changed` does not read the Acceptance's "not built yet" again (KO-1061).
+The client side cannot connect an agent through the device grant but can mint a token with `agents.createToken`
+(KO-1062); that token too is refused the signature. Fixed on the way: Marie's desktop (`desktop.get`) now goes by the
+version she is trying (the lowest one in acceptance) rather than the next one the team frames; before, opening v0.2.0
+for her change request sent her desktop back to "votre idée" and her "Vos essais" to its coming-up screen, so she could
+not sign (an integration test covers it). Follow-ups: KO-1060, KO-1061, KO-1062 (KO-1295 now names FinRecette's button
+too).

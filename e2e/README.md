@@ -237,11 +237,42 @@ French:
    ready.
 
 It runs with the default rate limits (KO-1280, KO-1282); Moussa closes the connect page once connected, as it asks every
-2 seconds (KO-1293). `test:journey` runs it eighth, and fails if any of the eight journeys does. Its screenshots are in
+2 seconds (KO-1293). `test:journey` runs it eighth. Its screenshots are in
 `e2e/journey-screenshots/tickets/`. Its boards are `FinTickets*`, `FinAgents*` and `FinMarieAvancement*`.
 
 ```sh
 pnpm --filter @koklo/e2e exec playwright test -c playwright.tickets.config.ts
+```
+
+### The acceptance journey of sprint 10 (KO-1013)
+
+`journey/acceptance.spec.ts` runs on the same stack with the preview modules of the tickets journey plus `acceptance`,
+and the GitHub App's webhook secret (`playwright.acceptance.config.ts`), in French:
+
+1. As the tickets journey does in short, up to v0.1.0 signed by Marie; Awa generates and creates its tickets, which are
+   moved to done (the tickets journey builds one of them). After a minute's pause (the framing took the team weeks),
+   Awa opens Koklo again.
+2. Awa opens Recette: Koklo proposes R-1 (one scenario per criterion, at most two trials a group for Marie); she types the
+   test environment, the repository and the staging commit and opens it, confirmed.
+3. The CI reports its run with `koklo acceptance report --junit` (a JUnit file tagging every feature's `@TS-nnn`, and one
+   feature's criteria one by one but its first), with an agent token Awa made for it. Awa invites Karim as a developer;
+   he plays the one scenario no test carries: `Passé`.
+4. Marie plays her trials in "Vos essais": "Ça marche" on all but two, "Ça ne marche pas" with her words on those.
+5. Awa classifies the first a blocking defect: its ticket is made. It is moved to done, the CI reports the fix on a new
+   commit, and Marie plays the trial again. Awa opens v0.2.0 and classifies the second a change request planned there.
+6. Koklo writes the release notes when Awa opens them; she sends the report. The CI's agent token and one Marie made
+   herself are refused `acceptance_sign` over MCP. Marie signs: the version may go live.
+7. The release pull request's signed webhooks: `koklo/version` green on the accepted commit, red on a later one (read
+   from the worker's log line `check run`, as the local Git keeps no check run).
+8. Each person's calls, the screen's and the journey's own over `/rpc`, are counted: the journey fails, with the count,
+   when a person's busiest minute of the acceptance goes above 240 (KO-1282's target). Locally Awa's is about 110.
+
+`test:journey` runs it ninth, and fails if any of the nine journeys does. Its screenshots are in
+`e2e/journey-screenshots/acceptance/`. Its boards are `FinRecette*`, `FinMarieEssai*`, `FinMariePV*` and
+`FinBureauRecette`.
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test -c playwright.acceptance.config.ts
 ```
 
 ### Screenshots of the journey and the boards

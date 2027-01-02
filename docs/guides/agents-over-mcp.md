@@ -145,7 +145,8 @@ Some operations are flagged `humanOnly` in the Kit: an agent token is refused th
 role (`kit.error.humanOnly`), and the MCP door does not list them.
 
 - Merge a pull request: there is no operation; a person merges on GitHub.
-- Sign a version (`versions.approve`), or the acceptance report later.
+- Sign a version (`versions.approve`) or the acceptance report (`acceptance.sign`), or answer the client's trials in
+  her place (`acceptance.markWorks`, `acceptance.sendReturn`).
 - Freeze or reopen a deliverable (`framing.freeze`, `framing.reopen`).
 - Mint a token, or answer a request to connect or a confirmation (`agents.createToken`, `agents.authorize`,
   `agents.refuse`, `agents.approveConfirmation`, `agents.denyConfirmation`).
@@ -159,4 +160,8 @@ Everything an agent does is in the project's activity log, under its person and 
 The tickets journey (`e2e/journey/tickets.spec.ts`, `e2e/playwright.tickets.config.ts`) runs this path on the real
 stack: a signed v0.1.0 broken down, `koklo mcp` connected with the device grant and the person's consent, a ticket
 taken and reported, its pull request's webhooks, a screen pushed 6 px off then fixed, the merge by a person, the agent
-refused `framing_freeze`, paused, and the client's `Avancement`.
+refused `framing_freeze`, paused, and the client's `Avancement`. The acceptance journey
+(`e2e/journey/acceptance.spec.ts`, `e2e/playwright.acceptance.config.ts`) runs the acceptance's: the campaign opened,
+`koklo acceptance report --junit` on two commits, a scenario played by hand, the client's trials and returns, an agent
+refused `acceptance_sign`, her signature, and `koklo/version` green on the accepted commit and red on a later one. The
+whole acceptance, from the CI step to the check to require, is in [acceptance.md](acceptance.md).
