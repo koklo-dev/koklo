@@ -69,7 +69,8 @@ export const clientComingModules: readonly AnyModule[] = [
     waits: "web.clientDesktop.progress.stage",
   }),
   comingApp({
-    id: "client-trials",
+    // The Acceptance module's own shared view, `Vos essais`, takes its place once enabled in her space (KO-1005).
+    id: "acceptance",
     stage: "acceptance",
     icon: "rocket_launch",
     color: "#16a34a",

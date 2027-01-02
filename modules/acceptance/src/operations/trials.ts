@@ -19,7 +19,7 @@ const Title = z.string().trim().min(1).max(TITLE_MAX);
 const Steps = z.array(Line).max(STEPS_MAX);
 const Expected = z.array(Line).min(1).max(EXPECTED_MAX);
 const Minutes = z.number().int().min(1).max(MINUTES_MAX);
-const TrialKey = z
+export const TrialKey = z
   .string()
   .trim()
   .regex(/^e-?\d{1,3}$/i)

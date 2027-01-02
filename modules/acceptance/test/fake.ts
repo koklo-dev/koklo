@@ -57,7 +57,13 @@ export function memoryDb(seed: Map<unknown, Row[]> = new Map()) {
           ]),
       );
       const id = `00000000-0000-4000-8000-${String(next).padStart(12, "0")}`;
-      const row = { id, createdAt: new Date(2027, 1, 25, 9, next), ...defaults, ...values };
+      const row = {
+        id,
+        organizationId: "org",
+        createdAt: new Date(2027, 1, 25, 9, next),
+        ...defaults,
+        ...values,
+      };
       of(table).push(row);
       return row;
     }),
@@ -71,6 +77,8 @@ export function memoryDb(seed: Map<unknown, Row[]> = new Map()) {
       return removed;
     }),
     tryLock: vi.fn(async () => true),
+    // The client's operations cross the spaces: here every row is reached alike.
+    unscoped: () => db,
   };
   return { db, rows: of };
 }
@@ -184,6 +192,13 @@ export function contextOf(options: Options = {}) {
     actor: { kind: "person", userId: "awa" },
     timeZone: "Europe/Paris",
     can: async (permission: string) => permissions.has(permission),
+    spec: {
+      versions: async () =>
+        (options.versions ?? [{ number: "0.1.0", state: "construction" }]).map((version) => ({
+          ...version,
+          current: true,
+        })),
+    },
     call,
     db,
     emit,

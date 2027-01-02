@@ -7,6 +7,7 @@ import {
   acceptanceScenarios,
   acceptanceTrials,
 } from "./src/db/tables.ts";
+import { markWorks, readTrials } from "./src/operations/client-trials.ts";
 import { openCampaign } from "./src/operations/open.ts";
 import { readOverview } from "./src/operations/overview.ts";
 import { readFeature, readGroup } from "./src/operations/pages.ts";
@@ -47,6 +48,7 @@ export {
   toReplay,
 } from "./src/domain/results.ts";
 export { acceptanceMessages } from "./src/messages.ts";
+export type { TrialsRead } from "./src/operations/client-trials.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
 export type { FeatureRead, GroupRead } from "./src/operations/pages.ts";
 export type { ProposalRead } from "./src/operations/read-proposal.ts";
@@ -60,6 +62,8 @@ export const ACCEPTANCE_ICON = "rocket_launch";
 
 /** One screen for every route, so the window keeps what it read from one page to the next. */
 const screen = () => import("./src/ui/app/acceptance-screen.tsx");
+/** Her `Vos essais` (KO-1005): one screen for its overview, a group and a trial. */
+const clientScreen = () => import("./src/ui/client/trials-screen.tsx");
 
 /**
  * The Acceptance module (sprint 10, KO-1001): a version that is built is tried before it goes live, in its own app next
@@ -101,6 +105,8 @@ export const acceptance = defineModule({
     readGroup,
     readFeature,
     searchAcceptance,
+    readTrials,
+    markWorks,
   ],
   events: {
     // Something of the acceptance changed (one event per write, one for a whole CI run): only the Acceptance queries
@@ -141,6 +147,32 @@ export const acceptance = defineModule({
       pathInUrl: true,
       // The project's journey, after Tickets (the dock of boards FinRecette*).
       desktop: { page: "journey", order: 6 },
+      // Her `Vos essais` (KO-1005, boards FinMarieEssais*): her trials on the test version, in her words. It takes the
+      // place of the client desktop's coming-up app of the same id.
+      client: {
+        title: "acceptance.client.title",
+        subtitle: "acceptance.client.subtitle",
+        icon: ACCEPTANCE_ICON,
+        color: ACCEPTANCE_COLOR,
+        permission: "acceptance.clientRead",
+        order: 30,
+        stage: "acceptance",
+        waiting: {
+          purpose: "acceptance.client.purpose",
+          need: "acceptance.client.need",
+          stage: "acceptance.client.stage",
+        },
+        routes: [
+          { path: "/", load: clientScreen },
+          { path: "/group/$group", load: clientScreen },
+          { path: "/group/$group/$trial", load: clientScreen },
+        ],
+        sidebar: [
+          { id: "overview", label: "acceptance.client.overview", icon: "checklist", route: "/" },
+        ],
+        // The groups holding her trials, and how many she played, come from the screen.
+        dynamicSidebar: true,
+      },
     }),
   ],
 });

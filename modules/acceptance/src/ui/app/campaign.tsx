@@ -54,8 +54,9 @@ const LINE: CSSProperties = { ...LEAD, fontSize: 14, fontVariantNumeric: "tabula
 
 /**
  * What is left before the report (boards FinRecette, FinRecettePret): the client's trials to play and the blocking
- * defects open, with `Voir les retours`; once everything is played and nothing blocks, `Envoyer le procès-verbal à
- * Marie`. The returns' page (KO-1007) and the report (KO-1009) come later: until then both actions wait, shown.
+ * defects open, with `Voir les retours`; once everything is played and nothing blocks, the button that sends the
+ * report to the client. The returns' page (KO-1007) and the report (KO-1009) come later: until then both actions wait,
+ * shown.
  */
 function LeftCard({ data, m }: { data: OverviewRead; m: Messages }) {
   const client = clientName(m, data.client);

@@ -631,6 +631,30 @@ function clientProgress(at: { group?: string; feature?: string; theme?: "dark" }
   };
 }
 
+/** Marie's `Vos essais` (KO-1005): the overview, a group (by its title) and one of its trials (by its title). */
+function clientTrials(at: { group?: string; trial?: string; theme?: "dark" } = {}): DemoState {
+  return {
+    path: `/dev/shell?who=marie&stage=recette&open=acceptance${at.theme ? `&theme=${at.theme}` : ""}`,
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: "Vos essais", exact: true });
+      await window.getByRole("heading", { level: 1, name: "Vos essais", exact: true }).waitFor();
+      if (at.group) {
+        await window
+          .getByRole("table")
+          .getByRole("button", { name: new RegExp(`^${at.group}`) })
+          .click();
+        await window.getByRole("heading", { level: 1, name: at.group }).waitFor();
+      }
+      if (at.trial) {
+        await window.getByRole("button", { name: new RegExp(`^${at.trial}`) }).click();
+        await window.getByRole("heading", { level: 1, name: at.trial }).waitFor();
+      }
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  };
+}
+
 const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   /** FinCadrageVide: the Functional window before anything is written (KO-403). */
   functionalEmpty: {
@@ -1712,6 +1736,16 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   "client-progress-feature": clientProgress({
     group: "Réservation d’un créneau",
     feature: "Choisir un créneau",
+  }),
+  /** FinMarieEssaisAccueil and FinMarieEssaisSombre: her trials on the test version, 7 done out of 12 (KO-1005). */
+  "client-trials": clientTrials(),
+  "client-trials-dark": clientTrials({ theme: "dark" }),
+  /** FinMarieEssaisGroupe: the deposit's two trials, her idea sent on the first (KO-1005). */
+  "client-trials-group": clientTrials({ group: "Paiement de l’acompte" }),
+  /** FinMarieEssai: `Annuler et être remboursée`, its steps and what should happen (KO-1005). */
+  "client-trial": clientTrials({
+    group: "Paiement de l’acompte",
+    trial: "Annuler et être remboursée",
   }),
   "client-spec": clientSpec(),
   "client-spec-dark": clientSpec({ theme: "dark" }),

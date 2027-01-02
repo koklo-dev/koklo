@@ -449,11 +449,42 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     }
     expect(inventory.rpcRoutes).toContain("/rpc/acceptance/open");
     expect(inventory.humanOnly ?? []).not.toContain("acceptance.open");
+    // KO-1005: the client reads her trials on every door; "Ça marche" is her own answer, so no agent gives it.
+    expect(inventory.mcpTools).toContain("acceptance_trials");
+    expect(inventory.agentTools).toContain("acceptance_trials");
+    expect(inventory.rpcRoutes).toContain("/rpc/acceptance/markWorks");
+    expect(inventory.humanOnly ?? []).toContain("acceptance.markWorks");
+    expect(inventory.mcpTools).not.toContain("acceptance_markWorks");
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets"],
     });
     expect(without.operations.filter((id) => id.startsWith("acceptance."))).toEqual([]);
+  });
+
+  it("refuses the client's own answers on the trials to any agent token, hers included (KO-1005)", async () => {
+    const options = {
+      ...optionsWith(),
+      previewModules: ["framing", "versions", "design", "tickets", "acceptance"],
+    } satisfies AppOptions;
+    const { invoker } = operationDoorsOf(deps, options);
+    const hers: OperationSession = {
+      actor: { kind: "agent", userId: "marie", agentId: "token-of-marie" },
+      organizationId: "lune",
+      locale: "fr",
+      timeZone: "Europe/Paris",
+    };
+    const keyOf = (error: unknown) => (error as { messageKey?: string }).messageKey;
+    const human = (inventoryOf(options).humanOnly ?? []).filter((id) =>
+      id.startsWith("acceptance."),
+    );
+    expect(human).toEqual(["acceptance.markWorks"]);
+    for (const id of human) {
+      for (const door of ["mcp", "screen", "agent"] as const) {
+        const refused = await invoker.invoke(door, id, {}, hers).catch(keyOf);
+        expect(refused, `${id} on ${door}`).toBe("kit.error.humanOnly");
+      }
+    }
   });
 
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {
