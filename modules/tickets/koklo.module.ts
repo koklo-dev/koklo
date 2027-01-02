@@ -10,6 +10,7 @@ import {
 import { createTickets, proposeBreakdown, readBreakdown } from "./src/operations/breakdown.ts";
 import { readOverview } from "./src/operations/overview.ts";
 import { readSprints, searchTicketsOperation } from "./src/operations/sprints.ts";
+import { readBrief, readHistory, readTicket } from "./src/operations/ticket.ts";
 import { privacy } from "./src/privacy.ts";
 
 export {
@@ -36,6 +37,14 @@ export {
   waitingTickets,
 } from "./src/domain/sprints.ts";
 export {
+  branchOf,
+  pullRequestSuffix,
+  scenarioTag,
+  screenPushCommand,
+  slugOf,
+  speaksOf,
+} from "./src/domain/ticket.ts";
+export {
   FIRST_TICKET_NUMBER,
   followedVersion,
   sprintCounts,
@@ -48,6 +57,7 @@ export type { BoardTicketRead, SprintRead } from "./src/operations/board.ts";
 export type { BreakdownRead } from "./src/operations/breakdown.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
 export type { SearchRead, SprintsRead } from "./src/operations/sprints.ts";
+export type { TicketBriefRead, TicketRead } from "./src/operations/ticket.ts";
 
 /** The app's id: the signed version's card in Versions opens it (`Générer les tickets`, KO-901). */
 export const TICKETS_APP = "tickets";
@@ -90,6 +100,9 @@ export const tickets = defineModule({
     assignTicket,
     blockTicket,
     unblockTicket,
+    readTicket,
+    readBrief,
+    readHistory,
   ],
   events: {
     // A breakdown was proposed, the version's tickets were created (KO-902), or a ticket was moved, given, flagged or
@@ -114,6 +127,8 @@ export const tickets = defineModule({
         { path: "/breakdown", load: screen },
         // A sprint's board, in columns or as a list (KO-904).
         { path: "/sprint/$sprint", load: screen },
+        // A ticket's page: what it asks, its session, its pull request, its history (KO-905).
+        { path: "/ticket/$ticket", load: screen },
       ],
       start: "/",
       // The version, its sprints and the team's agents are content the screen gives.

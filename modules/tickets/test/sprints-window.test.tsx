@@ -179,7 +179,7 @@ describe("the Sprints page (KO-903, board FinTickets)", () => {
 
   it("lists TK-110 to TK-114 when TK-11 is typed, and comes back when the search is cleared", async () => {
     const search = vi.fn(async () => FOUND);
-    const { user } = open({ search });
+    const { user, navigate } = open({ search });
     const field = await screen.findByRole("searchbox", { name: "Rechercher un ticket" });
     await user.keyboard("/");
     expect(document.activeElement).toBe(field);
@@ -198,8 +198,18 @@ describe("the Sprints page (KO-903, board FinTickets)", () => {
       query: "TK-11",
     });
     expect(screen.queryByRole("region", { name: "À regarder maintenant" })).toBeNull();
+    await user.click(within(results).getByRole("button", { name: "Ticket 112" }));
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-112");
+    await user.click(within(results).getByText("TK-113"));
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-113");
+    await user.click(field);
     await user.keyboard("{Escape}");
-    expect(await screen.findByRole("region", { name: "À regarder maintenant" })).toBeTruthy();
+    const waiting = await screen.findByRole("region", { name: "À regarder maintenant" });
+    // A waiting row opens its ticket (KO-905), from its title or anywhere on the row.
+    await user.click(within(waiting).getByRole("button", { name: /^Payer l’acompte/ }));
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-110");
+    await user.click(within(waiting).getByText("Écart de 6 px avec l’écran validé"));
+    expect(navigate).toHaveBeenLastCalledWith("/ticket/TK-112");
   });
 
   it("says when nothing is found, past the first 50, and when the search failed", async () => {

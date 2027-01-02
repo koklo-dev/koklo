@@ -343,17 +343,19 @@ function listColumns(m: Messages, version: string): TableColumn<BoardTicketRead>
 
 /**
  * `Liste` (board FinTicketsListe): the sprint's tickets by number, with their person, version and state chip, 10 a
- * page. A ticket's own page comes with KO-905: until then a row opens nothing.
+ * page. A row opens the ticket's page (KO-905).
  */
 export function SprintList({
   tickets,
   version,
   number,
+  onTicket,
   m,
 }: {
   tickets: readonly BoardTicketRead[];
   version: string;
   number: number;
+  onTicket(ticket: BoardTicketRead): void;
   m: Messages;
 }) {
   const [page, setPage] = useState(1);
@@ -368,6 +370,7 @@ export function SprintList({
         rows={rows.slice(view.from - 1, view.to)}
         rowKey={(ticket) => ticket.key}
         columns={listColumns(m, version)}
+        onRowClick={onTicket}
       />
       <Pagination
         total={view.total}

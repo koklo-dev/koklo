@@ -240,14 +240,14 @@ describe("tickets.search (KO-903)", () => {
         title: "Payer l’acompte",
         detail: { key: "tickets.search.where", params: { key: "TK-110", sprint: 2 } },
         app: "tickets",
-        path: "/sprints",
+        path: "/ticket/TK-110",
       },
       {
         id: "TK-111",
         title: "Rembourser et libérer le créneau",
         detail: { key: "tickets.search.where", params: { key: "TK-111", sprint: 2 } },
         app: "tickets",
-        path: "/sprints",
+        path: "/ticket/TK-111",
       },
     ]);
   });

@@ -19,10 +19,10 @@ import {
 import { message } from "../messages.ts";
 import { VersionNumber } from "./overview.ts";
 
-const SIGNED_STATES = ["validated", "construction", "acceptance", "delivered"] as const;
+export const SIGNED_STATES = ["validated", "construction", "acceptance", "delivered"] as const;
 
 /** A ticket named by its key (`TK-113`, `tk-113`) or its number (`113`). */
-const TicketKey = z
+export const TicketKey = z
   .string()
   .trim()
   .regex(/^(?:tk-)?\d{1,9}$/i)
@@ -80,7 +80,7 @@ export type SprintRead = z.infer<typeof SprintOut>;
 export type BoardTicketRead = z.infer<typeof BoardTicket>;
 
 /** The screens' titles the applied breakdown kept (`S-06` → `Paiement de l’acompte`). */
-async function screenTitles(ctx: OperationContext, projectId: string, version: string) {
+export async function screenTitles(ctx: OperationContext, projectId: string, version: string) {
   const breakdowns = await ctx.db.select(ticketsBreakdowns, { where: { projectId, version } });
   const titles = new Map<string, string>();
   for (const breakdown of breakdowns.filter((row) => row.appliedAt)) {
@@ -174,7 +174,7 @@ export const readSprint = defineOperation({
 });
 
 /** The project's ticket by its number, or a refusal naming it. */
-async function ticketOf(ctx: OperationContext, projectId: string, number: number) {
+export async function ticketOf(ctx: OperationContext, projectId: string, number: number) {
   const [ticket] = await ctx.db.select(ticketsTickets, {
     where: { projectId, number },
     limit: 1,

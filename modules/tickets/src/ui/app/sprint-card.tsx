@@ -5,11 +5,14 @@ import type { CSSProperties, DragEvent } from "react";
 import type { TicketState } from "../../domain/tickets.ts";
 import type { ticketsMessages } from "../../messages.ts";
 import type { BoardTicketRead } from "../../operations/board.ts";
+import { opensOn, PLAIN_BUTTON } from "./styles.ts";
 
 type Messages = ReturnType<typeof bindMessages<typeof ticketsMessages>>;
 
 /** What a person can do to a ticket from its card's menu (or the list's row). */
 export interface TicketActions {
+  /** Opens the ticket's page (KO-905). */
+  open(ticket: BoardTicketRead): void;
   move(ticket: BoardTicketRead, state: TicketState): void;
   pickSprint(ticket: BoardTicketRead): void;
   pickPerson(ticket: BoardTicketRead): void;
@@ -159,7 +162,8 @@ const LINE: CSSProperties = {
 /**
  * A ticket's card (board FinTicketsSprint): its number, the robot when an agent works on it, its person's avatar, its
  * title, its features and screen, and when it is blocked or drifts, why (red, orange). Dragged to move it where the
- * person may; its menu (shown on hover or focus) does the same from the keyboard. A ticket's own page comes with KO-905.
+ * person may; its menu (shown on hover or focus) does the same from the keyboard. A click on it, or its title's button,
+ * opens the ticket's page (KO-905).
  */
 export function TicketCard({
   ticket,
@@ -182,16 +186,18 @@ export function TicketCard({
 }) {
   const name = ticket.assignee?.name ?? null;
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the title's button opens the ticket from the keyboard; the rest is for the pointer.
     <li
       data-ticket={ticket.number}
       className="ko-reveal-row"
       draggable={canManage}
       onDragStart={canManage ? onDragStart : undefined}
       onDragEnd={canManage ? onDragEnd : undefined}
+      onClick={opensOn(() => actions.open(ticket))}
       style={{
         ...CARD,
         ...(dragging ? { opacity: 0.5 } : {}),
-        ...(canManage ? { cursor: "grab" } : {}),
+        cursor: canManage ? "grab" : "pointer",
       }}
     >
       <div style={TOP}>
@@ -220,13 +226,15 @@ export function TicketCard({
         <Avatar person={ticket.assignee} />
       </div>
       <h3 style={TITLE}>
-        {ticket.title}
-        {name ? (
-          <span className="ko-visually-hidden">
-            {" · "}
-            {m["tickets.waiting.with"]({ name })}
-          </span>
-        ) : null}
+        <button type="button" style={PLAIN_BUTTON} onClick={() => actions.open(ticket)}>
+          {ticket.title}
+          {name ? (
+            <span className="ko-visually-hidden">
+              {" · "}
+              {m["tickets.waiting.with"]({ name })}
+            </span>
+          ) : null}
+        </button>
       </h3>
       <p style={DETAIL}>{detailOf(m, ticket)}</p>
       {ticket.blockedReason ? (
