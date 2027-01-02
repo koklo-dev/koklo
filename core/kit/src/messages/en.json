@@ -96,6 +96,8 @@
   "kit.log.agentTokenRevoked": "Agent token {name} revoked",
   "kit.log.agentPaused": "Agent {name} paused",
   "kit.log.agentResumed": "Agent {name} resumed",
+  "kit.log.agentAuthorized": "Agent {name} allowed to connect",
+  "kit.log.agentRefused": "Agent {name} refused",
   "kit.log.confirmationApproved": "Approved {operation} for their agent",
   "kit.log.confirmationDenied": "Refused {operation} for their agent",
   "kit.log.notificationsRead": "Marked notifications as read",

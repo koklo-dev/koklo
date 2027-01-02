@@ -19,6 +19,8 @@ import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { createAccess } from "./access.ts";
 import { createConfirmationGate } from "./agents/confirmations.ts";
+import { oauthRoutes, resourceMetadataUrlOf } from "./agents/oauth.ts";
+import type { MetadataFetcher } from "./agents/oauth-clients.ts";
 import { agentOperationsOf } from "./agents/operations.ts";
 import { agentSessionOf } from "./agents/tokens.ts";
 import type { CodeKind } from "./auth.ts";
@@ -114,6 +116,8 @@ export type AppOptions = {
   readonly issueCode?: (email: string, kind: CodeKind) => Promise<string | undefined>;
   /** The least time the code route takes, so a real invitation and an unknown id answer alike (milliseconds). */
   readonly codeMinimumMs?: number;
+  /** Fetches an OAuth client's metadata document (KO-910); default: over the network, public hosts only. */
+  readonly fetchClientMetadata?: MetadataFetcher;
 };
 
 /** The node server's socket address, absent when the app is called directly (tests). */
@@ -180,6 +184,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
       ...agentOperationsOf(
         (ctx, confirmationId, approve) => turns.decide(kokloScopeOf(ctx), confirmationId, approve),
         modules.modules,
+        options.publicUrl,
       ),
       ...kokloOperations(turns, () => registry),
       ...coreOperations({
@@ -256,7 +261,13 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   const handler = new RPCHandler(router, { plugins: [new ResponseHeadersPlugin()] });
   /** True when the path names a module with operations, e.g. `/rpc/example/hello`. */
   const serves = (path: string) => registry.owners.has(path.split("/")[2] ?? "");
-  const mcp = mcpDoor({ registry, invoker, translator, authenticate: agentSessionOf(deps.db) });
+  const mcp = mcpDoor({
+    registry,
+    invoker,
+    translator,
+    authenticate: agentSessionOf(deps.db),
+    resourceMetadata: resourceMetadataUrlOf(options.publicUrl),
+  });
   /** The Koklo agent's tools for the person talking to it; its conversation (sprint 9) calls this. */
   const preferences = preferencesResolverOf(deps.db);
   const agentTools = kokloAgentToolsOf({ registry, invoker, translator, preferences });
@@ -414,6 +425,19 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
 
   /** The MCP door (KO-004): every operation as a tool, for a local agent with a personal token. */
   app.all("/mcp", (c) => operations.mcp(c.req.raw));
+
+  /** Koklo's authorization server for the MCP door (KO-910): an agent connects without anyone copying a token. */
+  app.route(
+    "/",
+    oauthRoutes({
+      db: deps.db,
+      publicUrl: options.publicUrl,
+      authSecret: options.authSecret,
+      actorOf: deps.actorOf,
+      rateLimits: operations.rateLimits,
+      ...(options.fetchClientMetadata ? { fetchMetadata: options.fetchClientMetadata } : {}),
+    }),
+  );
 
   /** The screen door (KO-003): one route per operation, `/rpc/<module>/<name>`; nothing else is served there. */
   app.all("/rpc/*", async (c) => {

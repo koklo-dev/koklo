@@ -211,6 +211,9 @@ describe("the MCP door (KO-004)", () => {
       "agents_listTokens",
       "agents_revokeToken",
       "agents_list",
+      "agents_authorizations",
+      "agents_authorize",
+      "agents_refuse",
       "agents_get",
       "agents_pause",
       "agents_resume",
@@ -1278,6 +1281,7 @@ describe("the team's agents, paused and unplugged (KO-909)", () => {
       hasAgent: false,
       rights: ["readSpec", "propose", "editMockup"],
       reach: "design",
+      canConnect: true,
     });
     const said = JSON.stringify(listed);
     expect(said).not.toContain(awa.token);

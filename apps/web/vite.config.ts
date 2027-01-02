@@ -20,6 +20,8 @@ export default defineConfig({
       "/rpc": api,
       "/api": api,
       "/mcp": api,
+      // The MCP authorization's metadata (KO-910).
+      "/.well-known/oauth-": api,
       "/events": { target: api, changeOrigin: true },
     },
   },
