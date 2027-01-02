@@ -1,0 +1,73 @@
+import { defineApp, defineModule } from "@koklo/kit";
+import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "./src/db/tables.ts";
+import { readOverview } from "./src/operations/overview.ts";
+import { privacy } from "./src/privacy.ts";
+
+export {
+  FIRST_TICKET_NUMBER,
+  followedVersion,
+  sprintCounts,
+  TICKET_STATES,
+  type TicketState,
+  ticketKey,
+} from "./src/domain/tickets.ts";
+export { ticketsMessages } from "./src/messages.ts";
+export type { OverviewRead } from "./src/operations/overview.ts";
+
+/** The app's id: the signed version's card in Versions opens it (`Générer les tickets`, KO-901). */
+export const TICKETS_APP = "tickets";
+
+/** The app's look: orange, the ticket (the dock's tile, boards FinTickets*). */
+export const TICKETS_COLOR = "#e8590c";
+export const TICKETS_ICON = "confirmation_number";
+
+/** One screen for every route, so the window keeps what it read from one page to the next. */
+const screen = () => import("./src/ui/app/tickets-screen.tsx");
+
+/**
+ * The Tickets module (sprint 9, KO-901): a version Marie signed becomes the team's work in its own app, next to the
+ * Versions it comes from. Its window follows the signed version the desktop follows (else the one being built), opens on
+ * its sprints once its tickets exist (KO-903), else on the breakdown Koklo proposes (KO-902), and says so before any
+ * version is signed. Tickets are work tracking, in the module's tables, never in the spec: a ticket names the spec by its
+ * ids (`S-06`, `F-016`) and the signed version. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists it (with
+ * `versions` and `design`, which it requires).
+ */
+export const tickets = defineModule({
+  id: "tickets",
+  name: "Tickets",
+  color: TICKETS_COLOR,
+  spaces: ["product", "client"],
+  // Read: the agency's roles. Manage (create the tickets, plan and move them): not the Designer, who takes tickets with
+  // her agent (the product space's `DESIGNER_NOT_CODE`). Client read (her `Avancement`, KO-912): the client only.
+  permissions: ["tickets.read", "tickets.manage", "tickets.clientRead"],
+  clientOnly: ["tickets.clientRead"],
+  // A ticket is drawn from a signed version (Versions), one per validated screen (the Design).
+  requires: ["versions", "design"],
+  operations: [readOverview],
+  tables: [ticketsBreakdowns, ticketsSprints, ticketsTickets],
+  migrations: new URL("./src/db/migrations/", import.meta.url),
+  privacy,
+  apps: [
+    defineApp({
+      id: TICKETS_APP,
+      title: "tickets.app.title",
+      subtitle: "tickets.app.subtitle",
+      icon: TICKETS_ICON,
+      color: TICKETS_COLOR,
+      permission: "tickets.read",
+      // `/` opens the sprints once the version has tickets, else the breakdown; each has its own address.
+      routes: [
+        { path: "/", load: screen },
+        { path: "/sprints", load: screen },
+        { path: "/breakdown", load: screen },
+      ],
+      start: "/",
+      // The version, its sprints and the team's agents are content the screen gives.
+      sidebar: [],
+      dynamicSidebar: true,
+      pathInUrl: true,
+      // The project's journey, after Versions (the dock of boards FinTickets*).
+      desktop: { page: "journey", order: 5 },
+    }),
+  ],
+});
