@@ -113,6 +113,7 @@ describe("performOperation", () => {
         type: "module.event",
         eventId: event?.id,
         name: "idea.published",
+        module: "idea",
         organizationId: at.organizationId,
         spaceId: at.spaceId,
         projectId: at.projectId,

@@ -27,6 +27,7 @@ const notice = (projectId: string | null): EventNotice => ({
   type: "module.event",
   eventId: "e1",
   name: "idea.published",
+  module: "idea",
   organizationId: "org",
   spaceId: null,
   projectId,

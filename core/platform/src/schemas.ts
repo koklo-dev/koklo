@@ -293,13 +293,15 @@ export type ServerEvent =
   /** A new notification for the person signed in (KO-011): the screen reloads the bell and may show a banner. */
   | { type: "notification.created"; notificationId: string }
   /**
-   * A module emitted an event about the project (KO-007), as a notice without its payload: the module windows that
-   * show the project read again (KO-804: a drawing's steps arrive live).
+   * A module emitted an event about the project (KO-007), as a notice without its payload: the screen reads again what
+   * it shows of that module only (KO-804: a drawing's steps arrive live; KO-1280).
    */
   | {
       type: "module.event";
       eventId: string;
       name: string;
+      /** The module that emitted it, `tickets` for `tickets.changed`. */
+      module: string;
       organizationId: string;
       spaceId: string | null;
       projectId: string | null;
