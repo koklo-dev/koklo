@@ -1,4 +1,4 @@
-/** What the client signs and the report's four conditions (KO-1009), shared by the team's report and her dialog. */
+/** What the client signs and the report's four conditions (KO-1009), with her signature once she signed (KO-1010). */
 import { Icon, useFormat } from "@koklo/ui";
 import type { CSSProperties } from "react";
 import type { ReportRead } from "../../operations/report.ts";
@@ -6,6 +6,7 @@ import type { Messages } from "./acceptance-screen.tsx";
 
 type Condition = ReportRead["conditions"][number];
 type Content = ReportRead["content"];
+type Signature = NonNullable<ReportRead["signature"]>;
 
 const CARD: CSSProperties = {
   boxSizing: "border-box",
@@ -60,8 +61,23 @@ function returnsLine(m: Messages, content: Content): string {
   const { toFix, fixed, changes } = content.returns;
   const parts = [
     ...(toFix > 0 ? [m["acceptance.report.toFix"]({ count: toFix })] : []),
-    ...(fixed > 0 ? [m["acceptance.report.fixed"]({ count: fixed })] : []),
-    ...(changes > 0 ? [m["acceptance.report.changes"]({ count: changes })] : []),
+    ...(fixed > 0
+      ? [
+          toFix > 0
+            ? m["acceptance.report.fixed"]({ count: fixed })
+            : m["acceptance.report.fixedAlone"]({ count: fixed }),
+        ]
+      : []),
+    ...(changes > 0
+      ? [
+          content.returns.changesIn
+            ? m["acceptance.report.changesIn"]({
+                count: changes,
+                version: content.returns.changesIn,
+              })
+            : m["acceptance.report.changes"]({ count: changes }),
+        ]
+      : []),
   ];
   return parts.length > 0 ? parts.join(", ") : m["acceptance.report.noReturn"]();
 }
@@ -105,10 +121,13 @@ function conditionWords(m: Messages, condition: Condition, client: string) {
 export function SignedCard({
   content,
   client,
+  signature = null,
   m,
 }: {
   content: Content;
   client: string;
+  /** Her decision once she signed (KO-1010): the Signature row then says who signed, when and how. */
+  signature?: Signature | null;
   m: Messages;
 }) {
   const format = useFormat();
@@ -124,11 +143,17 @@ export function SignedCard({
     ],
     [
       m["acceptance.report.result"](),
-      m["acceptance.report.resultValue"]({
-        passed: content.checks.passed,
-        total: content.checks.total,
-        final: content.checks.passed === content.checks.total ? "yes" : "no",
-      }),
+      content.checks.passed === content.checks.total && content.trials.total > 0
+        ? m["acceptance.report.resultAll"]({
+            passed: content.checks.passed,
+            trials: content.trials.total,
+            client,
+          })
+        : m["acceptance.report.resultValue"]({
+            passed: content.checks.passed,
+            total: content.checks.total,
+            final: content.checks.passed === content.checks.total ? "yes" : "no",
+          }),
     ],
     [
       m["acceptance.report.returns"](),
@@ -139,12 +164,19 @@ export function SignedCard({
     ],
     [
       m["acceptance.report.signature"](),
-      content.signer
-        ? m["acceptance.report.signer"]({
-            name: content.signer.name,
-            company: content.signer.company ?? "none",
+      signature
+        ? m["acceptance.report.signedBy"]({
+            name: signature.by ?? content.signer?.name ?? client,
+            date: format.date(signature.at, { day: "numeric", month: "long" }),
+            decision: signature.decision,
+            words: signature.words.split(/\r?\n/).filter(Boolean).join(" · "),
           })
-        : m["acceptance.report.nobody"](),
+        : content.signer
+          ? m["acceptance.report.signer"]({
+              name: content.signer.name,
+              company: content.signer.company ?? "none",
+            })
+          : m["acceptance.report.nobody"](),
     ],
   ];
   return (
@@ -159,7 +191,7 @@ export function SignedCard({
         {rows.map(([label, value, more]) => (
           <div key={label} style={{ display: "contents" }}>
             <dt style={{ ...ROW, fontWeight: 600 }}>{label}</dt>
-            <dd style={ROW}>
+            <dd style={{ ...ROW, color: "var(--ko-muted)" }}>
               {value}
               {more ? (
                 <span style={{ display: "block", color: "var(--ko-muted)" }}>{more}</span>

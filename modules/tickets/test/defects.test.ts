@@ -4,6 +4,7 @@ import { ticketsSprints, ticketsTickets } from "../src/db/tables.ts";
 import { reasonOf, waitingTickets } from "../src/domain/sprints.ts";
 import { defectMoved, moveTicketOperation } from "../src/operations/board.ts";
 import { createDefect, readDefects } from "../src/operations/defects.ts";
+import { ticketReserves } from "../src/subscriptions.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const RETURN = "00000000-0000-4000-8000-000000000007";
@@ -231,5 +232,49 @@ describe("tickets.createDefect (KO-1007)", () => {
       },
     ]);
     expect(waiting.map((ticket) => ticket.key)).toEqual(["TK-115", "TK-110"]);
+  });
+});
+
+describe("the client's reserves become minor defects (KO-1010)", () => {
+  const event = (payload: unknown) => ({ payload }) as never;
+  const reserves = {
+    projectId: PROJECT,
+    version: "0.1.0",
+    reserves: [
+      { returnId: RETURN, title: "Le bouton est pâle" },
+      { returnId: "00000000-0000-4000-8000-000000000008", title: "Le logo est flou" },
+    ],
+  };
+
+  it("makes one minor ticket per reserve, once, and tells the Acceptance module", async () => {
+    const { ctx, tickets, emit } = contextOf();
+    await ticketReserves.run({ event: event(reserves), ctx });
+    expect(
+      tickets.slice(-2).map((row) => [row.number, row.defect, row.returnId, row.sprint]),
+    ).toEqual([
+      [115, "minor", RETURN, 2],
+      [116, "minor", "00000000-0000-4000-8000-000000000008", 2],
+    ]);
+    expect(emit).toHaveBeenCalledWith("tickets.defectChanged", {
+      returnId: RETURN,
+      ticket: "TK-115",
+      done: false,
+    });
+    emit.mockClear();
+    await ticketReserves.run({ event: event(reserves), ctx });
+    expect(tickets).toHaveLength(4);
+    expect(emit).not.toHaveBeenCalledWith("tickets.defectChanged", expect.anything());
+  });
+
+  it("keeps the reserves as returns when the version has no sprint, and ignores a malformed event", async () => {
+    const { ctx, tickets } = contextOf({ sprints: [] });
+    await ticketReserves.run({ event: event(reserves), ctx });
+    await ticketReserves.run({ event: event({ projectId: "x" }), ctx });
+    expect(tickets).toHaveLength(2);
+    const failing = contextOf();
+    Object.assign(failing.ctx.db, { insert: async () => Promise.reject(new Error("down")) });
+    await expect(ticketReserves.run({ event: event(reserves), ctx: failing.ctx })).rejects.toThrow(
+      "down",
+    );
   });
 });

@@ -150,6 +150,7 @@ const subscription = z.object({
   kind: made("subscription", "defineSubscription"),
   id: z.string(),
   event: z.string(),
+  optional: z.boolean().optional(),
   summary: text,
   run: fn,
 });

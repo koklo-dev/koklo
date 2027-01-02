@@ -15,20 +15,22 @@ import {
  * What the module holds about a person (KO-027): the campaigns she opened, the proposals she asked Koklo for, the
  * scenarios whose result she recorded, the runs her token reported and the returns she found (KO-1003), with the
  * captures she joined to them (KO-1006), the returns she classified (KO-1007) and the release notes she edited
- * (KO-1008), and the acceptance reports she sent (KO-1009). All are the project's work: exported with her, kept without her name when she is erased. The trials are the client's tasks, tied to no person.
+ * (KO-1008), the acceptance reports she sent (KO-1009), and those she signed (KO-1010). All are the project's work: exported with her, kept without her name when she is erased. The trials are the client's tasks, tied to no person.
  */
 export const privacy = definePrivacy({
   async exportPerson({ person, ctx }) {
-    const [opened, asked, recorded, reported, found, classified, edited, sent] = await Promise.all([
-      ctx.db.select(acceptanceCampaigns, { where: { openedBy: person.userId } }),
-      ctx.db.select(acceptanceProposals, { where: { createdBy: person.userId } }),
-      ctx.db.select(acceptanceScenarios, { where: { recordedBy: person.userId } }),
-      ctx.db.select(acceptanceRuns, { where: { reportedBy: person.userId } }),
-      ctx.db.select(acceptanceReturns, { where: { foundBy: person.userId } }),
-      ctx.db.select(acceptanceReturns, { where: { classifiedBy: person.userId } }),
-      ctx.db.select(acceptanceReleaseNotes, { where: { editedBy: person.userId } }),
-      ctx.db.select(acceptanceReports, { where: { sentBy: person.userId } }),
-    ]);
+    const [opened, asked, recorded, reported, found, classified, edited, sent, signed] =
+      await Promise.all([
+        ctx.db.select(acceptanceCampaigns, { where: { openedBy: person.userId } }),
+        ctx.db.select(acceptanceProposals, { where: { createdBy: person.userId } }),
+        ctx.db.select(acceptanceScenarios, { where: { recordedBy: person.userId } }),
+        ctx.db.select(acceptanceRuns, { where: { reportedBy: person.userId } }),
+        ctx.db.select(acceptanceReturns, { where: { foundBy: person.userId } }),
+        ctx.db.select(acceptanceReturns, { where: { classifiedBy: person.userId } }),
+        ctx.db.select(acceptanceReleaseNotes, { where: { editedBy: person.userId } }),
+        ctx.db.select(acceptanceReports, { where: { sentBy: person.userId } }),
+        ctx.db.select(acceptanceReports, { where: { signedBy: person.userId } }),
+      ]);
     const captures =
       found.length > 0
         ? await ctx.db.select(acceptanceAttachments, {
@@ -45,6 +47,7 @@ export const privacy = definePrivacy({
       ...(captures.length > 0 ? { acceptanceAttachments: captures } : {}),
       ...(edited.length > 0 ? { acceptanceReleaseNotes: edited } : {}),
       ...(sent.length > 0 ? { acceptanceReports: sent } : {}),
+      ...(signed.length > 0 ? { acceptanceReportsSigned: signed } : {}),
     };
   },
   async erasePerson({ person, ctx }) {
@@ -56,6 +59,17 @@ export const privacy = definePrivacy({
     await ctx.db.update(acceptanceReturns, { classifiedBy: person.userId }, { classifiedBy: null });
     await ctx.db.update(acceptanceReleaseNotes, { editedBy: person.userId }, { editedBy: null });
     await ctx.db.update(acceptanceReports, { sentBy: person.userId }, { sentBy: null });
+    // Her decision stays the project's record, without her name; she no longer gets the signed report's copy.
+    await ctx.db.update(acceptanceReports, { signedBy: person.userId }, { signedBy: null });
+    for (const report of await ctx.db.select(acceptanceReports)) {
+      const copyTo = report.copyTo ?? [];
+      if (!copyTo.includes(person.userId)) continue;
+      await ctx.db.update(
+        acceptanceReports,
+        { id: report.id },
+        { copyTo: copyTo.filter((id) => id !== person.userId) },
+      );
+    }
   },
   async exportOrganization({ ctx }) {
     const [campaigns, proposals, scenarios, trials, runs, returns, attachments, notes, reports] =

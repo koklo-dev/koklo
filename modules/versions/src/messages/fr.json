@@ -351,5 +351,7 @@
   "versions.log.building": "a passé v{version} en construction : ses tickets sont créés",
   "versions.log.acceptance": "a passé v{version} en recette : sa campagne est ouverte",
   "versions.error.notSignedYet": "v{version} n’est pas encore signée par le client : elle ne se construit pas.",
-  "versions.error.notBuilding": "v{version} n’est pas en construction : sa recette ne s’ouvre pas."
+  "versions.error.notBuilding": "v{version} n’est pas en construction : sa recette ne s’ouvre pas.",
+  "versions.log.accepted": "a signé le procès-verbal de v{version} sur le commit {commit}",
+  "versions.error.notInAcceptance": "v{version} n’est pas en recette : son procès-verbal ne se signe pas."
 }

@@ -2425,6 +2425,42 @@ Versions lists its feature as asked by Marie, but not that she asked during her 
 - Given E-05 planned in v0.2.0, then v0.2.0's page reads "Choisir le montant de l’acompte · demandée par Marie pendant
   ses essais".
 
+### KO-1056 · Operations a module calls but no door serves
+
+**Module** `kit`, `apps/api` · **Size** S · **Status** To do · **Depends on** KO-1010
+
+**Why**: found in KO-1010. `versions.markAccepted` is meant for `acceptance.sign` only (through `ctx.call`), but every
+operation is served on the screen's door too: Marie, who holds `acceptance.sign`, could mark her version accepted on a
+commit of her choosing without signing the report. The kit has no way to say "called by another operation only".
+
+**To build**
+
+- A `calledOnly` flag on `defineOperation`: the doors refuse such an operation unless it is reached through `ctx.call`
+  (the invoker already knows a nested call), and MCP and Koklo's door leave it out of their tools.
+- `versions.markAccepted` takes it; the parity test lists the called-only operations.
+
+**Acceptance criteria**
+
+- Given Marie calling `versions.markAccepted` on the screen's door, then it is refused (`kit.error.calledOnly`); given
+  her signature, then the version is still marked accepted.
+
+### KO-1057 · The signed report in the email copy
+
+**Module** `acceptance`, `core/mail` · **Size** S · **Status** To do · **Depends on** KO-1010
+
+**Why**: found in KO-1010. The copy that leaves by email to Marie and the Owners is a notice: the project, the version,
+the decision, the trials played and the commit. The report itself (its rows, the conditions, her reserves) stays in
+Koklo.
+
+**To build**
+
+- A `report` mail template that lays out what she signed as the report shows it (and her reserves), in each reader's
+  language, with a link to it in Koklo.
+
+**Acceptance criteria**
+
+- Given Marie's signature with two reserves, then the email copy lists the report's rows and her two reserves.
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before

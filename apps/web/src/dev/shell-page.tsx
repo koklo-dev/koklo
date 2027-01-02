@@ -403,6 +403,7 @@ function TeamShellPage() {
               "classify",
               "notes",
               "report",
+              "signed",
             ].includes(acceptanceDemo)
           ? ("acceptance" as const)
           : versionsDemo === "all" ||

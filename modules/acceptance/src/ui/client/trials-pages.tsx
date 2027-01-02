@@ -1,5 +1,5 @@
 import { Icon, Pagination, paginate, Table } from "@koklo/ui";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import type { TrialsRead } from "../../operations/client-trials.ts";
 import {
   type ClientTrial,
@@ -47,10 +47,13 @@ export function OverviewPage({
   data,
   campaign,
   endsOn,
+  done = null,
   onGroup,
   m,
 }: {
   data: TrialsRead;
+  /** The card once every trial is played (KO-1010), above the test version. */
+  done?: ReactNode;
   campaign: NonNullable<TrialsRead["campaign"]>;
   /** `3 mars`, in her time zone. */
   endsOn: string;
@@ -72,6 +75,7 @@ export function OverviewPage({
           </span>
         </span>
       </p>
+      {done}
       <div style={{ ...CARD, marginBlockStart: 17 }}>
         <Icon name="science" size={22} style={{ flex: "none", color: "var(--ko-muted)" }} />
         <span style={{ flex: 1, minInlineSize: 0, lineHeight: "20px" }}>

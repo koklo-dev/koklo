@@ -17,7 +17,13 @@ export interface ReportContent {
   /** Her trials played out of all. */
   readonly trials: { readonly played: number; readonly total: number };
   /** The defects still to fix, those fixed, and the change requests kept for later. */
-  readonly returns: { readonly toFix: number; readonly fixed: number; readonly changes: number };
+  readonly returns: {
+    readonly toFix: number;
+    readonly fixed: number;
+    readonly changes: number;
+    /** The one version every change request went to (`0.2.0`, KO-1010); null when none, several, or Later. */
+    readonly changesIn?: string | null;
+  };
   /** The defects fixed, by their titles (`Le rappel part bien la veille à 18 h`). */
   readonly fixed: readonly string[];
   /** The minor defects still open, by their titles: they do not stop the report. */
@@ -31,6 +37,8 @@ export interface ReportContent {
   readonly signer: { readonly name: string; readonly company: string | null } | null;
   /** The commit the signature is tied to. */
   readonly commit: string;
+  /** Where the version goes live (`reserver.salon-lumiere.fr`, the Technical deliverable's production); null if unknown. */
+  readonly production?: string | null;
 }
 
 /** The report's four conditions, in the board's order. */
@@ -134,4 +142,27 @@ export async function fingerprintOf(content: ReportContent): Promise<string> {
   const bytes = new TextEncoder().encode(stableJson(content));
   const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Her words when she signs with reserves or does not sign yet (KO-1010). */
+export const SIGN_WORDS_MAX = 2000;
+
+/** Her reserves: one per line of her words, ten at most, each cut at a return's title length. */
+export const RESERVES_MAX = 10;
+
+export function reservesOf(words: string): string[] {
+  return words
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[\s•*-]+/, "").trim())
+    .filter((line) => line !== "")
+    .slice(0, RESERVES_MAX)
+    .map((line) => line.slice(0, 200));
+}
+
+/** The first words of her refusal, as the return's title (80 characters, cut on a word with an ellipsis). */
+export function titleOf(words: string): string {
+  const line = words.replace(/\s+/g, " ").trim();
+  if (line.length <= 80) return line;
+  const cut = line.slice(0, 79);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : 79)}…`;
 }

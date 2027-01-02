@@ -528,12 +528,18 @@ function crossIssues(
   ];
 }
 
-/** A subscription to an event nobody declares would silently never run. */
+/**
+ * A subscription to an event nobody declares would silently never run. An optional one may listen to a module that is
+ * not installed, never to an event its installed module does not declare.
+ */
 function unknownEventIssues(modules: readonly ModuleShape[]): string[] {
   const declared = new Set(modules.flatMap((module) => Object.keys(module.events ?? {})));
+  const installed = new Set(modules.map((module) => module.id));
+  const dormant = (sub: { event: string; optional?: boolean | undefined }) =>
+    sub.optional === true && !installed.has(sub.event.split(".")[0] ?? "");
   return modules.flatMap((module) =>
     (module.subscriptions ?? [])
-      .filter((sub) => !declared.has(sub.event))
+      .filter((sub) => !declared.has(sub.event) && !dormant(sub))
       .map(
         (sub) =>
           `Subscription ${sub.id} listens to ${sub.event}, which no installed module declares.`,

@@ -68,12 +68,13 @@ const NOT_READY: ReportRead = {
     environment: "Recette",
     checks: { passed: 90, total: 96 },
     trials: { played: 7, total: 12 },
-    returns: { toFix: 1, fixed: 1, changes: 1 },
+    returns: { toFix: 1, fixed: 1, changes: 1, changesIn: null },
     fixed: ["Le rappel part la veille à 18 h"],
     minor: [],
     notes: { lines: [], later: null },
     signer: { name: "Marie Lefèvre", company: "Salon Lumière" },
     commit: "a3f9c21d0e4b",
+    production: null,
   },
   conditions: [
     { id: "trials", met: false, played: 7, total: 12 },
@@ -83,6 +84,7 @@ const NOT_READY: ReportRead = {
   ],
   ready: false,
   sent: null,
+  signature: null,
   newerCommit: null,
   canManage: true,
 };
@@ -93,7 +95,7 @@ const READY: ReportRead = {
     ...NOT_READY.content,
     checks: { passed: 96, total: 96 },
     trials: { played: 12, total: 12 },
-    returns: { toFix: 1, fixed: 2, changes: 1 },
+    returns: { toFix: 1, fixed: 2, changes: 1, changesIn: null },
     minor: ["Le bouton est un peu pâle"],
   },
   conditions: [
@@ -201,7 +203,9 @@ describe("the acceptance report (KO-1009, boards FinRecettePVPasPret, FinRecette
         return {};
       },
     });
-    expect(await screen.findByText("96 vérifications passées sur 96")).toBeTruthy();
+    expect(
+      await screen.findByText("Les 96 vérifications passent, dont les 12 essais de Marie"),
+    ).toBeTruthy();
     expect(screen.getByText("1 problème à corriger, 2 corrigés, 1 demande")).toBeTruthy();
     expect(screen.getByText("Mineur, corrigé après : Le bouton est un peu pâle")).toBeTruthy();
     expect(screen.getByText("Revues par l’équipe")).toBeTruthy();
@@ -272,5 +276,56 @@ describe("the acceptance report (KO-1009, boards FinRecettePVPasPret, FinRecette
     expect(screen.getByText("Écrites d’après la version signée")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Envoyer/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Voir les retours" })).toBeNull();
+  });
+});
+
+describe("the signed report (KO-1010, board FinRecetteSigne)", () => {
+  const SIGNED: ReportRead = {
+    ...READY,
+    campaign: { ...CAMPAIGN, state: "signed" },
+    conditions: [
+      READY.conditions[0] as ReportRead["conditions"][number],
+      { id: "blocking", met: true, ticket: "TK-115", state: "done", count: 0, toClassify: 0 },
+      READY.conditions[2] as ReportRead["conditions"][number],
+      READY.conditions[3] as ReportRead["conditions"][number],
+    ],
+    sent: null,
+    signature: {
+      decision: "accepted",
+      words: "",
+      at: "2027-03-03T15:00:00Z",
+      by: "Marie Lefèvre",
+    },
+  };
+
+  it("says when and how Marie signed, and opens Delivery", async () => {
+    shell.openApp.mockClear();
+    const { user, view } = open("/report", { "acceptance.report": async () => SIGNED });
+    expect(await screen.findByText("Signé le 3 mars")).toBeTruthy();
+    expect(screen.getByText("Signé par Marie Lefèvre le 3 mars, sans réserve")).toBeTruthy();
+    expect(screen.getByText("TK-115 corrigé")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reprendre le procès-verbal" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ouvrir Livraison" }));
+    expect(shell.openApp).toHaveBeenCalledWith("delivery");
+    await a11y(view.container);
+  });
+
+  it("names her reserves", async () => {
+    open("/report", {
+      "acceptance.report": async () => ({
+        ...SIGNED,
+        signature: {
+          decision: "reserves",
+          words: "Le bouton est pâle\nLe logo est flou",
+          at: "2027-03-03T15:00:00Z",
+          by: null,
+        },
+      }),
+    });
+    expect(
+      await screen.findByText(
+        "Signé par Marie Lefèvre le 3 mars, avec des réserves : Le bouton est pâle · Le logo est flou",
+      ),
+    ).toBeTruthy();
   });
 });

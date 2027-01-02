@@ -57,6 +57,15 @@ describe("defineSubscription", () => {
     ]);
   });
 
+  it("lets an optional subscription wait for a module not installed, never for an undeclared event (KO-1010)", () => {
+    const optional = defineSubscription({ ...notifyOwner, optional: true });
+    expect(manifestIssues([moduleOf("tickets", { subscriptions: [optional] })])).toEqual([]);
+    const idea = moduleOf("idea", { events: {} });
+    expect(manifestIssues([idea, moduleOf("tickets", { subscriptions: [optional] })])).toEqual([
+      "Subscription tickets.open-backlog listens to idea.published, which no installed module declares.",
+    ]);
+  });
+
   it("names subscriptions module.kebab-name, once each", () => {
     const idea = moduleOf("idea", { events: published });
     const bad = defineSubscription({ ...notifyOwner, id: "tickets.openBacklog" });

@@ -20606,10 +20606,27 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "acceptanceSigned",
+      "reason": "Built in sprint 10 (Acceptance): the acceptance report Marie signed (KO-1010).",
       "ticket": "KO-1010",
-      "tolerance": 0.01
+      "regions": [
+        {"name": "top bar, Koklo mark, breadcrumb, badge and the app", "x": 20, "y": 16, "width": 700, "height": 44, "status": "drift", "ticket": "KO-1012", "reason": "the badge's words after the signature (\"recette signée\", hers \"bientôt en ligne\") come with KO-1012, which owns the badges of the acceptance"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Recette: Campagne R-1, Vue d’ensemble and its six groups, Pour finir, Procès-verbal current (signé)", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared"},
+        {"name": "window title Procès-verbal", "x": 305, "y": 96, "width": 200, "height": 26, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "title Procès-verbal de recette and Signé le 3 mars", "x": 329, "y": 176, "width": 700, "height": 64, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "card Ce que Marie signe: its kicker and the product", "x": 329, "y": 258, "width": 880, "height": 90, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "card row Ce qui a été essayé", "x": 329, "y": 352, "width": 880, "height": 40, "status": "drift", "ticket": "KO-1009", "reason": "the row Ce qui a été essayé reads \"La version 0.1.0, sur la version de test…\": the board's \"du portail\" names the product in words no module holds (the product's name heads the card)"},
+        {"name": "card rows Résultat and Retours", "x": 329, "y": 393, "width": 880, "height": 80, "status": "compared", "shift": {"x": -20}, "tolerance": 0.02, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "card row Signature, signed by Marie without reserve", "x": 329, "y": 474, "width": 880, "height": 60, "status": "compared", "shift": {"x": -20}, "tolerance": 0.02, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the four conditions met, TK-115 fixed", "x": 329, "y": 551, "width": 880, "height": 164, "status": "compared", "shift": {"x": -20}, "tolerance": 0.02, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "footnote naming the commit", "x": 329, "y": 730, "width": 720, "height": 44, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Ouvrir Livraison", "x": 1062, "y": 730, "width": 150, "height": 44, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"}
+      ]
     },
     "FinRecetteSombre": {
       "title": "Recette · sombre",
@@ -20788,10 +20805,24 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "client-trials-done",
+      "reason": "Built in sprint 10 (Acceptance): her trials all played, the report to sign (KO-1010).",
       "ticket": "KO-1010",
-      "tolerance": 0.01
+      "regions": [
+        {"name": "top bar, Koklo mark and project", "x": 20, "y": 16, "width": 195, "height": 44, "status": "compared"},
+        {"name": "top bar, badge and crumb", "x": 226, "y": 16, "width": 360, "height": 44, "status": "drift", "ticket": "KO-1012", "reason": "the badge's words after the signature (\"recette signée\", hers \"bientôt en ligne\") come with KO-1012, which owns the badges of the acceptance"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Vos essais: Vue d’ensemble and the groups with their trials played", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window trail and lights", "x": 288, "y": 76, "width": 1132, "height": 66, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 528, "y": 812, "width": 384, "height": 72, "status": "drift", "ticket": "KO-306", "reason": "the open-book glyph of Votre projet differs and the tiles after the separator sit about 1px right of the board; the dock is the shared one, not changed here"},
+        {"name": "title Vos essais, until when and the trials done", "x": 325, "y": 176, "width": 560, "height": 66, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Tous vos essais sont faits and Signer le procès-verbal", "x": 329, "y": 257, "width": 881, "height": 68, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "the test version and Ouvrir", "x": 329, "y": 341, "width": 881, "height": 70, "status": "compared", "shift": {"x": -20}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"},
+        {"name": "Ce que fera votre site and the groups, all done", "x": 329, "y": 424, "width": 881, "height": 330, "status": "drift", "ticket": "KO-1300", "reason": "the shared Table draws its head on the chip's tone where the boards' engine tables use the sunken one, and its rows' lines and words land a pixel from the board's (the one-window rule's shift applied); the columns, the words and the states are the board's. KO-1300 lines the table up"},
+        {"name": "range 1–6 sur 6", "x": 329, "y": 760, "width": 120, "height": 20, "status": "drift", "ticket": "KO-1300", "reason": "the range sits a few pixels off the board's under the table (the one-window rule's shift applied); KO-1300 lines it up with the table"}
+      ]
     },
     "FinMariePVSigner": {
       "title": "Marie · signer le procès-verbal",
@@ -20800,10 +20831,20 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "client-report-sign",
+      "reason": "Built in sprint 10 (Acceptance): her dialog to sign the acceptance report (KO-1010).",
       "ticket": "KO-1010",
-      "tolerance": 0.01
+      "regions": [
+        {"name": "the overview behind the dialog, dimmed", "x": 0, "y": 0, "width": 1440, "height": 230, "status": "drift", "ticket": "KO-1010", "reason": "the page behind her dialog is the overview of board FinMarieEssaisFaits, dimmed: compared on that board"},
+        {"name": "dialog title and the product", "x": 450, "y": 250, "width": 320, "height": 52, "status": "compared"},
+        {"name": "dialog, Vos essais, Ce qui a été corrigé, Pour la suite", "x": 452, "y": 310, "width": 536, "height": 160, "status": "compared", "tolerance": 0.02},
+        {"name": "dialog, Votre décision and the words of its three choices", "x": 452, "y": 478, "width": 400, "height": 22, "status": "compared"},
+        {"name": "dialog, the three choices' words", "x": 484, "y": 506, "width": 368, "height": 94, "status": "compared", "tolerance": 0.02},
+        {"name": "dialog, the three choices' radio buttons", "x": 452, "y": 506, "width": 32, "height": 94, "status": "drift", "ticket": "KO-1010", "reason": "her three choices are the browser's own radio buttons (keyboard and screen readers get them for free): their ring is drawn a shade lighter and thinner than the board's"},
+        {"name": "dialog, Pas encore and Signer", "x": 760, "y": 604, "width": 230, "height": 50, "status": "compared"}
+      ]
     },
     "FinMariePVSigne": {
       "title": "Marie · procès-verbal signé",
@@ -20812,10 +20853,23 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Acceptance app is not built yet",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "client-report-signed",
+      "reason": "Built in sprint 10 (Acceptance): her thanks once she signed (KO-1010).",
       "ticket": "KO-1010",
-      "tolerance": 0.01
+      "regions": [
+        {"name": "top bar, Koklo mark and project", "x": 20, "y": 16, "width": 195, "height": 44, "status": "compared"},
+        {"name": "top bar, badge and crumb", "x": 226, "y": 16, "width": 360, "height": 44, "status": "drift", "ticket": "KO-1012", "reason": "the badge's words after the signature (\"recette signée\", hers \"bientôt en ligne\") come with KO-1012, which owns the badges of the acceptance"},
+        {"name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared"},
+        {"name": "left bar, Vos essais: Vue d’ensemble and the groups with their trials played", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "window trail Vos essais › Procès-verbal and lights", "x": 288, "y": 76, "width": 1132, "height": 66, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"},
+        {"name": "dock", "x": 528, "y": 812, "width": 384, "height": 72, "status": "drift", "ticket": "KO-306", "reason": "the open-book glyph of Votre projet differs and the tiles after the separator sit about 1px right of the board; the dock is the shared one, not changed here"},
+        {"name": "the seal", "x": 820, "y": 208, "width": 68, "height": 68, "status": "compared", "shift": {"x": -10}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the page centred in the window stands a few pixels from the board's"},
+        {"name": "Merci Marie, votre site peut être mis en ligne", "x": 540, "y": 288, "width": 630, "height": 44, "status": "compared", "shift": {"x": -10}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the page centred in the window stands a few pixels from the board's"},
+        {"name": "where the team puts it online", "x": 560, "y": 344, "width": 590, "height": 56, "status": "drift", "ticket": "sprint 11 (Delivery)", "reason": "the board's \"le 4 mars\" is the day Delivery puts the site online: it comes with Delivery (sprint 11); until then the line names the address without a date"},
+        {"name": "Retour au bureau", "x": 772, "y": 410, "width": 164, "height": 48, "status": "compared", "shift": {"x": -10}, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the page centred in the window stands a few pixels from the board's"}
+      ]
     },
     "FinMarieEssaisSombre": {
       "title": "Marie · vos essais, sombre",

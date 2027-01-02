@@ -12,6 +12,7 @@ import {
   acceptanceScenarios,
   acceptanceTrials,
 } from "../db/tables.ts";
+import { type EnvironmentFact, productionOf } from "../domain/proposal.ts";
 import {
   type Condition,
   isTrialPlayed,
@@ -35,6 +36,33 @@ async function projectName(ctx: OperationContext, projectId: string): Promise<st
   }
 }
 
+/** Where the version goes live, from the Technical deliverable's environments; null without one. */
+async function productionAddress(ctx: OperationContext, projectId: string, version: string) {
+  try {
+    const listed = await ctx.call<{ items: EnvironmentFact[] }>("technical.items", {
+      projectId,
+      section: "environments",
+      version,
+    });
+    return productionOf(listed.items);
+  } catch {
+    return null;
+  }
+}
+
+/** The project's Owners, who get a copy of the signed report (KO-1010); none for who may not read the people. */
+export async function ownersOf(ctx: OperationContext, projectId: string): Promise<string[]> {
+  try {
+    const { agency } = await ctx.call<{ agency: { id: string; role: string }[] }>(
+      "projects.people",
+      { projectId },
+    );
+    return agency.filter((person) => person.role === "owner").map((person) => person.id);
+  } catch {
+    return [];
+  }
+}
+
 /** The client who signs: her full name and her company, for the agency that may read the project's people. */
 async function signerOf(ctx: OperationContext, projectId: string) {
   try {
@@ -48,13 +76,22 @@ async function signerOf(ctx: OperationContext, projectId: string) {
   }
 }
 
+/** The one version every change request was planned in (`0.2.0`); null when none, several, or Later. */
+function changesIn(returns: readonly { class: string; plannedIn?: string | null }[]) {
+  const places = new Set(
+    returns.filter((row) => row.class === "change").map((row) => row.plannedIn ?? null),
+  );
+  const [only] = [...places];
+  return places.size === 1 && only && only !== "later" ? only : null;
+}
+
 /** The campaign's report as it stands now: its content, the four conditions and whether it is ready. */
 export async function reportFacts(
   ctx: OperationContext,
   campaign: Campaign,
 ): Promise<{ content: ReportContent; conditions: Condition[]; ready: boolean }> {
   const where = { campaignId: campaign.id };
-  const [scenarios, trials, returns, [notes], project, signer] = await Promise.all([
+  const [scenarios, trials, returns, [notes], project, signer, production] = await Promise.all([
     ctx.db.select(acceptanceScenarios, { where }),
     ctx.db.select(acceptanceTrials, { where }),
     ctx.db.select(acceptanceReturns, {
@@ -64,6 +101,7 @@ export async function reportFacts(
     ctx.db.select(acceptanceReleaseNotes, { where, limit: 1 }),
     projectName(ctx, campaign.projectId),
     signerOf(ctx, campaign.projectId),
+    productionAddress(ctx, campaign.projectId, campaign.version),
   ]);
   const blocking = returns.filter((row) => row.class === "blocking" && row.closedAt == null);
   const tickets = await defectsOf(ctx, campaign.projectId, campaign.version, blocking);
@@ -95,6 +133,7 @@ export async function reportFacts(
       toFix: returns.filter((row) => isDefect(row) && row.closedAt == null).length,
       fixed: returns.filter((row) => isDefect(row) && row.closedAt != null).length,
       changes: returns.filter((row) => row.class === "change").length,
+      changesIn: changesIn(returns),
     },
     fixed: returns.filter((row) => isDefect(row) && row.closedAt != null).map((row) => row.title),
     minor: returns
@@ -109,6 +148,7 @@ export async function reportFacts(
     },
     signer,
     commit: campaign.commit,
+    production,
   };
   return { content, conditions, ready };
 }
