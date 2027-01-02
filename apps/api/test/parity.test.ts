@@ -388,10 +388,15 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "tickets_report",
       "tickets_endSession",
       "tickets_session",
+      // Its pull request and its checks (KO-907); no tool merges one.
+      "tickets_pullRequest",
+      "tickets_linkPullRequest",
+      "tickets_reportTests",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
     }
+    expect(inventory.operations.filter((id) => /^tickets\..*merge/i.test(id))).toEqual([]);
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design"],

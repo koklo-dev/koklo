@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import {
   coreActivity,
   coreRoleGrants,
@@ -551,5 +552,181 @@ describe("an agent's session on a ticket over Postgres (KO-906, KO-1285)", () =>
       "tickets.create",
     ]);
     expect((await instance("tickets/session")("marie", { ticket: "TK-101" })).status).toBe(403);
+  });
+});
+
+const WEBHOOK_SECRET = "webhook-secret-for-tests";
+
+/** GitHub calling `/webhooks/github`, signed with the App's secret (KO-907). */
+async function github(event: string, payload: Json) {
+  const h = harness(db, {
+    as: (request) => people[request.headers.get("x-test-user") ?? ""],
+    previewModules: ["framing", "versions", "design", "tickets"],
+    modules: loadModules(installedModules, [
+      "idea",
+      "framing",
+      "functional",
+      "review",
+      "versions",
+      "design",
+      "team",
+      "tickets",
+    ]),
+    messages: [versionsMessages, ticketsMessages],
+    webhookSecret: WEBHOOK_SECRET,
+  });
+  const body = JSON.stringify(payload);
+  const signature = `sha256=${createHmac("sha256", WEBHOOK_SECRET).update(body).digest("hex")}`;
+  const response = await h.app.request(`${PUBLIC_URL}/webhooks/github`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-github-event": event,
+      "x-github-delivery": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "x-hub-signature-256": signature,
+    },
+    body,
+  });
+  return response.status;
+}
+
+const HEAD_SHA = "b".repeat(40);
+const REPOSITORY = {
+  id: 9001,
+  full_name: "atelier/portail",
+  name: "portail",
+  owner: { login: "atelier" },
+};
+
+function pullRequestPayload(action: string, pull: Json = {}) {
+  return {
+    action,
+    number: 42,
+    pull_request: {
+      number: 42,
+      state: "open",
+      merged: false,
+      title: "Accueil (TK-101)",
+      body: "secret body",
+      user: { login: "moussa-k", type: "User" },
+      head: { ref: "tk-101-accueil", sha: HEAD_SHA },
+      base: { ref: "develop" },
+      ...pull,
+    },
+    repository: REPOSITORY,
+    installation: { id: 4242 },
+  };
+}
+
+describe("a ticket's pull request and its checks over Postgres (KO-907)", () => {
+  it("GitHub opens #42 on tk-101: À relire with its checks; reviews, tests and the merge follow, never a merge by Koklo", async () => {
+    await validatedScreens();
+    await sign();
+    await instance("tickets/proposeBreakdown")("awa");
+    await instance("tickets/create")("moussa");
+    const agent = await agentOf("moussa", "Claude Code sur le MacBook de Moussa");
+    await agent("tickets_take", { projectId, ticket: "TK-101" });
+
+    expect(await github("pull_request", pullRequestPayload("opened"))).toBe(204);
+    const page = await instance("tickets/ticket")("lea", { ticket: "TK-101" });
+    expect(page.json.ticket.state).toBe("in_review");
+    const tags101 = page.json.features.map((feature: Json) => feature.scenario as string);
+    const read = await instance("tickets/pullRequest")("lea", { ticket: "TK-101" });
+    expect(read.status).toBe(200);
+    expect(read.json.pullRequest).toMatchObject({
+      repository: "atelier/portail",
+      number: 42,
+      headBranch: "tk-101-accueil",
+      base: "develop",
+      state: "open",
+      openedBy: { kind: "agent", name: "Moussa Keita", login: "moussa-k" },
+      url: "https://github.com/atelier/portail/pull/42",
+    });
+    expect(read.json.pullRequest.checks.map((check: Json) => [check.id, check.state])).toEqual([
+      ["tests", "pending"],
+      // TK-101 carries the features its screen serves: pending for their scenarios, passed without any.
+      ["scenarios", tags101.length > 0 ? "pending" : "passed"],
+      ["screen", "pending"],
+      ["version", expect.stringMatching(/^(passed|pending)$/)],
+      ["review", "pending"],
+    ]);
+    // The open session says it, in GitHub's name.
+    const session = await instance("tickets/session")("lea", { ticket: "TK-101" });
+    expect(session.json.session.steps.at(-1)).toMatchObject({
+      source: "github",
+      text: "A ouvert la pull request #42 et demandé une relecture",
+    });
+    const sprints = await instance("tickets/sprints")("lea");
+    expect(sprints.json.waiting[0]).toMatchObject({ key: "TK-101", reason: { kind: "review" } });
+
+    // An app's approval does not count; Awa's does.
+    const review = (login: string, type: string) => ({
+      ...pullRequestPayload("submitted"),
+      review: { state: "APPROVED", user: { login, type }, commit_id: HEAD_SHA },
+    });
+    await github("pull_request_review", review("ci-bot[bot]", "Bot"));
+    const pending = await instance("tickets/pullRequest")("lea", { ticket: "TK-101" });
+    expect(pending.json.pullRequest.checks[4]).toMatchObject({
+      state: "pending",
+      detail: "Awa, sur GitHub",
+    });
+    await github("pull_request_review", review("awa-d", "User"));
+
+    // The CI reports 48 tests, 9 tagged with the ticket's scenarios.
+    const tests = Array.from({ length: 48 }, (_, index) => ({
+      name:
+        index < 9 && tags101.length > 0
+          ? `${tags101[index % tags101.length]} criterion ${index}`
+          : `unit ${index}`,
+      outcome: "passed",
+    }));
+    const reported = await agent("tickets_reportTests", { projectId, ticket: "TK-101", tests });
+    expect(reported).toMatchObject({ error: false, json: { tests: { passed: 48, total: 48 } } });
+    const passed = await instance("tickets/pullRequest")("lea", { ticket: "TK-101" });
+    expect(passed.json.pullRequest.checks.slice(0, 2)).toEqual([
+      { id: "tests", state: "passed", detail: "48 sur 48 passent" },
+      expect.objectContaining({ id: "scenarios", state: "passed" }),
+    ]);
+    expect(passed.json.pullRequest.checks[4]).toMatchObject({
+      state: "passed",
+      detail: "Approuvée par awa-d sur GitHub",
+    });
+
+    // A person merges on GitHub: TK-101 is Terminé and its sprint counts one more done.
+    const before = (await instance("tickets/sprint")("lea", { sprint: 1 })).json.sprint
+      .done as number;
+    await github("pull_request", pullRequestPayload("closed", { state: "closed", merged: true }));
+    const done = await instance("tickets/ticket")("lea", { ticket: "TK-101" });
+    expect(done.json.ticket.state).toBe("done");
+    expect((await instance("tickets/sprint")("lea", { sprint: 1 })).json.sprint.done).toBe(
+      before + 1,
+    );
+
+    // A Designer reads it, a client does not; a person or an agent links a pull request, never merges one.
+    expect((await instance("tickets/pullRequest")("marie", { ticket: "TK-101" })).status).toBe(403);
+    const designer = await agentOf("lea", "Cursor de Léa");
+    expect(
+      (
+        await designer("tickets_linkPullRequest", {
+          projectId,
+          ticket: "TK-102",
+          repository: "atelier/portail",
+          number: 43,
+          headBranch: "tk-102-x",
+          base: "develop",
+        })
+      ).error,
+    ).toBe(true);
+    const linked = await agent("tickets_linkPullRequest", {
+      projectId,
+      ticket: "TK-102",
+      repository: "atelier/portail",
+      number: 43,
+      headBranch: "tk-102-x",
+      base: "develop",
+    });
+    expect(linked).toMatchObject({ error: false, json: { key: "TK-102", state: "open" } });
+    expect(await github("pull_request", { action: "opened" })).toBe(204);
+    expect(await github("ping", { zen: "hi" })).toBe(204);
   });
 });
