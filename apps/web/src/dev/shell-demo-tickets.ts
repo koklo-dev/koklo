@@ -7,7 +7,8 @@ import type { ModuleHost } from "@koklo/shell";
  * and 2 agents at work (board FinTickets, `tickets.sprints` and `tickets.search`, KO-903); `&tickets=sprint` on sprint
  * 2's board (boards FinTicketsSprint, FinTicketsListe and FinTicketsSombre, `tickets.sprint`, KO-904); `&tickets=ticket` on
  * TK-110's page (board FinTicketsTicket, `tickets.ticket` and `tickets.history`, KO-905; its `Session` tab, board
- * FinTicketsSession, `tickets.session`, KO-906); `&tickets=none` before any
+ * FinTicketsSession, `tickets.session`, KO-906; its `Pull request` tab, board FinTicketsPR, `tickets.pullRequest`, KO-907);
+ * `&tickets=none` before any
  * version is signed; `loading` never answers; `failed` cannot read. The signed version's card in Versions
  * (`?versions=signed`, board FinVersionsSignee) reads the same, so it offers `Générer les tickets`.
  */
@@ -355,6 +356,36 @@ const SESSION = {
   },
 };
 
+/**
+ * `tickets.pullRequest` of TK-110 (board FinTicketsPR): #42 opened by Moussa's agent at 10:42, four checks as the board
+ * draws them; the screen's waits for KO-908's push, so it reads `Pas encore d’écran construit.`.
+ */
+const PULL_REQUEST = {
+  key: "TK-110",
+  conventions: { branch: "tk-110-payer-l-acompte", titleSuffix: "(TK-110)" },
+  pullRequest: {
+    repository: "atelier-lumiere/portail-reservation",
+    number: 42,
+    title: "Payer l’acompte (TK-110)",
+    url: "https://github.com/atelier-lumiere/portail-reservation/pull/42",
+    headBranch: "tk-110-acompte",
+    base: "develop",
+    state: "open",
+    openedAt: "2027-02-19T10:42:00.000Z",
+    mergedAt: null,
+    openedBy: { kind: "agent", name: "Moussa Keita", login: "moussa-keita" },
+    checks: [
+      ["tests", "passed", "48 sur 48 passent"],
+      ["scenarios", "passed", "9 sur 9 : @TS-016, @TS-017, @TS-011"],
+      ["screen", "pending", "Pas encore d’écran construit."],
+      ["version", "passed", "Le ticket fait partie de spec-v0.1.0"],
+      ["review", "pending", "Awa ou Karim, sur GitHub"],
+    ].map(([id, state, detail]) => ({ id, state, detail })),
+    blocking: false,
+    checkedAt: "2027-02-19T10:58:00.000Z",
+  },
+};
+
 export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost {
   const answer = <Output>(operation: string, input: unknown, next: ModuleHost["call"]) => {
     if (!operation.startsWith("tickets.")) return next<Output>(operation, input);
@@ -368,6 +399,7 @@ export function withDemoTickets(host: ModuleHost, demo: TicketsDemo): ModuleHost
     if (operation === "tickets.ticket") return Promise.resolve(ticketOf() as Output);
     if (operation === "tickets.history") return Promise.resolve(HISTORY as Output);
     if (operation === "tickets.session") return Promise.resolve(SESSION as Output);
+    if (operation === "tickets.pullRequest") return Promise.resolve(PULL_REQUEST as Output);
     // Creating or moving the tickets is not played in the demo: the board's state stays as it is.
     return Promise.reject(new Error("The demo changes no tickets."));
   };
