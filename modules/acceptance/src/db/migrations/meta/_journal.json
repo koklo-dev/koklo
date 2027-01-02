@@ -43,6 +43,13 @@
       "when": 1798906147469,
       "tag": "0005_release-notes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798908263264,
+      "tag": "0006_acceptance-reports",
+      "breakpoints": true
     }
   ]
 }

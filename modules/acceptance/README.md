@@ -9,7 +9,7 @@ The Acceptance app ("Recette · Essayer la version avant la mise en ligne", gree
 the desktop follows when it is being built or in acceptance, else the lowest version in acceptance or construction,
 else the lowest signed one. Its sidebar holds `Campagne R-1` with `Vue d’ensemble` and one line per group of the signed
 version with its checks passed out of all (`39 sur 40`), then `Pour finir`: `Retours` with those open, `Notes de
-version`, `Procès-verbal` with `pas prêt`, `prêt` or `signé` (boards `FinRecette`, `FinRecettePret`). Before a campaign
+version`, `Procès-verbal` with `pas prêt`, `prêt`, `envoyé` or `signé` (boards `FinRecette`, `FinRecettePret`). Before a campaign
 exists it holds only `Campagne proposée`. The window opens on the campaign once one is open, else on the proposal; while
 a ticket of the version is still open it says `La recette commence quand la version est construite.` and opens the
 Tickets; before any version is signed it opens Versions. It opens from the dock, from Koklo, from search ⌘K and from a
@@ -46,7 +46,7 @@ is the CI's. The returns live in `acceptance_returns` (origin `trial`, `scenario
 
 The pages (KO-1004). The overview (`/campaign`, boards `FinRecette`, `FinRecettePret`) says what is left before the
 report (the client's trials to play and the blocking defects open, with `Voir les retours`; once every check passed and
-nothing blocks, `Envoyer le procès-verbal à Marie`: both wait for KO-1007 and KO-1009), the checks passed out of all
+nothing blocks, `Envoyer le procès-verbal à Marie`, which opens the report), the checks passed out of all
 (`90 vérifications passées sur 96 · 1 échoue · 5 à jouer`, a check being a scenario or a trial) with their bar, and
 `Parcours`, one row per group with its checks, who plays them and its state. `acceptance.overview` gives it all in its
 one read (totals, trials to play, blocking defects, the client's first name). A group (`/group/<id>`,
@@ -93,6 +93,14 @@ requests planned from her returns and the next version's new features. `Modifier
 (`Réécrire avec Koklo`, `rewrite`), and a new campaign of the version starts from the team's words. They live in
 `acceptance_release_notes` and freeze once the report is sent; `acceptance.clientNotes` (`acceptance.clientRead`) gives
 them to the client from then on, for Delivery's "Votre site".
+
+The report (KO-1009). `/report` (board `FinRecettePVPasPret`) shows what the client signs (the product and version,
+what was tried, the checks passed, the returns with the minor defects left, who signs) and the four conditions with
+their value, read by `acceptance.report`: her trials all played, no blocking defect open nor any return to classify,
+every scenario passed, the release notes written (`reportReadiness`). Once ready, `acceptance.sendReport`
+(irreversible) stores the content with its fingerprint in `acceptance_reports`, freezes the campaign on its commit
+(`sent`) and tells her (bell, email, and her desktop's card); `acceptance.withdrawReport` takes it back before she
+signs, and the campaign follows the commits again, taking the latest run at once.
 
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the

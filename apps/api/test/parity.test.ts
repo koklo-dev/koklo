@@ -487,6 +487,16 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       expect(inventory.agentTools).toContain(tool);
     }
     expect(inventory.rpcRoutes).toContain("/rpc/acceptance/editNotes");
+    // KO-1009: the report, sending it to the client (irreversible: over MCP it waits for its person) and withdrawing it.
+    for (const tool of [
+      "acceptance_report",
+      "acceptance_sendReport",
+      "acceptance_withdrawReport",
+    ]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
+    expect(inventory.rpcRoutes).toContain("/rpc/acceptance/sendReport");
     const without = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets"],

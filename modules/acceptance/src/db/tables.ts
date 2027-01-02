@@ -2,6 +2,7 @@ import { date, defineTable, integer, json, person, text, timestamp, uuid } from 
 import { CAMPAIGN_STATES } from "../domain/campaign.ts";
 import { NOTES_AUTHORS, type NoteLine } from "../domain/notes.ts";
 import { TRIAL_AUTHORS } from "../domain/proposal.ts";
+import type { ReportContent } from "../domain/report.ts";
 import type { TagCounts } from "../domain/results.ts";
 
 /**
@@ -266,5 +267,39 @@ export const acceptanceReleaseNotes = defineTable(
   {
     indexes: [{ columns: ["organizationId", "campaignId"], unique: true }],
     checks: [{ column: "writtenBy", oneOf: NOTES_AUTHORS }],
+  },
+);
+
+/** The client's decision on the report (KO-1010): without reserve, with reserves, or not yet. */
+export const REPORT_DECISIONS = ["accepted", "reserves", "refused"] as const;
+
+/**
+ * The acceptance report of a campaign (KO-1009, sprint 10 decisions): the commit it was sent on, the content the client
+ * reads (what was tried, the result, the returns, the release notes) and its `fingerprint`, who sent it and when, and
+ * when it was withdrawn before she signed; then her decision (KO-1010), her reserves or her words, who signed and when.
+ * One row each time the report is sent: a withdrawn one stays, and so does a refused one.
+ */
+export const acceptanceReports = defineTable(
+  "acceptance_reports",
+  {
+    projectId: uuid(),
+    campaignId: uuid(),
+    /** The campaign's number when it was sent (`R-1`): a refusal opens the next one on the same campaign (KO-1010). */
+    number: integer(),
+    commit: text(),
+    content: json<ReportContent>(),
+    fingerprint: text(),
+    sentBy: person().optional(),
+    sentAt: timestamp(),
+    withdrawnAt: timestamp().optional(),
+    decision: text().optional(),
+    /** Her reserves (one per line) or, when she does not sign yet, her words. */
+    words: text().optional(),
+    signedBy: person().optional(),
+    signedAt: timestamp().optional(),
+  },
+  {
+    indexes: [{ columns: ["organizationId", "campaignId", "sentAt"] }],
+    checks: [{ column: "decision", oneOf: REPORT_DECISIONS }],
   },
 );

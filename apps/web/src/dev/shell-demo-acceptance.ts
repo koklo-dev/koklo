@@ -1,5 +1,6 @@
 import type { ModuleHost } from "@koklo/shell";
 import { notesOf } from "./shell-demo-acceptance-notes.ts";
+import { reportOf } from "./shell-demo-acceptance-report.ts";
 import {
   classificationOf,
   depositTrialOf,
@@ -18,7 +19,8 @@ import {
  * (FinRecetteScenarios); `&acceptance=trial` on Marie's trial E-07, her return and its class (FinRecetteAnomalie,
  * KO-1006); `&acceptance=returns` on the campaign's returns (FinRecetteRetours, KO-1007); `&acceptance=classify` on
  * Marie's trial E-05 reached from them, Koklo proposing a change request (FinRecetteClasser); `&acceptance=notes` on
- * the release notes Koklo wrote (FinRecetteNotes, KO-1008); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
+ * the release notes Koklo wrote (FinRecetteNotes, KO-1008); `&acceptance=report` on the report not ready yet
+ * (FinRecettePVPasPret, KO-1009); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
  * signed; `loading` never answers; `failed` cannot read.
  */
 export type AcceptanceDemo =
@@ -31,6 +33,7 @@ export type AcceptanceDemo =
   | "returns"
   | "classify"
   | "notes"
+  | "report"
   | "notbuilt"
   | "none"
   | "loading"
@@ -45,6 +48,7 @@ const DEMOS: readonly AcceptanceDemo[] = [
   "returns",
   "classify",
   "notes",
+  "report",
   "notbuilt",
   "none",
   "loading",
@@ -62,6 +66,7 @@ export function acceptanceDemoAt(demo: AcceptanceDemo): string | undefined {
   if (demo === "returns") return "/returns";
   if (demo === "classify") return "/trial/E-05?from=returns";
   if (demo === "notes") return "/notes";
+  if (demo === "report") return "/report";
   return undefined;
 }
 
@@ -293,7 +298,6 @@ function overviewOf(demo: AcceptanceDemo) {
     client: "Marie",
     run: { commit: "a3f9c21e5b7d", at: "2027-02-25T09:00:00.000Z", total: 120, passed: 119 },
     returns: ready ? { open: 0, blocking: 0 } : { open: 2, blocking: 1 },
-    // The report's readiness comes with KO-1009: the board's sidebar already says `prêt`.
     report: ready ? "ready" : "not_ready",
   };
 }
@@ -314,6 +318,7 @@ export function withDemoAcceptance(host: ModuleHost, demo: AcceptanceDemo): Modu
     }
     if (operation === "acceptance.returns") return Promise.resolve(returnsOf() as Output);
     if (operation === "acceptance.notes") return Promise.resolve(notesOf() as Output);
+    if (operation === "acceptance.report") return Promise.resolve(reportOf() as Output);
     const id = String((input as { return?: unknown }).return ?? "");
     if (operation === "acceptance.return") return Promise.resolve(returnOf(id) as Output);
     // Koklo's proposal is already there: asking again answers the same.

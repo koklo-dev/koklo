@@ -55,10 +55,20 @@ const LINE: CSSProperties = { ...LEAD, fontSize: 14, fontVariantNumeric: "tabula
 /**
  * What is left before the report (boards FinRecette, FinRecettePret): the client's trials to play and the blocking
  * defects open, with `Voir les retours`; once everything is played and nothing blocks, the button that sends the
- * report to the client. The returns' page (KO-1007) and the report (KO-1009) come later: until then both actions wait,
- * shown.
+ * report to the client: `Voir les retours` opens the returns (KO-1007), the button opens the report, where it is sent
+ * (KO-1009).
  */
-function LeftCard({ data, m }: { data: OverviewRead; m: Messages }) {
+function LeftCard({
+  data,
+  onReturns,
+  onReport,
+  m,
+}: {
+  data: OverviewRead;
+  onReturns(): void;
+  onReport(): void;
+  m: Messages;
+}) {
   const client = clientName(m, data.client);
   if (data.allPlayed) {
     return (
@@ -69,8 +79,9 @@ function LeftCard({ data, m }: { data: OverviewRead; m: Messages }) {
           </h2>
           <p style={BOX_LEAD}>{m["acceptance.overview.readyLead"]()}</p>
         </div>
-        {data.canManage ? (
-          <Button variant="primary" disabled>
+        {data.canManage && data.report === "ready" ? (
+          // A pixel under it keeps the button on whole pixels beside the card's two lines (53 px high).
+          <Button variant="primary" style={{ marginBlockEnd: 1 }} onClick={onReport}>
             {m["acceptance.overview.send"]({ client })}
           </Button>
         ) : null}
@@ -101,7 +112,7 @@ function LeftCard({ data, m }: { data: OverviewRead; m: Messages }) {
         </p>
       </div>
       {data.returns.open > 0 ? (
-        <Button disabled>{m["acceptance.overview.seeReturns"]()}</Button>
+        <Button onClick={onReturns}>{m["acceptance.overview.seeReturns"]()}</Button>
       ) : null}
     </section>
   );
@@ -250,11 +261,15 @@ export function CampaignPage({
   version,
   data,
   onGroup,
+  onReturns,
+  onReport,
   m,
 }: {
   version: string;
   data: OverviewRead;
   onGroup(id: string): void;
+  onReturns(): void;
+  onReport(): void;
   m: Messages;
 }) {
   const format = useFormat();
@@ -276,7 +291,7 @@ export function CampaignPage({
         </p>
         {data.canManage ? null : <p style={LEAD}>{m["acceptance.overview.readOnly"]()}</p>}
       </header>
-      <LeftCard data={data} m={m} />
+      <LeftCard data={data} onReturns={onReturns} onReport={onReport} m={m} />
       <ChecksLine data={data} m={m} />
       <Journeys data={data} campaign={campaign.key} onGroup={onGroup} m={m} />
     </div>

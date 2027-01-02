@@ -4,6 +4,7 @@ import {
   acceptanceCampaigns,
   acceptanceProposals,
   acceptanceReleaseNotes,
+  acceptanceReports,
   acceptanceReturns,
   acceptanceRuns,
   acceptanceScenarios,
@@ -18,6 +19,7 @@ import { readOverview } from "./src/operations/overview.ts";
 import { readFeature, readGroup } from "./src/operations/pages.ts";
 import { proposeCampaign } from "./src/operations/proposal.ts";
 import { readProposal } from "./src/operations/read-proposal.ts";
+import { readReport, sendReport, withdrawReport } from "./src/operations/report.ts";
 import { recordResult, reportRun } from "./src/operations/results.ts";
 import { sendReturn } from "./src/operations/returns.ts";
 import { addReturn, readReturn, readReturns } from "./src/operations/returns-list.ts";
@@ -63,6 +65,7 @@ export type { NotesRead } from "./src/operations/notes.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
 export type { FeatureRead, GroupRead } from "./src/operations/pages.ts";
 export type { ProposalRead } from "./src/operations/read-proposal.ts";
+export type { ReportRead } from "./src/operations/report.ts";
 export type {
   ClassificationRead,
   ReturnItemRead,
@@ -135,6 +138,9 @@ export const acceptance = defineModule({
     editNotes,
     readNotes,
     readClientNotes,
+    readReport,
+    sendReport,
+    withdrawReport,
   ],
   // A defect's ticket done closes its return and sends her trial back to replay (KO-1007).
   subscriptions: [closeFixedReturn],
@@ -152,6 +158,7 @@ export const acceptance = defineModule({
     acceptanceReturns,
     acceptanceAttachments,
     acceptanceReleaseNotes,
+    acceptanceReports,
   ],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
@@ -178,6 +185,8 @@ export const acceptance = defineModule({
         { path: "/return/$return", load: screen },
         // The release notes (KO-1008).
         { path: "/notes", load: screen },
+        // The acceptance report (KO-1009).
+        { path: "/report", load: screen },
       ],
       start: "/",
       // The campaign, its groups and what is left to finish are content the screen gives.
@@ -196,6 +205,12 @@ export const acceptance = defineModule({
         permission: "acceptance.clientRead",
         order: 30,
         stage: "acceptance",
+        // The desktop's "waiting for your opinion" card: the report sent for her signature (KO-1009).
+        attention: {
+          operation: "acceptance.trials",
+          permission: "acceptance.sign",
+          load: () => import("./src/ui/client/attention.ts"),
+        },
         waiting: {
           purpose: "acceptance.client.purpose",
           need: "acceptance.client.need",

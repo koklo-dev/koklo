@@ -731,7 +731,7 @@ characters too. No follow-up.
 
 ### KO-1009 · Prepare the acceptance report and send it to Marie when it is ready
 
-**Module** `acceptance` · **Size** M · **Status** To do · **Depends on** KO-1007, KO-1008
+**Module** `acceptance` · **Size** M · **Status** In review · **Depends on** KO-1007, KO-1008
 
 **Screens**: `FinRecettePVPasPret`, `FinRecettePret` (the send button).
 
@@ -774,6 +774,28 @@ characters too. No follow-up.
 **Data**: `acceptance_reports` (migration).
 
 **Out of scope**: her signature (KO-1010), a PDF of the report.
+
+**Built** (in review): `acceptance.report`, `acceptance.sendReport` (irreversible: over MCP it waits for its person's
+confirmation) and `acceptance.withdrawReport` on the three doors, migration `0006_acceptance-reports`
+(`acceptance_reports`: the campaign and its round `number`, the commit, the content she reads and its SHA-256
+`fingerprint` over a key-sorted JSON, sent by and at, `withdrawn_at`, and the columns of her decision that KO-1010
+fills; the sender is exported and erased with her). `reportReadiness` holds the four conditions in the domain; the page
+`/report` (FinRecettePVPasPret, the sidebar's `Procès-verbal` now opens it and reads `pas prêt`, `prêt`, `envoyé` or
+`signé`): `Ce que Marie signe` with the product and version, the four rows, the four conditions with a clock or a green
+check and their value, the footnote naming the commit, `Voir les retours` while not ready, `Envoyer le procès-verbal à
+Marie` once ready; sent, when it left and `Reprendre le procès-verbal`, with the newer commit the CI played since. On the
+overview, `Envoyer le procès-verbal à Marie` now opens the report and `Voir les retours` the returns
+(FinRecettePret's button is compared, no KO-1009 drift left). Sending freezes the campaign (`sent`), tells her in the
+bell (path `/` of `Vos essais`) and by email ("Votre procès-verbal est prêt à signer"), and puts "Votre procès-verbal est
+prêt à signer" on her desktop's card (an `attention` of her client view, read from `acceptance.trials`). `&acceptance=report`
+demos the board; FinRecettePVPasPret is compared and passes. Differences from the plan: a return nobody classified yet
+keeps the report not ready too (it may be a blocking defect: "1 retour à classer" on the second condition); the
+checks' condition counts the scenarios (the CI's and the team's), while the card's `Résultat` counts every check,
+trials included, as the board's "90 sur 96" and "84 sur 84" do. Withdrawing takes the latest run the CI reported
+meanwhile at once (the run's application moved to `takeRun`), rather than waiting for the next one. The row `Ce qui a été
+essayé` reads "La version 0.1.0, sur la version de test, du … au …": the board's "du portail" names the product in
+words no module holds (a drift on the board), and `Signature` is the KO-1050 drift the plan names. The overview computes
+readiness from what it already reads plus the notes' row, with no call to Tickets. No follow-up.
 
 ---
 

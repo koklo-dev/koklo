@@ -14,8 +14,8 @@ export const campaignKey = (number: number): string => `R-${number}`;
 export const PLAYERS = ["ci", "team", "client"] as const;
 export type Player = (typeof PLAYERS)[number];
 
-/** Where the acceptance report stands, as the sidebar says it (`pas prêt`, `prêt`, `signé`). */
-export const REPORT_STATES = ["not_ready", "ready", "signed"] as const;
+/** Where the acceptance report stands, as the sidebar says it (`pas prêt`, `prêt`, `envoyé`, `signé`). */
+export const REPORT_STATES = ["not_ready", "ready", "sent", "signed"] as const;
 export type ReportState = (typeof REPORT_STATES)[number];
 
 /** A version as `versions.list` gives it, as far as the app reads it. */
@@ -139,9 +139,14 @@ export function groupCounts(
   });
 }
 
-/** The report's state for the sidebar: signed once the client signed it; readiness itself comes with KO-1009. */
-export function reportStateOf(campaign: { readonly state: string } | null): ReportState {
-  return campaign?.state === "signed" ? "signed" : "not_ready";
+/** The report's state for the sidebar: signed once the client signed it, sent while it waits for her, else ready or not. */
+export function reportStateOf(
+  campaign: { readonly state: string } | null,
+  ready: boolean,
+): ReportState {
+  if (campaign?.state === "signed") return "signed";
+  if (campaign?.state === "sent") return "sent";
+  return campaign && ready ? "ready" : "not_ready";
 }
 
 /** A group's state in `Parcours`: `Passé` once every check passed, `Échec` while one fails, else `En cours`. */

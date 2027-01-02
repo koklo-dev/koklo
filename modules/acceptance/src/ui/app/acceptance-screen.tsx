@@ -17,6 +17,7 @@ import { FeaturePage } from "./feature.tsx";
 import { GroupPage } from "./group.tsx";
 import { NotesPage } from "./notes.tsx";
 import { ProposalPage } from "./proposal.tsx";
+import { ReportPage } from "./report.tsx";
 import { ReturnView } from "./return.tsx";
 import { ReturnsPage } from "./returns.tsx";
 import {
@@ -26,6 +27,7 @@ import {
   NOTES_ROUTE,
   type Page,
   PROPOSAL_ROUTE,
+  REPORT_ROUTE,
   RETURNS_ROUTE,
   returnRoute,
   trialFromReturnsRoute,
@@ -48,6 +50,7 @@ export {
   NOTES_ROUTE,
   type Page,
   PROPOSAL_ROUTE,
+  REPORT_ROUTE,
   RETURNS_ROUTE,
   trialRoute,
 } from "./routes.ts";
@@ -114,6 +117,7 @@ export function pageOf(path: string, data: OverviewRead): Page {
     }
     if (asked === RETURNS_ROUTE) return "returns";
     if (asked === NOTES_ROUTE) return "notes";
+    if (asked === REPORT_ROUTE) return "report";
     const found = /^\/return\/([0-9a-f-]{36})$/i.exec(asked)?.[1];
     if (found) return { return: found.toLowerCase() };
     if (asked === CAMPAIGN_ROUTE) return "campaign";
@@ -201,7 +205,9 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
                 ? [{ id: "returns", label: m["acceptance.trail.returns"]() }]
                 : page === "notes"
                   ? [{ id: "notes", label: m["acceptance.sidebar.notes"]() }]
-                  : []
+                  : page === "report"
+                    ? [{ id: "report", label: m["acceptance.sidebar.report"]() }]
+                    : []
       }
     />
   );
@@ -300,6 +306,8 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
           />
         ) : page === "notes" ? (
           <NotesPage version={version.number} m={m} />
+        ) : page === "report" ? (
+          <ReportPage client={state.data.client} onReturns={toReturns} m={m} />
         ) : feature ? (
           <FeaturePage
             key={feature}
@@ -315,6 +323,8 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
             version={version.number}
             data={state.data}
             onGroup={(id) => navigate(groupRoute(id))}
+            onReturns={toReturns}
+            onReport={() => navigate(REPORT_ROUTE)}
             m={m}
           />
         ) : (

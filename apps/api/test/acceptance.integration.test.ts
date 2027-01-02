@@ -283,3 +283,44 @@ describe("the campaign's pages over Postgres (KO-1004)", () => {
     expect(found.items.map((item: Json) => item.path)).toEqual(["/feature/F-002"]);
   });
 });
+
+describe("the acceptance report over Postgres (KO-1009)", () => {
+  it("is not ready before Marie played, then goes to her frozen on a3f9c21, and comes back when withdrawn", async () => {
+    const { ok, call } = instance();
+    await built(ok);
+    await ok("acceptance.proposeCampaign", { versionId: "0.1.0" });
+    await ok("acceptance.open", FORM);
+    const waiting = await ok("acceptance.report", {});
+    expect(waiting).toMatchObject({
+      ready: false,
+      content: { project: "Portail", commit: "a3f9c21" },
+    });
+    const refused = await call("acceptance.sendReport", {});
+    expect(refused.status).toBe(400);
+    await ok("acceptance.reportRun", {
+      repository: "atelier/portail",
+      commit: "a3f9c21",
+      tests: [{ name: "all of it @TS-001 @TS-002", outcome: "passed" }],
+    });
+    await ok("acceptance.markWorks", { trial: "E-01" }, "marie");
+    await ok("acceptance.writeNotes", {});
+    expect((await ok("acceptance.overview", {})).report).toBe("ready");
+    expect((await call("acceptance.sendReport", {}, "lea")).status).toBe(403);
+    const sent = await ok("acceptance.sendReport", {});
+    expect(sent).toMatchObject({ campaign: "R-1", commit: "a3f9c21", notified: 1 });
+    expect(sent.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    const told = await db
+      .select()
+      .from(coreNotifications)
+      .where(eq(coreNotifications.userId, "marie"));
+    expect(told.map((row) => row.messageKey)).toContain("acceptance.notice.reportReady");
+    expect((await ok("acceptance.trials", {}, "marie")).campaign.state).toBe("sent");
+    expect((await call("acceptance.markWorks", { trial: "E-01" }, "marie")).status).toBe(409);
+    expect((await call("acceptance.sendReport", {})).status).toBe(409);
+    expect(await ok("acceptance.withdrawReport", {})).toEqual({
+      campaign: "R-1",
+      commit: "a3f9c21",
+    });
+    expect((await ok("acceptance.overview", {})).campaign.state).toBe("open");
+  });
+});
