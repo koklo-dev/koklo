@@ -10,3 +10,6 @@ export const MAIL_LOG = fileURLToPath(new URL("./mail.log", import.meta.url));
  * pixel by pixel with the boards (see README.md); CI keeps them as an artifact.
  */
 export const SHOTS_DIR = fileURLToPath(new URL("../journey-screenshots/", import.meta.url));
+
+/** The secret GitHub signs its webhooks with in the tickets journey (`playwright.tickets.config.ts`, KO-913). */
+export const WEBHOOK_SECRET = "journey-webhook-secret";

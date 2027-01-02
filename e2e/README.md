@@ -204,11 +204,44 @@ pnpm --filter @koklo/e2e exec playwright test -c playwright.mockups.config.ts
 
 It runs with the default rate limits (KO-1280): the windows share their reads, and Awa goes back to her desktop by
 closing its windows rather than loading the page again, except before each Review. It prints how many calls each person
-made, and the most in one minute (Awa: 267, of the 300 she is allowed). `test:journey` runs it seventh, and fails if any of the seven journeys does. Its screenshots are
-in `e2e/journey-screenshots/deliverables/`. Its boards are `FinDonnees*`, `FinTechnique*` and `FinMarie{Donnees,Technique}`.
+made, and the most in one minute (Awa: 267, of the 300 she is allowed). `test:journey` runs it seventh. Its screenshots
+are in `e2e/journey-screenshots/deliverables/`. Its boards are `FinDonnees*`, `FinTechnique*` and
+`FinMarie{Donnees,Technique}`.
 
 ```sh
 pnpm --filter @koklo/e2e exec playwright test -c playwright.deliverables.config.ts
+```
+
+### The tickets-and-agents journey of sprint 9 (KO-913)
+
+`journey/tickets.spec.ts` runs on the same stack with the preview modules `framing`, `functional`, `review`, `versions`,
+`design`, `mockups`, `tickets` and `agents`, and the GitHub App's webhook secret (`playwright.tickets.config.ts`), in
+French:
+
+1. As the mockups journey does in short: the Functional spec accepted and frozen, the charte validated by Marie, the list
+   of screens validated, the fourteen screens drawn, sent and validated over `/rpc`, the Design frozen; Marie validates
+   the six groups and signs v0.1.0.
+2. Awa presses "Générer les tickets" on the signed card: Koklo proposes the tickets in two sprints, she creates them and
+   the window shows the sprints.
+3. Awa invites Moussa as a developer; he arrives. His agent runs `koklo mcp` (the device grant): Moussa opens the address
+   it prints, reads the consent in the Agents window and presses "Autoriser"; the agent keeps its token, never shown.
+4. The agent (JSON-RPC over `/mcp`, as Claude Code speaks it) lists its tools (no `framing_freeze`), takes the first
+   ticket of sprint 2 with a screen and features, reads its brief and reports its branch and tests.
+5. GitHub's signed webhook opens its pull request #42 on the brief's branch: the ticket is "À relire" and its session says
+   so. `koklo tickets screen push` (run from `e2e/`, which holds Playwright) measures a built page served by the test, its
+   button 6 px lower: it exits 2, the pull request tab says a check blocks, Awa opens the comparison and asks the fix,
+   which the agent reads in its brief. Pushed again 1 px off, the check passes.
+6. A person approves and merges on GitHub: the ticket is "Terminé". The agent calling `framing_freeze` is refused
+   (`kit.error.humanOnly`); Awa pauses it from the organization's Agents app and its next call is refused.
+7. The other tickets carrying the ticket's first feature are moved to done; Marie opens "Avancement" and reads a feature
+   ready.
+
+It runs with the default rate limits (KO-1280, KO-1282); Moussa closes the connect page once connected, as it asks every
+2 seconds (KO-1293). `test:journey` runs it eighth, and fails if any of the eight journeys does. Its screenshots are in
+`e2e/journey-screenshots/tickets/`. Its boards are `FinTickets*`, `FinAgents*` and `FinMarieAvancement*`.
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test -c playwright.tickets.config.ts
 ```
 
 ### Screenshots of the journey and the boards
