@@ -905,22 +905,26 @@ describe("what the window offers to freeze (KO-1306)", () => {
   });
 });
 
+/** What the test drawing shows and its buttons (not the module's words: the test's own). */
+const MOVES = { select: "select", yaml: "yaml", domain: "domain", close: "close", drawn: "drawn" };
+
 /** A drawing that says where it is and moves within its section (boards DaDonnees, DaDonneesDomaine). */
 function Drawing({ place, go, actions }: DeliverableKindProps) {
+  const where = `group ${place.group ?? "none"} · item ${place.item ?? "none"} · ${place.yaml ? "yaml" : "sheet"}`;
   return (
     <div>
-      <p>{`group ${place.group ?? "none"} · item ${place.item ?? "none"} · ${place.yaml ? "yaml" : "sheet"}`}</p>
+      <p>{where}</p>
       <button type="button" onClick={() => go({ item: "rendez_vous" })}>
-        select
+        {MOVES.select}
       </button>
       <button type="button" onClick={() => go({ yaml: true }, { replace: true })}>
-        yaml
+        {MOVES.yaml}
       </button>
       <button type="button" onClick={() => go({ group: "reservations", item: null })}>
-        domain
+        {MOVES.domain}
       </button>
       <button type="button" onClick={() => go({ item: null })}>
-        close
+        {MOVES.close}
       </button>
       <div data-testid="actions">{actions}</div>
     </div>
@@ -929,7 +933,8 @@ function Drawing({ place, go, actions }: DeliverableKindProps) {
 
 /** An item's page the module draws itself (a decision, a flow). */
 function Drawn({ item }: DeliverableItemPageProps) {
-  return <h2>{`drawn ${item.item.id}`}</h2>;
+  const title = `${MOVES.drawn} ${item.item.id}`;
+  return <h2>{title}</h2>;
 }
 
 const drawnView = defineDeliverableView({

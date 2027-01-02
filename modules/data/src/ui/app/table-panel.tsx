@@ -14,8 +14,8 @@ export interface SheetRelation {
 }
 
 /**
- * The relations of a table, those it holds then those that cite it, each in a sentence (board DaDonneesTable): `Plusieurs
- * rendez_vous pour un clientes`, `Un acomptes pour un rendez_vous`. Pure.
+ * The relations of a table, those it holds then those that cite it, each in a sentence of the module's messages (board
+ * DaDonneesTable), such as many rendez_vous for one clientes. Pure.
  */
 export function relationsOf(
   t: DeliverableTranslate,

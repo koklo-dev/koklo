@@ -270,7 +270,7 @@ export function DataDiagram({ t, call, version, place, go, actions }: Deliverabl
                     mono
                     hot={hot}
                   >
-                    n ↔ n
+                    {t("data.legend.manyManyMark")}
                   </DiagramTag>,
                 ]
               : []),
@@ -330,16 +330,19 @@ function Legend({ t }: { readonly t: DeliverableTranslate }) {
   return (
     <>
       <span className="ko-diagram__legend-item">
-        <span className="ko-diagram__legend-mono">id</span> {t("data.legend.key")}
+        <span className="ko-diagram__legend-mono">{t("data.legend.keyMark")}</span>{" "}
+        {t("data.legend.key")}
       </span>
       <span className="ko-diagram__legend-item">
-        <span className="ko-diagram__legend-mono">→ table</span> {t("data.legend.reference")}
+        <span className="ko-diagram__legend-mono">{t("data.legend.referenceMark")}</span>{" "}
+        {t("data.legend.reference")}
       </span>
       <span className="ko-diagram__legend-item">
         <span className="ko-diagram__legend-dot" /> {t("data.legend.personal")}
       </span>
       <span className="ko-diagram__legend-item">
-        <span className="ko-diagram__legend-mono">n → 1</span> {t("data.legend.many")}
+        <span className="ko-diagram__legend-mono">{t("data.legend.manyMark")}</span>{" "}
+        {t("data.legend.many")}
       </span>
       <span className="ko-diagram__legend-item">
         <span className="ko-diagram__legend-mono">- - -</span> {t("data.legend.manyMany")}
