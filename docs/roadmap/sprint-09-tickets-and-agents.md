@@ -716,8 +716,8 @@ KO-913's.
 
 ### KO-909 · Open the Agents app: the team's agents, an agent's sheet, pause and unplug
 
-**Module** `agents` (new), `apps/api` (platform `agents.*`), `core/db` · **Size** L · **Status** To do · **Depends on**
-KO-004, KO-906
+**Module** `agents` (new), `apps/api` (platform `agents.*`), `core/db` · **Size** L · **Status** In review ·
+**Depends on** KO-004, KO-906
 
 **Screens**: `FinAgents`, `FinAgentsFiche`, `FinAgentsPause`, `FinAgentsLea`, `FinAgentsSombre`.
 
@@ -772,6 +772,28 @@ KO-004, KO-906
 **Data**: `core_agent_tokens` + `client`, `machine`, `paused_at`, `paused_by` (migration).
 
 **Out of scope**: connecting (KO-910), the full log and the rights page (KO-911), per-project agents.
+
+**Built** (in review): the previewed module `modules/agents` declares no operation: an agent is a personal token, the
+platform's data, so `agents.list`, `agents.get`, `agents.pause`, `agents.resume` and `agents.revokeToken` live in
+`apps/api/src/agents/` on the three doors (parity kept). `agents.manage` is a core permission (the Owner and the
+Admin), kept out of the spaces' roles; a person pauses, resumes or unplugs her own agent. The token gains `client`
+(`claude-code`, `codex`, `cursor`, `other`, backfilled from the name by the migration and read from it when a client
+does not say), `machine`, `paused_at` and `paused_by`; `tickets.session` now reads the stored product. A paused token's
+tool calls are refused over MCP with `agents.error.paused` (date and who paused it, in the agent's person's language;
+the API now loads every installed module's catalog, not only the Kit's) while `tools/list` still answers, and it does
+not touch `last used`. `agents.revokeToken` became irreversible: over MCP it waits for the person's confirmation, the
+screen asks it in the dialog. The rights are the role's (`framing.read`, `tickets.manage`, `functional.write`,
+`design.write`): a developer may also retouch a screen in Mockups, so the sheet shows five rows where the board shows
+four. `Dernières actions` is the agent's latest five log lines in the projects of the spaces the caller reaches.
+`En ce moment` is read by the window with `tickets.agentActivity` (new, `tickets.read`) in the open project: per agent,
+its latest open session's ticket and what it does (fixing a drift, waiting for a review, its pull request, blocked,
+working), with the server's own words for a fix. `Brancher un agent`, `Tout voir` and the sidebar's other entries are
+shown disabled until KO-910 and KO-911. The sheet takes the window's whole width (rule "full width"). Boards FinAgents,
+FinAgentsLea, FinAgentsFiche, FinAgentsPause and FinAgentsSombre are compared in the `/dev/shell` demo: the trail, the
+titles, the status and the names are shifted by the one-window rule; the sidebar and lights are `one-window-rule`
+drifts, the table's other columns too (the window is 20 px wider), the avatars `avatar-tone` drifts, the buttons and
+the actions `full-width-rule` drifts, the connect buttons KO-910 drifts, the rights and the dark board's detail line
+KO-909 drifts. The paused state of the Tickets app's Session tab is KO-1292.
 
 ---
 
