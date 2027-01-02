@@ -882,7 +882,7 @@ the list's is a KO-1295 drift. Purging old requests is KO-1296.
 
 ### KO-911 · See what the agents did and their rights, and keep merge, sign, freeze and secrets human-only
 
-**Module** `agents`, `core/kit`, `apps/api` · **Size** M · **Status** To do · **Depends on** KO-909
+**Module** `agents`, `core/kit`, `apps/api` · **Size** M · **Status** In review · **Depends on** KO-909
 
 **Screens**: `FinAgentsActions`, `FinAgentsDroits`.
 
@@ -930,6 +930,31 @@ whatever the role.
 **Data**: none new (the activity log already records the actor kind and the token).
 
 **Out of scope**: exporting the log (Activity log, sprint 11), per-agent rights narrower than the person's.
+
+**Built** (in review): `humanOnly` is a field of `defineOperation` (`core/kit`, with `isHumanOnly` and
+`refuseHumanOnly`): the invoker refuses a flagged operation to any `agent` actor on every door, before anything is read
+or counted, with `kit.error.humanOnly` ("Seule une personne peut faire cela, dans Koklo ou sur GitHub. Aucun agent ne le
+fait."); the MCP door leaves these tools out of `tools/list` (called anyway, they get that refusal), and the parity
+check accepts a missing MCP tool only for a flagged operation and refuses one that is there. Flagged:
+`versions.approve`, `framing.freeze`, `framing.reopen`, `agents.createToken`, `agents.authorize`, `agents.refuse`,
+`agents.approveConfirmation`, `agents.denyConfirmation` (the person's answers to her agent, all already person-only).
+No operation returns a secret's value today (the AI keys give their last four characters), so none is flagged for it;
+merging has no operation. Koklo's own agent keeps ADR 0005's rule instead of this one: it acts in its person's
+conversation and its tools keep these operations, an irreversible one (signing) waiting for her card;
+`framing.freeze` asked of Koklo still runs at once (KO-1299). One test runs every
+flagged operation of the installed registry as an Owner's agent on the three doors (refused) and as the Owner (past the
+rule). `agents.actions` reads the activity log's agent lines joined to the token (product, name, person), unplugged
+agents included, in the projects the caller reaches, 10 a page; `query` matches the words the reader sees (rendered in
+her language), so it reads the latest 2000 lines and filters them (KO-1298); `personId` keeps one person's agents,
+which `Par personne` does while the log is open and the sheet's `Tout voir` opens (`/actions/person/<id>`). A row opens
+the app its module owns, in the open project (KO-1297). `agents.rights` derives the matrix from the roles
+(`roleGives`): one list of rows with their permission (`AGENT_ROWS`, the sheet's `Ce qu’il peut faire` takes its first
+five in the board's order), `never` for the human-only rows, and roles with the same answers share a column. The roles
+as they are give the Owner, the Admin and the Developer the same answers (the Developer may retouch a screen in
+Mockups, and no role's agent freezes), so the screen shows two columns where the board draws three: that part of
+FinAgentsDroits is a KO-911 drift. Boards FinAgentsActions and FinAgentsDroits are compared in the `/dev/shell` demo
+(the trail, the titles, the left part of the tables and the range shifted by the one-window rule; the search field and
+the matrix's labels at 2 % for half a pixel).
 
 ---
 

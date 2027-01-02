@@ -2087,10 +2087,122 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the Agents app is not built yet",
+      "demoState": "agentsRights",
+      "status": "compared",
+      "reason": "Built in sprint 9 (Tickets and Agents): what the agents did and their rights by KO-911.",
       "ticket": "KO-911",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb, badge and the app",
+          "x": 20,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Agents: Agents 3, Ce qu’ils ont fait, Droits (current), Brancher un agent, Par personne: Moussa, Karim, Awa",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Agents › Droits",
+          "x": 305,
+          "y": 96,
+          "width": 240,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and lead Droits",
+          "x": 325,
+          "y": 176,
+          "width": 900,
+          "height": 86,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "matrix, the rows: Lire le cadrage … Signer une version ou un PV",
+          "x": 330,
+          "y": 278,
+          "width": 400,
+          "height": 406,
+          "status": "compared",
+          "shift": {
+            "x": -20,
+            "y": 1
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands; the board's rows are 45.5 px apart, so a label falls half a pixel off: compared at 2 %",
+          "tolerance": 0.02
+        },
+        {
+          "name": "matrix, the answers by role",
+          "x": 770,
+          "y": 278,
+          "width": 460,
+          "height": 406,
+          "status": "drift",
+          "ticket": "KO-911",
+          "reason": "the matrix follows the roles as they are: the Developer's role gives design.write, so its agent may retouch a screen in Mockups (the board draws Non), and no role's agent freezes a deliverable (human-only, the board draws Oui for the Owner); the Owner, the Admin and the Developer then give the same answers and share a column, as the ticket asks"
+        },
+        {
+          "name": "footer Client et Suivi ne branchent pas d’agent…",
+          "x": 330,
+          "y": 698,
+          "width": 700,
+          "height": 22,
+          "status": "compared",
+          "shift": {
+            "x": -20,
+            "y": -1
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        }
+      ]
     },
     "FinAgentsBrancher": {
       "title": "Agents › Brancher un agent",
@@ -19531,10 +19643,139 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "built in sprint 9 (Tickets and Agents)",
+      "demoState": "agentsActions",
+      "status": "compared",
+      "reason": "Built in sprint 9 (Tickets and Agents): what the agents did and their rights by KO-911.",
       "ticket": "KO-911",
-      "tolerance": 0.01
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb, badge and the app",
+          "x": 20,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Agents: Agents 3, Ce qu’ils ont fait (current), Droits, Brancher un agent, Par personne: Moussa, Karim, Awa",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Agents › Ce qu’ils ont fait",
+          "x": 305,
+          "y": 96,
+          "width": 240,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and lead Ce qu’ils ont fait",
+          "x": 325,
+          "y": 176,
+          "width": 560,
+          "height": 66,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "search field Rechercher",
+          "x": 1100,
+          "y": 184,
+          "width": 282,
+          "height": 46,
+          "status": "compared",
+          "tolerance": 0.02,
+          "reason": "the field's outline and its placeholder fall half a pixel lower than the board's; compared at 2 %"
+        },
+        {
+          "name": "table, Quand, Agent and Ce qu’il a fait columns, ten rows",
+          "x": 330,
+          "y": 254,
+          "width": 860,
+          "height": 452,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "table, Où column and the rows' chevrons",
+          "x": 1192,
+          "y": 254,
+          "width": 188,
+          "height": 452,
+          "status": "compared"
+        },
+        {
+          "name": "range 1–10 sur 24",
+          "x": 325,
+          "y": 724,
+          "width": 120,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "pager 1, 2, 3",
+          "x": 1160,
+          "y": 716,
+          "width": 222,
+          "height": 42,
+          "status": "compared",
+          "shift": {
+            "y": 1
+          },
+          "reason": "the pager sits 1 px lower than the board's; compared where it stands"
+        }
+      ]
     },
     "FinAgentsAutoriser": {
       "title": "Agents › autoriser Claude Code",
