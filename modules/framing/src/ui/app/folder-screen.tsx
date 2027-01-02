@@ -1,5 +1,5 @@
 import { bindMessages } from "@koklo/kit";
-import { type FolderItem, FolderView, useModuleHost, useShell } from "@koklo/shell";
+import { type FolderItem, FolderView, readOf, useModuleHost, useShell } from "@koklo/shell";
 import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -84,29 +84,31 @@ export default function FramingFolder() {
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(framingMessages, locale), [locale]);
   const [load, setLoad] = useState<Load>({ phase: "loading" });
-  const { projectId, call } = host;
+  const { projectId } = host;
+  // The desktop and the Review read the same overview: one read for all of them (KO-1280).
+  const shared = readOf(host);
   const read = useCallback(() => {
     let live = true;
     setLoad({ phase: "loading" });
-    call<FramingOverview>("framing.overview", { projectId }).then(
+    shared<FramingOverview>("framing.overview", { projectId }).then(
       (data) => live && setLoad({ phase: "ready", data }),
       () => live && setLoad({ phase: "failed" }),
     );
     return () => {
       live = false;
     };
-  }, [call, projectId]);
+  }, [shared, projectId]);
   useEffect(() => read(), [read]);
   // Someone froze or set aside a deliverable: read again, keeping what is shown meanwhile.
   useEffect(
     () =>
       host.onChanged?.(() => {
-        call<FramingOverview>("framing.overview", { projectId }).then(
+        shared<FramingOverview>("framing.overview", { projectId }).then(
           (data) => setLoad({ phase: "ready", data }),
           () => undefined,
         );
       }),
-    [host.onChanged, call, projectId],
+    [host.onChanged, shared, projectId],
   );
 
   if (load.phase === "loading")

@@ -1,6 +1,7 @@
 import { bindMessages, DELIVERABLE_LOOKS, type ReviewGroups } from "@koklo/kit";
 import {
   type AppWindowProps,
+  readOf,
   useKokloPage,
   useModuleHost,
   useShell,
@@ -36,7 +37,10 @@ import { PAGE } from "./styles.ts";
  * screen meanwhile.
  */
 function useOverview(path: string) {
-  const { projectId, call, onChanged } = useModuleHost();
+  const host = useModuleHost();
+  const { projectId, onChanged } = host;
+  // Shared with the other windows reading the same after a change (KO-1280).
+  const shared = readOf(host);
   const [overview, setOverview] = useState<ReviewOverview>();
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
@@ -44,11 +48,11 @@ function useOverview(path: string) {
     latest.current += 1;
     const mine = latest.current;
     setFailed(false);
-    call<ReviewOverview>("review.overview", { projectId }).then(
+    shared<ReviewOverview>("review.overview", { projectId }).then(
       (read) => mine === latest.current && setOverview(read),
       () => mine === latest.current && setFailed(true),
     );
-  }, [call, projectId]);
+  }, [shared, projectId]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another page reads again
   useEffect(() => reload(), [reload, path]);
   // A proposal was reviewed, a deliverable frozen or set aside, here or elsewhere.
@@ -68,7 +72,10 @@ interface GroupsRequest {
  * again when another group, page or search is asked or something changed. What was read stays, with what it was for.
  */
 function useGroups(operation: string | null, request: GroupsRequest | null) {
-  const { projectId, call, onChanged } = useModuleHost();
+  const host = useModuleHost();
+  const { projectId, onChanged } = host;
+  // Shared with the other windows reading the same after a change (KO-1280).
+  const shared = readOf(host);
   const [read, setRead] = useState<{ review: ReviewGroups; for: string }>();
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
@@ -79,11 +86,11 @@ function useGroups(operation: string | null, request: GroupsRequest | null) {
     if (!key) return;
     const [op, asked] = JSON.parse(key) as [string, GroupsRequest];
     setFailed(false);
-    call<ReviewGroups>(op, { projectId, ...asked }).then(
+    shared<ReviewGroups>(op, { projectId, ...asked }).then(
       (review) => mine === latest.current && setRead({ review, for: key }),
       () => mine === latest.current && setFailed(true),
     );
-  }, [call, projectId, key]);
+  }, [shared, projectId, key]);
   useEffect(() => reload(), [reload]);
   useEffect(() => onChanged?.(reload), [onChanged, reload]);
   return { review: read?.review, current: read?.for === key, failed, reload };
@@ -315,12 +322,11 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
             refused: false,
             group: id,
           });
-          // The counts move everywhere at once: this window, the Functional one, the desktop.
-          if (host.changed) host.changed();
-          else {
-            reload();
-            groups.reload();
-          }
+          // The counts move everywhere: this window at once, the Functional one and the desktop with the change's
+          // events, which do not read again what this window has just read (KO-1280).
+          host.changed?.();
+          reload();
+          groups.reload();
         },
         (error: unknown) => {
           setSaid({

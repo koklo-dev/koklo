@@ -1,4 +1,4 @@
-import { useModuleHost } from "@koklo/shell";
+import { readOf, useModuleHost } from "@koklo/shell";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { VersionState } from "../../domain/page.ts";
 
@@ -41,7 +41,10 @@ export interface VersionsList {
  * elsewhere (a version opened, submitted, a deliverable frozen); what was read stays meanwhile.
  */
 export function useVersionsList() {
-  const { projectId, call, onChanged } = useModuleHost();
+  const host = useModuleHost();
+  const { projectId, onChanged } = host;
+  // Shared with the other windows reading the same after a change (KO-1280).
+  const read = readOf(host);
   const [list, setList] = useState<VersionsList>();
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
@@ -49,11 +52,11 @@ export function useVersionsList() {
     latest.current += 1;
     const mine = latest.current;
     setFailed(false);
-    call<VersionsList>("versions.list", { projectId }).then(
+    read<VersionsList>("versions.list", { projectId }).then(
       (read) => mine === latest.current && setList(read),
       () => mine === latest.current && setFailed(true),
     );
-  }, [call, projectId]);
+  }, [read, projectId]);
   useEffect(() => reload(), [reload]);
   useEffect(() => onChanged?.(reload), [onChanged, reload]);
   return { list, failed, reload };

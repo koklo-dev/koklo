@@ -1,5 +1,11 @@
 import { bindMessages } from "@koklo/kit";
-import { type AppWindowProps, useModuleHost, useShell, WindowBreadcrumb } from "@koklo/shell";
+import {
+  type AppWindowProps,
+  readOf,
+  useModuleHost,
+  useShell,
+  WindowBreadcrumb,
+} from "@koklo/shell";
 import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { besideCurrent } from "../../domain/page.ts";
@@ -47,7 +53,10 @@ const appOf = (deliverable: string): string =>
  * what was read stays meanwhile, until another version is asked for.
  */
 function usePage(version: string | undefined) {
-  const { projectId, call, onChanged } = useModuleHost();
+  const host = useModuleHost();
+  const { projectId, onChanged } = host;
+  // Shared with the other windows reading the same after a change (KO-1280).
+  const read = readOf(host);
   const [page, setPage] = useState<VersionPage>();
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
@@ -55,11 +64,11 @@ function usePage(version: string | undefined) {
     latest.current += 1;
     const mine = latest.current;
     setFailed(false);
-    call<VersionPage>("versions.get", version ? { projectId, version } : { projectId }).then(
+    read<VersionPage>("versions.get", version ? { projectId, version } : { projectId }).then(
       (read) => mine === latest.current && setPage(read),
       () => mine === latest.current && setFailed(true),
     );
-  }, [call, projectId, version]);
+  }, [read, projectId, version]);
   useEffect(() => {
     setPage(undefined);
     reload();

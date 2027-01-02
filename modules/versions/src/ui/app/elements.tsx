@@ -1,4 +1,4 @@
-import { useModuleHost, useShell } from "@koklo/shell";
+import { readOf, useModuleHost, useShell } from "@koklo/shell";
 import {
   Button,
   Icon,
@@ -31,7 +31,10 @@ import {
  * or elsewhere (an element planned, a deliverable frozen); what was read stays meanwhile, until another version is asked.
  */
 export function useElements(version: string | null) {
-  const { projectId, call, onChanged } = useModuleHost();
+  const host = useModuleHost();
+  const { projectId, onChanged } = host;
+  // Shared with the other windows reading the same after a change (KO-1280).
+  const shared = readOf(host);
   const [read, setRead] = useState<VersionElements>();
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);
@@ -39,11 +42,11 @@ export function useElements(version: string | null) {
     latest.current += 1;
     const mine = latest.current;
     setFailed(false);
-    call<VersionElements>("versions.elements", { projectId, version }).then(
+    shared<VersionElements>("versions.elements", { projectId, version }).then(
       (answer) => mine === latest.current && setRead(answer),
       () => mine === latest.current && setFailed(true),
     );
-  }, [call, projectId, version]);
+  }, [shared, projectId, version]);
   useEffect(() => {
     setRead(undefined);
     reload();
