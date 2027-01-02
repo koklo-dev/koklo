@@ -1,10 +1,11 @@
 import type { ServerEvent, SyncStatus } from "@koklo/contract";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { orpc } from "./api.ts";
 import { connection } from "./connection.ts";
 import { framingKey } from "./framing-key.ts";
 import { ideaSectionsKey } from "./idea-sections.ts";
+import { sharedReadsKey, staleSince } from "./shared-reads.ts";
 
 /**
  * A single SSE stream per tab for the open project. Each event updates the TanStack Query cache: all
@@ -16,37 +17,79 @@ import { ideaSectionsKey } from "./idea-sections.ts";
  * is reloaded.
  */
 /**
- * How long the Framing overview waits for the end of a burst of changes before it reads again (KO-509): Koklo writing
- * a Functional spec or `Accepter les N` sends one `entity.changed` per feature, and each read would otherwise start
- * again, cancelling the one in flight, a dozen requests in a few milliseconds that count against the person's rate
- * limit.
+ * How long the screen waits for the end of a burst of changes before it reads again (KO-509): Koklo writing a
+ * Functional spec or `Accepter les N` sends one `entity.changed` per feature, and each read would otherwise start again,
+ * cancelling the one in flight, a dozen requests in a few milliseconds that count against the person's rate limit.
  */
 export const FRAMING_SETTLE = 150;
 
+/**
+ * The shortest time between two reads of what the windows show while changes keep coming (KO-1280): a person accepting
+ * proposals one after another, or Koklo writing, makes the windows read again at most once a second, with every change
+ * of that second in one read.
+ */
+export const REFRESH_EVERY = 1000;
+
+/** What a burst of events asks to read again, gathered until it settles (KO-1280). */
+interface Pending {
+  /** Every shared read: a deliverable frozen or set aside (`framing.changed`). */
+  all: boolean;
+  /** The shared reads of these modules only: a module's own event (`tickets.changed` reads `tickets`). */
+  readonly modules: Set<string>;
+  /** The spec changed: the kinds whose lists read again, and every shared read marked stale. */
+  readonly kinds: Set<string>;
+  /** Whether the windows are told to read again (`onChanged`). */
+  tell: boolean;
+  /** The project's badge reads again: a version submitted to the client (KO-506) or followed. */
+  badge: boolean;
+  /** When the last change of the burst was heard of: a read started since holds it already. */
+  latest: number;
+}
+
+const nothingPending = (): Pending => ({
+  all: false,
+  modules: new Set(),
+  kinds: new Set(),
+  tell: false,
+  badge: false,
+  latest: Number.NEGATIVE_INFINITY,
+});
+
+/**
+ * Follows the open project's events; gives the function a window's own change calls (`ModuleHost.changed`), which joins
+ * the burst of events that change starts, so the desktop and the windows read again once for both (KO-1280). `badge`:
+ * the change moves the project's badge too (a version followed), which `projects.list` gives.
+ */
 export function useProjectEvents(
   projectId: string | undefined,
   /** A new notification for the person signed in (KO-011). */
   onNotification?: (notificationId: string) => void,
-  /** Someone froze, reopened, set aside or brought back a deliverable (KO-407). */
-  onFraming?: () => void,
   /**
-   * A module emitted an event about the project (KO-007's notice, without its payload), once a burst has settled: a
-   * local agent reported a drawing's step (KO-804), a mockup was pushed.
+   * The windows read again, once a burst has settled: someone froze, reopened, set aside or brought back a deliverable
+   * (KO-407), or a module emitted an event about the project (KO-007's notice, without its payload: a local agent
+   * reported a drawing's step, KO-804). Their reads go through the shared cache (KO-1280): only what the events made
+   * stale is fetched, once for all the windows.
    */
-  onModuleEvent?: () => void,
-): void {
+  onChanged?: () => void,
+): (change?: { readonly badge?: boolean }) => void {
   const queryClient = useQueryClient();
   const notified = useRef(onNotification);
   notified.current = onNotification;
-  const framed = useRef(onFraming);
-  framed.current = onFraming;
-  const moduleEvent = useRef(onModuleEvent);
-  moduleEvent.current = onModuleEvent;
+  const changed = useRef(onChanged);
+  changed.current = onChanged;
   const [opening, setOpening] = useState(0);
+  // Without a stream, a change made here is read again at once.
+  const queue = useRef<(badge: boolean) => void>((badge) => {
+    void queryClient.invalidateQueries({ queryKey: sharedReadsKey() });
+    if (badge) void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
+    changed.current?.();
+  });
   useEffect(
     () =>
       connection.onRestored(() => {
+        // Everything shown is read again once: the queries, and the windows through the shared reads (KO-1280).
         void queryClient.invalidateQueries();
+        changed.current?.();
         setOpening((count) => count + 1);
       }),
     [queryClient],
@@ -61,14 +104,41 @@ export function useProjectEvents(
       else connection.check();
     });
     const parse = (event: MessageEvent<string>) => JSON.parse(event.data) as ServerEvent;
-    let framingTimer: ReturnType<typeof setTimeout> | undefined;
-    let moduleTimer: ReturnType<typeof setTimeout> | undefined;
-    const refreshFraming = () => {
-      clearTimeout(framingTimer);
-      framingTimer = setTimeout(
-        () => void queryClient.invalidateQueries({ queryKey: framingKey(projectId) }),
-        FRAMING_SETTLE,
-      );
+    let pending = nothingPending();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let settledAt = Number.NEGATIVE_INFINITY;
+    // Each key is invalidated once a burst, whatever the number of events in it.
+    const settle = () => {
+      settledAt = Date.now();
+      const burst = pending;
+      pending = nothingPending();
+      // A shared read started after the burst's last change holds it already (the window that made it read at once).
+      const predicate = staleSince(burst.latest);
+      if (burst.kinds.size > 0 && !burst.all) {
+        // The spec changed: every shared read is stale, read again when next asked; the Framing tile's line now.
+        void queryClient.invalidateQueries({
+          queryKey: sharedReadsKey(),
+          predicate,
+          refetchType: "none",
+        });
+        void queryClient.invalidateQueries({ queryKey: framingKey(projectId), predicate });
+      }
+      if (burst.badge) void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
+      if (burst.all) void queryClient.invalidateQueries({ queryKey: sharedReadsKey(), predicate });
+      else
+        for (const module of burst.modules)
+          void queryClient.invalidateQueries({ queryKey: sharedReadsKey(module), predicate });
+      for (const kind of burst.kinds)
+        void queryClient.invalidateQueries({
+          queryKey: orpc.functional.listEntities.queryKey({ input: { projectId, kind } }),
+        });
+      if (burst.tell) changed.current?.();
+    };
+    const later = (add: (burst: Pending) => void) => {
+      add(pending);
+      pending.latest = Date.now();
+      clearTimeout(timer);
+      timer = setTimeout(settle, Math.max(FRAMING_SETTLE, settledAt + REFRESH_EVERY - Date.now()));
     };
 
     source.addEventListener("entity.changed", (raw) => {
@@ -79,10 +149,7 @@ export function useProjectEvents(
         void queryClient.invalidateQueries({ queryKey: ideaSectionsKey(projectId) });
       }
       // A new element puts its deliverable "in progress" on the Framing tile.
-      refreshFraming();
-      void queryClient.invalidateQueries({
-        queryKey: orpc.functional.listEntities.queryKey({ input: { projectId, kind: event.kind } }),
-      });
+      later((burst) => burst.kinds.add(event.kind));
     });
     source.addEventListener("sync.status", (raw) => {
       const event = parse(raw as MessageEvent<string>);
@@ -108,10 +175,11 @@ export function useProjectEvents(
       void queryClient.invalidateQueries({ queryKey: orpc.functional.listEntities.key() });
     });
     source.addEventListener("framing.changed", () => {
-      refreshFraming();
-      // A version submitted to the client (KO-506) changes the project's badge.
-      void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
-      framed.current?.();
+      later((burst) => {
+        burst.all = true;
+        burst.tell = true;
+        burst.badge = true;
+      });
     });
     source.addEventListener("notification.created", (raw) => {
       const event = parse(raw as MessageEvent<string>);
@@ -119,17 +187,38 @@ export function useProjectEvents(
       void queryClient.invalidateQueries({ queryKey: orpc.notifications.key() });
       notified.current?.(event.notificationId);
     });
-    source.addEventListener("module.event", () => {
-      clearTimeout(moduleTimer);
-      moduleTimer = setTimeout(() => moduleEvent.current?.(), FRAMING_SETTLE);
+    // Only the emitting module's reads are fetched again (`tickets.changed`: the Tickets app's, KO-1280).
+    source.addEventListener("module.event", (raw) => {
+      const event = parse(raw as MessageEvent<string>);
+      if (event.type !== "module.event") return;
+      later((burst) => {
+        // A server older than KO-1280 sends no `module`: the event's name starts with it.
+        burst.modules.add(event.module || event.name.slice(0, event.name.indexOf(".")));
+        burst.tell = true;
+      });
     });
-    source.addEventListener("reset", () => void queryClient.invalidateQueries());
+    source.addEventListener("reset", () => {
+      void queryClient.invalidateQueries();
+      changed.current?.();
+    });
+    const immediate = queue.current;
+    // A change made in a window here joins the burst its own events start (KO-1280): one read for both.
+    queue.current = (badge) =>
+      later((burst) => {
+        burst.all = true;
+        burst.tell = true;
+        if (badge) burst.badge = true;
+      });
     return () => {
-      clearTimeout(framingTimer);
-      clearTimeout(moduleTimer);
+      clearTimeout(timer);
       source.close();
+      queue.current = immediate;
     };
   }, [projectId, queryClient, opening]);
+  return useCallback(
+    (change?: { readonly badge?: boolean }) => queue.current(change?.badge === true),
+    [],
+  );
 }
 
 function stripType(event: Extract<ServerEvent, { type: "sync.status" }>): Omit<SyncStatus, "repo"> {

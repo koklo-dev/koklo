@@ -2,7 +2,7 @@ import type { AnyModule, Translate } from "@koklo/kit";
 import type { CrumbVersions, ShellAppStatus } from "@koklo/shell";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { callOperation } from "../lib/api.ts";
+import { retryAfterOf, sharedQuery } from "../lib/shared-reads.ts";
 
 /** The Versions app's key on the desktop, and its pages the badge's menu opens (KO-601). */
 export const VERSIONS = "versions";
@@ -34,11 +34,9 @@ export interface DeskVersions {
   readonly followed: string | null;
 }
 
-/** The query of the badge's menu: read again when a version is followed, opened or moves. */
-export const versionsKey = (projectId: string | undefined) => ["desk-versions", projectId];
-
 /**
- * The project's versions for the badge's menu and the Versions tile (KO-603), read when the instance has the Versions
+ * The project's versions for the badge's menu and the Versions tile (KO-603), the shared read of `versions.list` the
+ * Versions window and the project's card read too (KO-1280), read when the instance has the Versions
  * module and a project is open. A person refused the versions (no `versions.read`) gets nothing: the badge keeps its
  * list of projects.
  */
@@ -48,12 +46,12 @@ export function useDeskVersions(
 ): DeskVersions | undefined {
   const present = modules.some((module) => module.id === VERSIONS);
   const read = useQuery({
-    queryKey: versionsKey(projectId),
-    queryFn: () => callOperation<DeskVersions>("versions.list", { projectId }),
+    ...sharedQuery<DeskVersions>("versions.list", { projectId }),
     enabled: projectId !== undefined && present,
-    retry: false,
   });
-  return projectId !== undefined && present && !read.isError ? read.data : undefined;
+  // A read the rate limit refused keeps the menu it had (KO-1280); any other refusal takes it away.
+  const refused = read.isError && retryAfterOf(read.error) === undefined;
+  return projectId !== undefined && present && !refused ? read.data : undefined;
 }
 
 /** A version's state in words ("en cadrage"); the bare state for one the catalog does not know. */

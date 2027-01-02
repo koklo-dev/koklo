@@ -26,9 +26,18 @@ import { LEGAL_ROUTES } from "./legal/routes.ts";
 import { browserTimeZone } from "./lib/api.ts";
 import { applyDocumentLocale, browserLocale, LocaleProvider } from "./lib/i18n.tsx";
 import { unescapeSearchKeys } from "./lib/search.ts";
+import { retryDelayOf, retryQuery } from "./lib/shared-reads.ts";
 
+// A read refused by the rate limit is tried again after the delay the API asks for, twice at most (KO-1280).
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: retryQuery,
+      retryDelay: retryDelayOf,
+    },
+  },
 });
 
 const rootRoute = createRootRoute({ component: Outlet });

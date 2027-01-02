@@ -19,9 +19,9 @@ import { KokloChat } from "../koklo/koklo-chat.tsx";
 import { callOperation, client, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
-import { framingKey } from "../lib/framing-key.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
+import { markModuleReadsStale, sharedRead } from "../lib/shared-reads.ts";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
 import { ClientDesktop } from "./client-desktop.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
@@ -52,7 +52,6 @@ import {
   useFollowedBadge,
   VERSIONS,
   versionMenuOf,
-  versionsKey,
   versionsTileOf,
 } from "./version-menu.ts";
 import {
@@ -280,6 +279,9 @@ export function Desktop({ me }: { me: Me }) {
   );
 }
 
+/** The operation that changes the version the person's desktop follows (KO-603), and so the project's badge. */
+const FOLLOW = "versions.follow";
+
 function TeamDesktop({ me }: { me: Me }) {
   const locale = useLocale();
   const m = useMessages();
@@ -298,8 +300,9 @@ function TeamDesktop({ me }: { me: Me }) {
   const tellListeners = useCallback(() => {
     for (const listener of listeners) listener();
   }, [listeners]);
-  // A module's own event (a drawing's step, KO-804) makes the windows read again too.
-  useProjectEvents(projectId, notifications.arrive, tellListeners, tellListeners);
+  // A module's own event (a drawing's step, KO-804) makes the windows read again too, through the shared reads
+  // (KO-1280): only what the events made stale is fetched.
+  const projectChanged = useProjectEvents(projectId, notifications.arrive, tellListeners);
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
   const firstProject = projects?.[0];
@@ -352,12 +355,9 @@ function TeamDesktop({ me }: { me: Me }) {
   const openInfo = projectId ? () => setLanding({ project: projectId, path: "/" }) : undefined;
   const queryClient = useQueryClient();
   // After a version is followed, opened or moves: the badge, its menu, the tiles and the module widgets read again.
-  const refresh = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
-    void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
-    void queryClient.invalidateQueries({ queryKey: versionsKey(projectId) });
-    for (const listener of listeners) listener();
-  }, [queryClient, projectId, listeners]);
+  // Every shared read, the Framing tile's and the badge's menu among them, once each whoever asks, with the events the
+  // change sends (KO-1280).
+  const refresh = useCallback(() => projectChanged(), [projectChanged]);
   const openVersions = (page: string) => {
     const keys = (search.w ?? "").split(",").filter((key) => key && key !== VERSIONS);
     void setWindows({ w: [...keys, VERSIONS].join(","), f: VERSIONS, at: page });
@@ -376,8 +376,9 @@ function TeamDesktop({ me }: { me: Me }) {
       ? {
           menu: versionMenuOf(translate, deskVersions, {
             follow: (version) =>
-              void callOperation("versions.follow", { projectId, version }).then(refresh, () =>
-                refresh(),
+              void callOperation(FOLLOW, { projectId, version }).then(
+                () => projectChanged({ badge: true }),
+                () => projectChanged({ badge: true }),
               ),
             open: openVersions,
           }),
@@ -445,7 +446,16 @@ function TeamDesktop({ me }: { me: Me }) {
     () => ({
       projectId,
       ...(followedVersion ? { version: followedVersion } : {}),
-      call: callOperation,
+      call: <Output,>(operationId: string, input: unknown) =>
+        // What the window reads next of the same module is fresh, not the answer kept from before (KO-1280).
+        callOperation<Output>(operationId, input).finally(() => {
+          void markModuleReadsStale(queryClient, operationId);
+          // The version followed is the project's badge, which `projects.list` gives.
+          if (operationId === FOLLOW)
+            void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
+        }),
+      read: <Output,>(operationId: string, input: unknown) =>
+        sharedRead<Output>(queryClient, operationId, input),
       can,
       errorOf: operationErrorOf,
       proposalLabels,
