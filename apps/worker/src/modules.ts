@@ -16,6 +16,7 @@ import { mockups, mockupsMessages } from "@koklo/mockups";
 import { review, reviewMessages } from "@koklo/review";
 import { team, teamMessages } from "@koklo/team";
 import { technical, technicalMessages } from "@koklo/technical";
+import { tickets, ticketsMessages } from "@koklo/tickets";
 import { versions, versionsMessages } from "@koklo/versions";
 
 /** The modules this worker runs the subscribers of: the same list as the API's (`apps/api/src/modules.ts`). */
@@ -30,6 +31,7 @@ export const installedModules: readonly AnyModule[] = [
   data,
   technical,
   architecture,
+  tickets,
   team,
 ];
 
@@ -45,6 +47,7 @@ export const installedMessages: readonly MessageCatalog[] = [
   dataMessages,
   technicalMessages,
   architectureMessages,
+  ticketsMessages,
   teamMessages,
 ];
 
