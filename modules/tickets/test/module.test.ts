@@ -68,6 +68,7 @@ describe("the Tickets module (KO-901)", () => {
       "/",
       "/sprints",
       "/breakdown",
+      "/agents",
       "/sprint/$sprint",
       "/ticket/$ticket",
       "/ticket/$ticket/compare",

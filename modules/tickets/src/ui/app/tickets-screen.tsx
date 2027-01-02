@@ -11,6 +11,7 @@ import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ticketsMessages } from "../../messages.ts";
 import type { OverviewRead } from "../../operations/overview.ts";
+import { AgentsPage } from "./agents.tsx";
 import { BreakdownPage } from "./breakdown.tsx";
 import { ComparePage } from "./compare.tsx";
 import { SprintPage } from "./sprint.tsx";
@@ -20,15 +21,16 @@ import { TicketPage } from "./ticket.tsx";
 
 type Messages = ReturnType<typeof bindMessages<typeof ticketsMessages>>;
 
-/** The Versions app, where a version is signed (KO-605), and the Agents app, the team's agents (KO-909). */
+/** The Versions app, where a version is signed (KO-605). */
 const VERSIONS_APP = "versions";
-const AGENTS_APP = "agents";
 
 /**
  * The window's pages: its sprints (KO-903), one sprint's board (KO-904), the breakdown (KO-902), or `/`, which picks
  * the sprints or the breakdown.
  */
 export const SPRINTS_ROUTE = "/sprints";
+/** The team's agents and who builds without one (KO-910, board FinTicketsAgents). */
+export const AGENTS_ROUTE = "/agents";
 export const BREAKDOWN_ROUTE = "/breakdown";
 export const sprintRoute = (number: number) => `/sprint/${number}`;
 export const ticketRoute = (key: string) => `/ticket/${key}`;
@@ -36,6 +38,7 @@ export const compareRoute = (key: string) => `/ticket/${key}/compare`;
 type Page =
   | "sprints"
   | "breakdown"
+  | "agents"
   | { readonly sprint: number }
   | { readonly ticket: string; readonly sprint?: undefined; readonly compare?: boolean };
 
@@ -81,6 +84,7 @@ function useOverview() {
 export function pageOf(path: string, data: OverviewRead): Page {
   const asked = path.split("?")[0] ?? "";
   if (asked === SPRINTS_ROUTE) return "sprints";
+  if (asked === AGENTS_ROUTE && data.version) return "agents";
   const sprint = /^\/sprint\/(\d{1,4})$/.exec(asked)?.[1];
   if (sprint && Number(sprint) > 0) return { sprint: Number(sprint) };
   const ticket = /^\/ticket\/(?:tk-)?(\d{1,9})(\/compare)?$/i.exec(asked);
@@ -96,7 +100,7 @@ export function pageOf(path: string, data: OverviewRead): Page {
  * The sidebar (boards FinTickets, FinTicketsDecoupage): the version's number, then "Sprints" with their count and one
  * line per sprint with its tickets done out of all, then `Équipe` › `Agents` with those at work; before the version is
  * broken down, only `Découpage proposé` with the tickets Koklo proposed. A sprint's line opens its board (KO-904);
- * `Agents` opens the Agents app (KO-909) where it is on, else it opens nothing.
+ * `Agents` opens the team's agents in this window (KO-910).
  */
 function TicketsSidebar({
   data,
@@ -112,7 +116,6 @@ function TicketsSidebar({
   onNavigate(path: string): void;
   m: Messages;
 }) {
-  const { openApp, hasApp } = useShell();
   const version = data.version;
   if (!version) return null;
   const label = m["tickets.sidebar.version"]({ version: version.number });
@@ -133,7 +136,6 @@ function TicketsSidebar({
       />
     );
   }
-  const agents = hasApp(AGENTS_APP);
   return (
     <>
       <WindowSidebarSection
@@ -164,8 +166,8 @@ function TicketsSidebar({
             label: m["tickets.sidebar.agents"](),
             icon: "smart_toy",
             count: m["tickets.sidebar.working"]({ count: data.agents.working }),
-            ...(agents ? {} : { disabled: true }),
-            onSelect: () => openApp(AGENTS_APP),
+            current: page === "agents",
+            onSelect: () => onNavigate(AGENTS_ROUTE),
           },
         ]}
       />
@@ -253,41 +255,45 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
         version && page
           ? page === "sprints"
             ? [{ id: "sprints", label: m["tickets.trail.sprints"]() }]
-            : page === "breakdown"
-              ? [
-                  {
-                    id: "breakdown",
-                    label: m["tickets.trail.breakdown"]({ version: version.number }),
-                  },
-                ]
-              : ticket === null
+            : page === "agents"
+              ? [{ id: "agents", label: m["tickets.sidebar.agents"]() }]
+              : page === "breakdown"
                 ? [
                     {
-                      id: "sprint",
-                      label: m["tickets.sidebar.sprint"]({ number: page.sprint ?? 0 }),
+                      id: "breakdown",
+                      label: m["tickets.trail.breakdown"]({ version: version.number }),
                     },
                   ]
-                : [
-                    sprintShown === null
-                      ? {
-                          id: "sprints",
-                          label: m["tickets.trail.sprints"](),
-                          onSelect: () => navigate(SPRINTS_ROUTE),
-                        }
-                      : {
-                          id: "sprint",
-                          label: m["tickets.sidebar.sprint"]({ number: sprintShown }),
-                          onSelect: () => navigate(sprintRoute(sprintShown)),
-                        },
-                    comparing
-                      ? {
-                          id: "ticket",
-                          label: ticket,
-                          onSelect: () => navigate(ticketRoute(ticket)),
-                        }
-                      : { id: "ticket", label: ticket },
-                    ...(comparing ? [{ id: "compare", label: m["tickets.trail.compare"]() }] : []),
-                  ]
+                : ticket === null
+                  ? [
+                      {
+                        id: "sprint",
+                        label: m["tickets.sidebar.sprint"]({ number: page.sprint ?? 0 }),
+                      },
+                    ]
+                  : [
+                      sprintShown === null
+                        ? {
+                            id: "sprints",
+                            label: m["tickets.trail.sprints"](),
+                            onSelect: () => navigate(SPRINTS_ROUTE),
+                          }
+                        : {
+                            id: "sprint",
+                            label: m["tickets.sidebar.sprint"]({ number: sprintShown }),
+                            onSelect: () => navigate(sprintRoute(sprintShown)),
+                          },
+                      comparing
+                        ? {
+                            id: "ticket",
+                            label: ticket,
+                            onSelect: () => navigate(ticketRoute(ticket)),
+                          }
+                        : { id: "ticket", label: ticket },
+                      ...(comparing
+                        ? [{ id: "compare", label: m["tickets.trail.compare"]() }]
+                        : []),
+                    ]
           : []
       }
     />
@@ -337,6 +343,8 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
             onTicket={openTicket}
             m={m}
           />
+        ) : page === "agents" ? (
+          <AgentsPage m={m} />
         ) : page === "breakdown" ? (
           <BreakdownPage version={version.number} onCreated={() => navigate(SPRINTS_ROUTE)} m={m} />
         ) : ticket !== null && comparing ? (
