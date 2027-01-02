@@ -13,6 +13,7 @@ export const PREVIEW_MODULE_IDS = [
   "data",
   "technical",
   "architecture",
+  "tickets",
 ] as const;
 export type PreviewModuleId = (typeof PREVIEW_MODULE_IDS)[number];
 
@@ -79,6 +80,14 @@ export function previewModulesOf(value: string | undefined): PreviewModuleId[] {
     throw new Error(
       'Invalid configuration (KOKLO_PREVIEW_MODULES: "architecture" needs "framing", which holds the only way to open it)',
     );
+  }
+  // The Tickets app breaks a version signed in Versions down, one ticket per screen of the Design (KO-901).
+  for (const needed of ["versions", "design"] as const) {
+    if (listed.includes("tickets") && !listed.includes(needed)) {
+      throw new Error(
+        `Invalid configuration (KOKLO_PREVIEW_MODULES: "tickets" needs "${needed}", whose signed versions and screens it breaks down)`,
+      );
+    }
   }
   return listed;
 }
