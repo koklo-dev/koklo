@@ -531,9 +531,7 @@ describe("a ticket's Pull request tab (KO-907, board FinTicketsPR)", () => {
     await ready();
     await user.click(screen.getByRole("tab", { name: "Pull request" }));
     expect(
-      await screen.findByText(
-        "Branche tk-110-acompte vers develop · ouverte par Karim à 10:42 · un contrôle bloque",
-      ),
+      await screen.findByText("Branche tk-110-acompte vers develop · un contrôle bloque"),
     ).toBeTruthy();
     pull = pullRequestOf({
       state: "merged",

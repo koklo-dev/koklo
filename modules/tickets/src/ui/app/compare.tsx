@@ -91,7 +91,7 @@ const COLUMN: CSSProperties = {
   minInlineSize: 0,
   display: "flex",
   flexDirection: "column",
-  gap: 10,
+  gap: 9,
 };
 const LABEL: CSSProperties = {
   margin: 0,
@@ -503,7 +503,7 @@ export function ComparePage({
         })
     : data.key;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
       <div style={{ ...HEAD_ROW, flexWrap: "wrap" }}>
         {back}
         <div style={{ display: "flex", flexDirection: "column", gap: 2, minInlineSize: 0 }}>
