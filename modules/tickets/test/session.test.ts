@@ -427,6 +427,7 @@ describe("tickets.mine (KO-906)", () => {
         screen: "S-06",
         branch: "tk-114-ticket-114",
         taken: false,
+        fix: null,
       },
       expect.objectContaining({ key: "TK-113", state: "in_review", taken: true }),
     ]);

@@ -4,6 +4,7 @@
  * (the test report, the check runs of its head commit, the reviews) and from the signed version. Koklo never merges:
  * nothing here, nor anywhere in the module, asks GitHub to.
  */
+import type { ScreenFact } from "./screen.ts";
 import { ticketOfBranch } from "./session.ts";
 import type { TicketState } from "./tickets.ts";
 
@@ -67,6 +68,8 @@ export interface PullRequestFacts {
   readonly report: TestReport | null;
   readonly runs: Readonly<Record<string, CheckRunFact>>;
   readonly reviews: Readonly<Record<string, ReviewFact>>;
+  /** The last screen pushed for the head commit (KO-908); absent or null before any. */
+  readonly screen?: ScreenFact | null;
 }
 
 export const NO_FACTS: PullRequestFacts = { report: null, runs: {}, reviews: {} };
@@ -164,9 +167,37 @@ export function scenariosCheck(facts: PullRequestFacts, tags: readonly string[])
     : check("failed", "scenariosFailed", { failed: total - passed, total, tags: list });
 }
 
-/** `Écran conforme à l’écran validé`: computed from the pushed screen by KO-908; waiting until one is pushed. */
-export function screenCheck(): CheckResult {
-  return check("pending", "screenWaiting");
+/**
+ * `Écran conforme à l’écran validé` (KO-908), from the last screen pushed for the head commit: it fails when a support
+ * drifts beyond the limit (`S-04 · le bouton « Continuer » est 6 px trop bas, seuil 4 px`, the largest drift of the
+ * supports) or lacks a key of the mockup (naming it); it waits while no screen, or not every validated support, was
+ * pushed; it passes with the largest drift (`S-06 · écart maximal 1 px, seuil 4 px`).
+ */
+export function screenCheck(facts: PullRequestFacts): CheckResult {
+  const fact = facts.screen;
+  if (!fact) return check("pending", "screenWaiting");
+  const verdicts = Object.values(fact.supports).filter((verdict) => verdict !== undefined);
+  const base = { screen: fact.screen, limit: fact.limit };
+  const drifting = verdicts
+    .filter((verdict) => !verdict.passed && verdict.worst)
+    .sort((a, b) => (b.worst?.pixels ?? 0) - (a.worst?.pixels ?? 0))[0]?.worst;
+  if (drifting) {
+    return check("failed", "screenDrift", {
+      ...base,
+      role: drifting.role,
+      text: drifting.text,
+      pixels: drifting.pixels,
+      kind: drifting.kind,
+    });
+  }
+  const missing = verdicts.find((verdict) => !verdict.passed && verdict.missing)?.missing;
+  if (missing) {
+    return check("failed", "screenMissing", { ...base, role: missing.role, text: missing.text });
+  }
+  const waiting = fact.expected.find((support) => !fact.supports[support]);
+  if (waiting) return check("pending", "screenPartial", { screen: fact.screen, support: waiting });
+  const drift = verdicts.reduce((largest, verdict) => Math.max(largest, verdict.drift), 0);
+  return check("passed", "screenPassed", { ...base, drift });
 }
 
 /** The signed version as Versions says it: signed or not, and its tag's name and whether it is set. */
@@ -221,7 +252,7 @@ export function checksOf(
   return {
     tests: testsCheck(facts),
     scenarios: scenariosCheck(facts, tags),
-    screen: screenCheck(),
+    screen: screenCheck(facts),
     version,
     review: reviewCheck(facts),
   };

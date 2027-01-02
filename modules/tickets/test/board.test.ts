@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ticketsBreakdowns,
   ticketsPullRequests,
+  ticketsScreenChecks,
   ticketsSessions,
   ticketsSprints,
   ticketsTickets,
@@ -106,6 +107,8 @@ function contextOf(
         { appliedAt: null, proposal: [{ screen: "S-03", screenTitle: "Ancien titre" }] },
       ];
     }
+    // No built screen was pushed (KO-908).
+    if (table === ticketsScreenChecks) return [];
     throw new Error("Unexpected table");
   });
   const update = vi.fn(

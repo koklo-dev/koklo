@@ -18,6 +18,7 @@ import {
 } from "../domain/tickets.ts";
 import { VersionNumber } from "./overview.ts";
 import { latestPullRequests, waitsForReview } from "./pull-request-rows.ts";
+import { driftOfScreens, latestScreens } from "./screen-rows.ts";
 
 const SIGNED_STATES = ["validated", "construction", "acceptance", "delivered"] as const;
 const FollowedVersion = z.object({ number: z.string(), state: z.enum(SIGNED_STATES) }).nullable();
@@ -101,10 +102,12 @@ export const readSprints = defineOperation({
     ]);
     const today = calendarDateIn(new Date(), ctx.timeZone);
     // The open pull requests waiting for a person's review come first (KO-907).
-    const pulls = await latestPullRequests(
-      ctx,
-      tickets.filter((ticket) => ticket.state !== "done").map((ticket) => ticket.id),
-    );
+    const open = tickets.filter((ticket) => ticket.state !== "done").map((ticket) => ticket.id);
+    const [pulls, screens] = await Promise.all([
+      latestPullRequests(ctx, open),
+      // The built screens drifting from the validated ones (KO-908).
+      latestScreens(ctx, open),
+    ]);
     const waiting = waitingTickets(
       tickets.map((ticket) => ({
         number: ticket.number,
@@ -113,6 +116,7 @@ export const readSprints = defineOperation({
         assigneeId: ticket.assigneeId ?? null,
         blockedReason: ticket.blockedReason ?? null,
         review: waitsForReview(pulls.get(ticket.id)),
+        drift: driftOfScreens(screens.get(ticket.id)),
       })),
     );
     const assignee = await assigneesOf(

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ticketsMessages } from "../../messages.ts";
 import type { OverviewRead } from "../../operations/overview.ts";
 import { BreakdownPage } from "./breakdown.tsx";
+import { ComparePage } from "./compare.tsx";
 import { SprintPage } from "./sprint.tsx";
 import { SprintsPage } from "./sprints.tsx";
 import { ALERT, CENTER, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
@@ -31,11 +32,12 @@ export const SPRINTS_ROUTE = "/sprints";
 export const BREAKDOWN_ROUTE = "/breakdown";
 export const sprintRoute = (number: number) => `/sprint/${number}`;
 export const ticketRoute = (key: string) => `/ticket/${key}`;
+export const compareRoute = (key: string) => `/ticket/${key}/compare`;
 type Page =
   | "sprints"
   | "breakdown"
   | { readonly sprint: number }
-  | { readonly ticket: string; readonly sprint?: undefined };
+  | { readonly ticket: string; readonly sprint?: undefined; readonly compare?: boolean };
 
 type Read =
   | { readonly kind: "loading" }
@@ -81,8 +83,11 @@ export function pageOf(path: string, data: OverviewRead): Page {
   if (asked === SPRINTS_ROUTE) return "sprints";
   const sprint = /^\/sprint\/(\d{1,4})$/.exec(asked)?.[1];
   if (sprint && Number(sprint) > 0) return { sprint: Number(sprint) };
-  const ticket = /^\/ticket\/(?:tk-)?(\d{1,9})$/i.exec(asked)?.[1];
-  if (ticket) return { ticket: `TK-${Number(ticket)}` };
+  const ticket = /^\/ticket\/(?:tk-)?(\d{1,9})(\/compare)?$/i.exec(asked);
+  if (ticket?.[1]) {
+    const key = `TK-${Number(ticket[1])}`;
+    return ticket[2] ? { ticket: key, compare: true } : { ticket: key };
+  }
   if (asked === BREAKDOWN_ROUTE) return "breakdown";
   return data.brokenDown ? "sprints" : "breakdown";
 }
@@ -227,6 +232,7 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
   const version = data?.version ?? null;
   const page = data ? pageOf(path, data) : undefined;
   const ticket = typeof page === "object" && "ticket" in page ? page.ticket : null;
+  const comparing = typeof page === "object" && "ticket" in page && page.compare === true;
   const sprintShown =
     typeof page !== "object"
       ? null
@@ -273,7 +279,14 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
                           label: m["tickets.sidebar.sprint"]({ number: sprintShown }),
                           onSelect: () => navigate(sprintRoute(sprintShown)),
                         },
-                    { id: "ticket", label: ticket },
+                    comparing
+                      ? {
+                          id: "ticket",
+                          label: ticket,
+                          onSelect: () => navigate(ticketRoute(ticket)),
+                        }
+                      : { id: "ticket", label: ticket },
+                    ...(comparing ? [{ id: "compare", label: m["tickets.trail.compare"]() }] : []),
                   ]
           : []
       }
@@ -326,12 +339,21 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
           />
         ) : page === "breakdown" ? (
           <BreakdownPage version={version.number} onCreated={() => navigate(SPRINTS_ROUTE)} m={m} />
+        ) : ticket !== null && comparing ? (
+          <ComparePage
+            key={`${ticket}-compare`}
+            ticket={ticket}
+            onBack={() => navigate(ticketRoute(ticket))}
+            onSprint={onTicketSprint}
+            m={m}
+          />
         ) : ticket !== null ? (
           <TicketPage
             key={ticket}
             ticket={ticket}
             onBack={(sprint) => navigate(sprint === null ? SPRINTS_ROUTE : sprintRoute(sprint))}
             onSprint={onTicketSprint}
+            onCompare={() => navigate(compareRoute(ticket))}
             m={m}
           />
         ) : (

@@ -24,6 +24,7 @@ import {
 import { message } from "../messages.ts";
 import { VersionNumber } from "./overview.ts";
 import { latestPullRequests } from "./pull-request-rows.ts";
+import { driftOfScreens, latestScreens } from "./screen-rows.ts";
 
 /** A ticket's pull request while open and not merged (KO-907): its number on the card and before `Terminé`. */
 const openPullRequest = (row: { number: number; state: string } | undefined) =>
@@ -154,9 +155,13 @@ export const readSprint = defineOperation({
     const held = [
       ...new Set(own.flatMap((ticket) => (ticket.assigneeId ? [ticket.assigneeId] : []))),
     ];
-    const [names, pulls] = await Promise.all([
+    const [names, pulls, screens] = await Promise.all([
       held.length > 0 ? ctx.people.names(held) : Promise.resolve(new Map<string, string>()),
       latestPullRequests(
+        ctx,
+        own.map((ticket) => ticket.id),
+      ),
+      latestScreens(
         ctx,
         own.map((ticket) => ticket.id),
       ),
@@ -181,8 +186,7 @@ export const readSprint = defineOperation({
           : null,
         features: ticket.featureIds.length,
         agent: working.some((session) => session.ticketId === ticket.id),
-        // The screen checks come with KO-908.
-        drift: null,
+        drift: driftOfScreens(screens.get(ticket.id)),
         pullRequest: openPullRequest(pulls.get(ticket.id)),
       })),
       people: team,

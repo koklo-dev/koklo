@@ -227,7 +227,7 @@ function validatedLine(m: Messages, format: ReturnType<typeof useFormat>, data: 
  * the client and when, `Comparer avec l’écran construit` once a built screen was pushed (KO-908); then `Personne`, her
  * avatar, her name and the agent working with her rights.
  */
-function SideCard({ data, m }: { data: TicketRead; m: Messages }) {
+function SideCard({ data, onCompare, m }: { data: TicketRead; onCompare(): void; m: Messages }) {
   const format = useFormat();
   const screen = data.screen;
   const person = data.ticket.assignee;
@@ -270,7 +270,11 @@ function SideCard({ data, m }: { data: TicketRead; m: Messages }) {
           </p>
           <p style={SIDE_LINE}>{validatedLine(m, format, data)}</p>
           {screen.pushed ? (
-            <Button variant="secondary" style={{ blockSize: 36, marginBlockStart: 10 }}>
+            <Button
+              variant="secondary"
+              onClick={onCompare}
+              style={{ blockSize: 36, marginBlockStart: 10 }}
+            >
               {m["tickets.screen.compare"]()}
             </Button>
           ) : null}
@@ -319,7 +323,7 @@ function SideCard({ data, m }: { data: TicketRead; m: Messages }) {
  * `À construire`: the features the ticket carries (each opens in the Functional app), its test scenarios, and when it
  * is done.
  */
-function BuildTab({ data, m }: { data: TicketRead; m: Messages }) {
+function BuildTab({ data, onCompare, m }: { data: TicketRead; onCompare(): void; m: Messages }) {
   const { openApp, hasApp } = useShell();
   const functional = hasApp(FUNCTIONAL_APP);
   const tags = data.features.map((feature) => feature.scenario).join(", ");
@@ -457,7 +461,7 @@ function BuildTab({ data, m }: { data: TicketRead; m: Messages }) {
           </ul>
         </section>
       </div>
-      <SideCard data={data} m={m} />
+      <SideCard data={data} onCompare={onCompare} m={m} />
     </div>
   );
 }
@@ -530,11 +534,14 @@ export function TicketPage({
   ticket,
   onBack,
   onSprint,
+  onCompare,
   m,
 }: {
   ticket: string;
   onBack(sprint: number | null): void;
   onSprint(sprint: number): void;
+  /** Opens the comparison with the validated screen (KO-908). */
+  onCompare(): void;
   m: Messages;
 }) {
   const { state, reload } = useTicket(ticket);
@@ -611,7 +618,7 @@ export function TicketPage({
           {
             value: "build",
             label: m["tickets.ticket.tabBuild"](),
-            content: <BuildTab data={data} m={m} />,
+            content: <BuildTab data={data} onCompare={onCompare} m={m} />,
           },
           {
             value: "session",
@@ -621,7 +628,14 @@ export function TicketPage({
           {
             value: "pullRequest",
             label: m["tickets.ticket.tabPullRequest"](),
-            content: <PullRequestTab ticket={data.ticket.key} open={tab === "pullRequest"} m={m} />,
+            content: (
+              <PullRequestTab
+                ticket={data.ticket.key}
+                open={tab === "pullRequest"}
+                onCompare={onCompare}
+                m={m}
+              />
+            ),
           },
           {
             value: "history",

@@ -1,5 +1,17 @@
-import { date, defineTable, integer, json, person, text, timestamp, uuid } from "@koklo/kit";
+import {
+  boolean,
+  date,
+  defineTable,
+  integer,
+  json,
+  person,
+  type TableRef,
+  text,
+  timestamp,
+  uuid,
+} from "@koklo/kit";
 import { type Checks, PULL_REQUEST_STATES, type PullRequestFacts } from "../domain/checks.ts";
+import { type ElementDrift, type KeyBox, type MissingElement, SUPPORTS } from "../domain/screen.ts";
 import { SESSION_STATES, STEP_SOURCES } from "../domain/session.ts";
 import { TICKET_STATES } from "../domain/tickets.ts";
 
@@ -174,4 +186,56 @@ export const ticketsPullRequests = defineTable(
     ],
     checks: [{ column: "state", oneOf: PULL_REQUEST_STATES }],
   },
+);
+
+/**
+ * A built screen pushed for a ticket (KO-908), one row per support: the pull request and head commit it was pushed for
+ * (null before the pull request exists), the screen and the mockup's revision it is compared with, the support's
+ * size, both pages' boxes by `data-k`, the drifts above the limit (largest first), the keys missing, the largest drift,
+ * the limit and whether it passed; who pushed it (a person, or her agent's token) and when; the fix asked of the agent
+ * (`Demander la correction à l’agent`), when and by whom. Its capture lives in `tickets_screen_captures`, read only by
+ * the comparison page.
+ */
+export const ticketsScreenChecks = defineTable(
+  "tickets_screen_checks",
+  {
+    projectId: uuid(),
+    ticketId: uuid(),
+    pullRequestId: uuid().optional(),
+    headSha: text().optional(),
+    screenId: text(),
+    mockupRevision: integer().optional(),
+    support: text(),
+    width: integer(),
+    height: integer(),
+    mockupBoxes: json<KeyBox[]>(),
+    builtBoxes: json<KeyBox[]>(),
+    drifts: json<ElementDrift[]>(),
+    missing: json<MissingElement[]>(),
+    drift: integer(),
+    limit: integer(),
+    passed: boolean(),
+    agentTokenId: text().optional(),
+    pushedBy: person().optional(),
+    pushedAt: timestamp(),
+    fixRequestedAt: timestamp().optional(),
+    fixRequestedBy: person().optional(),
+  },
+  {
+    indexes: [
+      { columns: ["organizationId", "ticketId", "pushedAt"] },
+      { columns: ["organizationId", "projectId", "pushedAt"] },
+    ],
+    checks: [{ column: "support", oneOf: SUPPORTS }],
+  },
+);
+
+/** The built page's capture of a screen check (PNG in base64, 2 MB at most), apart so lists never read it. */
+export const ticketsScreenCaptures = defineTable(
+  "tickets_screen_captures",
+  {
+    checkId: uuid().references((): TableRef => ticketsScreenChecks, { onDelete: "cascade" }),
+    png: text(),
+  },
+  { indexes: [{ columns: ["organizationId", "checkId"], unique: true }] },
 );

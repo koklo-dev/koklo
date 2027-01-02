@@ -2,6 +2,8 @@ import { defineApp, defineModule, z } from "@koklo/kit";
 import {
   ticketsBreakdowns,
   ticketsPullRequests,
+  ticketsScreenCaptures,
+  ticketsScreenChecks,
   ticketsSessionSteps,
   ticketsSessions,
   ticketsSprints,
@@ -17,6 +19,7 @@ import {
 import { createTickets, proposeBreakdown, readBreakdown } from "./src/operations/breakdown.ts";
 import { readOverview } from "./src/operations/overview.ts";
 import { linkPullRequest, readPullRequest, reportTests } from "./src/operations/pull-request.ts";
+import { pushScreen, readScreenCheck, requestFix } from "./src/operations/screen.ts";
 import {
   endSession,
   readMine,
@@ -62,6 +65,17 @@ export {
   withReview,
 } from "./src/domain/checks.ts";
 export {
+  BOXES_MAX,
+  CAPTURE_MAX_BYTES,
+  compareScreens,
+  DRIFT_KINDS,
+  driftOf,
+  ELEMENT_ROLES,
+  type ElementRole,
+  type KeyBox,
+  type ScreenComparison,
+} from "./src/domain/screen.ts";
+export {
   AGENT_CLIENTS,
   type AgentClient,
   clientOfName,
@@ -106,6 +120,7 @@ export {
   type PullRequestRead,
   pullRequestUrl,
 } from "./src/operations/pull-request.ts";
+export type { ScreenCheckRead } from "./src/operations/screen.ts";
 export type { SessionRead } from "./src/operations/session.ts";
 export type { SearchRead, SprintsRead } from "./src/operations/sprints.ts";
 export type { TicketBriefRead, TicketRead } from "./src/operations/ticket.ts";
@@ -162,11 +177,14 @@ export const tickets = defineModule({
     readPullRequest,
     linkPullRequest,
     reportTests,
+    pushScreen,
+    readScreenCheck,
+    requestFix,
   ],
   events: {
     // A breakdown was proposed, the version's tickets were created (KO-902), or a ticket was moved, given, flagged or
     // cleared (KO-904), an agent took one or reported a step of its session (KO-906), its pull request or its checks
-    // changed (KO-907): the open windows read again.
+    // changed (KO-907), a built screen was pushed or its fix asked (KO-908): the open windows read again.
     "tickets.changed": z.object({ version: z.string(), tickets: z.number().int() }),
   },
   tables: [
@@ -176,6 +194,8 @@ export const tickets = defineModule({
     ticketsSessions,
     ticketsSessionSteps,
     ticketsPullRequests,
+    ticketsScreenChecks,
+    ticketsScreenCaptures,
   ],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
@@ -196,6 +216,8 @@ export const tickets = defineModule({
         { path: "/sprint/$sprint", load: screen },
         // A ticket's page: what it asks, its session, its pull request, its history (KO-905).
         { path: "/ticket/$ticket", load: screen },
+        // The built screen beside or over the validated one (KO-908).
+        { path: "/ticket/$ticket/compare", load: screen },
       ],
       start: "/",
       // The version, its sprints and the team's agents are content the screen gives.
