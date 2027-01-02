@@ -301,5 +301,15 @@
   "tickets.compare.failed": "Impossible de lire la comparaison.",
   "tickets.compare.capture": "Capture de l’écran construit, {support}",
   "tickets.compare.mockup": "Maquette validée, {support}",
-  "tickets.pullRequest.compare": "Comparer avec l’écran validé"
+  "tickets.pullRequest.compare": "Comparer avec l’écran validé",
+  "tickets.activity.fix": "corrige un écart de {pixels} px",
+  "tickets.activity.fixMissing": "corrige un écart avec l’écran validé",
+  "tickets.activity.fixDetail": "Le contrôle « écran conforme » bloque : {summary}.",
+  "tickets.activity.review": "attend la relecture",
+  "tickets.activity.reviewDetail": "Pull request #{number} ouverte, elle attend la relecture de {names}.",
+  "tickets.activity.reviewDetailAnyone": "Pull request #{number} ouverte, elle attend une relecture.",
+  "tickets.activity.pullRequest": "pull request #{number} ouverte",
+  "tickets.activity.blocked": "bloqué",
+  "tickets.activity.working": "au travail",
+  "tickets.activity.workingDetail": "A pris {key}."
 }

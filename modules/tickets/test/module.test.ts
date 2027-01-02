@@ -114,6 +114,7 @@ describe("the Tickets module (KO-901)", () => {
       ["tickets.pushScreen", "tickets.manage", "write"],
       ["tickets.screenCheck", "tickets.read", "read"],
       ["tickets.requestFix", "tickets.manage", "write"],
+      ["tickets.agentActivity", "tickets.read", "read"],
     ]);
     expect(Object.keys(tickets.events ?? {})).toEqual(["tickets.changed"]);
   });

@@ -9,6 +9,7 @@ import {
   ticketsSprints,
   ticketsTickets,
 } from "./src/db/tables.ts";
+import { readAgentActivity } from "./src/operations/agent-activity.ts";
 import {
   assignTicket,
   blockTicket,
@@ -111,6 +112,11 @@ export {
   ticketKey,
 } from "./src/domain/tickets.ts";
 export { ticketsMessages } from "./src/messages.ts";
+export {
+  ACTIVITY_KINDS,
+  type ActivityKind,
+  type AgentActivityRead,
+} from "./src/operations/agent-activity.ts";
 export type { BoardTicketRead, SprintRead } from "./src/operations/board.ts";
 export type { BreakdownRead } from "./src/operations/breakdown.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
@@ -180,6 +186,7 @@ export const tickets = defineModule({
     pushScreen,
     readScreenCheck,
     requestFix,
+    readAgentActivity,
   ],
   events: {
     // A breakdown was proposed, the version's tickets were created (KO-902), or a ticket was moved, given, flagged or
