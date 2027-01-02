@@ -22,6 +22,8 @@ export interface DemoState {
 }
 
 const dock = (page: Page) => page.getByRole("navigation", { name: "Dock" });
+/** Wider than a phone: the windows keep their sidebar (the phone audits, KO-913). */
+const wide = (page: Page) => (page.viewportSize()?.width ?? 1440) > 700;
 
 /** The boards show no hover: once a step has clicked, the pointer goes back where it rests. */
 const parkPointer = (page: Page) => page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
@@ -197,6 +199,17 @@ function agentSheet(demo: string, line: string, theme?: "dark"): DemoState {
       await parkPointer(page);
     },
   };
+}
+
+/**
+ * The dock once the Agents module replaced its stand-in (KO-913): no entry for the open Agents window, whose app has no
+ * place in the dock. Drawn for a moment on a slow machine, that entry left the dock's icons rendered a fraction of a
+ * pixel off in CI (FinAgents and FinAgentsLea at 1.22 % on the dock's region).
+ */
+async function settledDock(page: Page): Promise<void> {
+  await dock(page)
+    .getByRole("button", { name: "Agents", exact: true })
+    .waitFor({ state: "detached" });
 }
 
 /** The Agents app's connect page (KO-910), in one of its moments, once `moment` sees it drawn. */
@@ -890,7 +903,8 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=tickets",
     ready: async (page) => {
       await page.getByRole("heading", { name: "Découper v0.1.0 en tickets" }).waitFor();
-      await page.getByRole("button", { name: /Découpage proposé/ }).waitFor();
+      // On a phone the sidebar folds into a picker (KO-913).
+      if (wide(page)) await page.getByRole("button", { name: /Découpage proposé/ }).waitFor();
       await page.getByRole("button", { name: "Créer les 14 tickets" }).waitFor();
       await page.getByText("1–10 sur 14").waitFor();
       await parkPointer(page);
@@ -904,7 +918,7 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=tickets&tickets=sprints",
     ready: async (page) => {
       await page.getByRole("heading", { name: "Tickets de v0.1.0" }).waitFor();
-      await page.getByRole("button", { name: /Agents/ }).waitFor();
+      if (wide(page)) await page.getByRole("button", { name: /Agents/ }).waitFor();
       await page.getByText("Écart de 6 px avec l’écran validé").waitFor();
       await page.getByText("1–2 sur 2").waitFor();
       await parkPointer(page);
@@ -1012,6 +1026,7 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await page.getByRole("heading", { name: "Agents", exact: true, level: 1 }).waitFor();
       await page.getByText("TK-110 · attend la relecture").waitFor();
       await page.getByText("1–3 sur 3").waitFor();
+      await settledDock(page);
       await parkPointer(page);
     },
   },
@@ -1022,6 +1037,7 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await page.getByRole("heading", { name: "Agents de l’équipe", level: 1 }).waitFor();
       await page.getByText("Vous n’avez pas encore branché d’agent").waitFor();
       await page.getByText("1–3 sur 3").waitFor();
+      await settledDock(page);
       await parkPointer(page);
     },
   },
@@ -2051,6 +2067,27 @@ const DESIGN_DARK = [
   "architectureComposants",
   "architectureDecision",
   "architectureFlux",
+  // The Tickets and Agents apps and Marie's Avancement (KO-913): FinTicketsSombre draws sprint 2 in columns,
+  // FinAgentsSombre an agent's sheet and FinMarieAvancementSombre her overview; the other screens have no dark board.
+  "ticketsDecoupage",
+  "ticketsSprints",
+  "ticketsSprintList",
+  "ticketsTicket",
+  "ticketsSession",
+  "ticketsPullRequest",
+  "ticketsEcart",
+  "ticketsComparer",
+  "ticketsAgents",
+  "agentsList",
+  "agentsLea",
+  "agentsPause",
+  "agentsActions",
+  "agentsRights",
+  "agentsConnect",
+  "agentsAuthorize",
+  "agentsConnected",
+  "client-progress-group",
+  "client-progress-feature",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
