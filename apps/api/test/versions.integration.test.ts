@@ -264,6 +264,7 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
       "data",
       "technical",
       "architecture",
+      "tickets",
     ];
     const shipped = installedModules.filter((m) => !preview.includes(m.id));
     const all = [...shipped, ...preview.map(module)];
@@ -283,6 +284,10 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
     expect(enabledModuleIds(all, ["framing", "technical"])).toContain("technical");
     expect(enabledModuleIds(all, ["framing", "technical"])).not.toContain("architecture");
     expect(enabledModuleIds(all, ["framing", "architecture"])).toContain("architecture");
+    expect(enabledModuleIds(all, ["framing", "versions", "design"])).not.toContain("tickets");
+    expect(enabledModuleIds(all, ["framing", "versions", "design", "tickets"])).toContain(
+      "tickets",
+    );
     expect(
       loadModules(installedModules, enabledModuleIds(installedModules, [])).modules,
     ).toHaveLength(shipped.length);
