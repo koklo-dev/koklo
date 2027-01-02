@@ -12,6 +12,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { acceptanceMessages } from "../../messages.ts";
 import type { TrialsRead } from "../../operations/client-trials.ts";
 import { type Capture, ReturnDialog } from "./return-dialog.tsx";
+import {
+  DECLINED_ROUTE,
+  DoneCard,
+  REPORT_ROUTE,
+  SignDialog,
+  ThanksPage,
+  useClientReport,
+} from "./sign.tsx";
 import { TrialPage } from "./trial-page.tsx";
 import { GroupPage, OverviewPage } from "./trials-pages.tsx";
 import { type Messages, MUTED, PAGE, type TrialsGroup } from "./trials-parts.tsx";
@@ -22,12 +30,14 @@ export const trialRoute = (group: string, index: number) => `${groupRoute(group)
 
 export type Place =
   | { readonly kind: "overview" }
+  | { readonly kind: "report"; readonly declined: boolean }
   | { readonly kind: "group"; readonly group: string }
   | { readonly kind: "trial"; readonly group: string; readonly index: number };
 
 /** The page a path names: the overview, a group, or a trial of a group (its place, from 0). */
 export function placeOf(path: string): Place {
   const parts = (path.split("?")[0] ?? "").split("/").filter(Boolean);
+  if (parts[0] === "report") return { kind: "report", declined: parts[1] === "declined" };
   if (parts[0] !== "group" || !parts[1]) return { kind: "overview" };
   const group = decodeURIComponent(parts[1]);
   const index = Number(parts[2]);
@@ -94,30 +104,38 @@ function GroupsSidebar({
  * Marie's `Vos essais` (KO-1005, boards FinMarieEssaisAccueil, FinMarieEssaisGroupe, FinMarieEssai): her trials on the
  * test version, in her words, group by group; a trial's steps and what should happen, her answer "Ça marche" or "Ça ne
  * marche pas" with her words and a capture (KO-1006), and the team's answer. Never a scenario, a ticket, a person of the
- * team nor a commit.
+ * team nor a commit. Once every trial is played, the card to sign the acceptance report, her dialog and her thanks (KO-1010).
  */
 export default function TrialsScreen({ path, navigate }: AppWindowProps) {
   const format = useFormat();
   const m = useMemo(() => bindMessages(acceptanceMessages, format.locale), [format.locale]);
   const host = useModuleHost();
-  const { openPanel } = useShell();
+  const { openPanel, showDesktop } = useShell();
   const { state, reload } = useTrials();
+  const [signing, setSigning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   const [returning, setReturning] = useState(false);
   const place = placeOf(path);
   const data = state.kind === "read" ? state.data : undefined;
+  const allPlayed = data !== undefined && data.total > 0 && data.played === data.total;
+  const { report, reload: reloadReport } = useClientReport(allPlayed || place.kind === "report");
   const group =
-    place.kind === "overview" ? undefined : data?.groups.find((item) => item.id === place.group);
+    place.kind === "overview" || place.kind === "report"
+      ? undefined
+      : data?.groups.find((item) => item.id === place.group);
   const trial = place.kind === "trial" ? group?.trials[place.index] : undefined;
   const title = m["acceptance.client.title"]();
   const trail = (
     <WindowBreadcrumb
       label={m["acceptance.client.trail"]()}
       items={[
-        place.kind === "overview" || !group
+        place.kind === "overview" || (place.kind !== "report" && !group)
           ? { id: "overview", label: title }
           : { id: "overview", label: title, onSelect: () => navigate("/") },
+        ...(place.kind === "report"
+          ? [{ id: "report", label: m["acceptance.thanks.trail"]() }]
+          : []),
         ...(group
           ? [
               trial
@@ -212,7 +230,40 @@ export default function TrialsScreen({ path, navigate }: AppWindowProps) {
     if (key === "acceptance.error.trialsClosed") return m["acceptance.client.closed"]();
     return undefined;
   };
-  const gone = place.kind !== "overview" && (!group || (place.kind === "trial" && !trial));
+  const signNow = async (decision: "accepted" | "reserves" | "refused", words: string) => {
+    await host.call("acceptance.sign", {
+      projectId: host.projectId,
+      fingerprint: report?.report?.fingerprint ?? "",
+      decision,
+      words,
+    });
+    setSigning(false);
+    reload();
+    reloadReport();
+    navigate(decision === "refused" ? DECLINED_ROUTE : REPORT_ROUTE);
+  };
+  /** Her signature refused: the report withdrawn or changed meanwhile, or her words missing; else the generic line. */
+  const signRefusal = (error: unknown): string | undefined => {
+    const refused = host.errorOf(error);
+    if (refused?.key === "acceptance.error.reportWithdrawn") {
+      reloadReport();
+      return m["acceptance.error.reportWithdrawn"]();
+    }
+    if (refused?.key === "acceptance.error.reportChanged") {
+      reloadReport();
+      return m["acceptance.error.reportChanged"]();
+    }
+    if (refused?.key === "acceptance.error.signWords") {
+      return m["acceptance.error.signWords"]({
+        decision: String(refused.params.decision ?? "refused"),
+      });
+    }
+    return undefined;
+  };
+  const gone =
+    place.kind !== "overview" &&
+    place.kind !== "report" &&
+    (!group || (place.kind === "trial" && !trial));
   const closed =
     campaign.state === "open" ? null : (
       <p style={{ ...MUTED, marginBlockStart: 16 }}>{m["acceptance.client.closed"]()}</p>
@@ -225,10 +276,22 @@ export default function TrialsScreen({ path, navigate }: AppWindowProps) {
       <div style={PAGE}>
         {gone ? (
           <p style={MUTED}>{m["acceptance.client.gone"]()}</p>
+        ) : place.kind === "report" ? (
+          <ThanksPage report={report} declined={place.declined} onDesktop={showDesktop} m={m} />
         ) : place.kind === "overview" || !group ? (
           <OverviewPage
             data={data}
             campaign={campaign}
+            done={
+              allPlayed ? (
+                <DoneCard
+                  report={report}
+                  onSign={() => setSigning(true)}
+                  onSeen={() => navigate(REPORT_ROUTE)}
+                  m={m}
+                />
+              ) : null
+            }
             endsOn={format.calendarDate(campaign.endsOn, { day: "numeric", month: "long" })}
             onGroup={(id) => navigate(groupRoute(id))}
             m={m}
@@ -265,6 +328,15 @@ export default function TrialsScreen({ path, navigate }: AppWindowProps) {
           onClose={() => setReturning(false)}
           onSend={(words, capture) => sendReturn(trial.key, words, capture)}
           errorText={refusal}
+          m={m}
+        />
+      ) : null}
+      {signing && report?.report ? (
+        <SignDialog
+          report={report.report}
+          onClose={() => setSigning(false)}
+          onSign={signNow}
+          errorText={signRefusal}
           m={m}
         />
       ) : null}

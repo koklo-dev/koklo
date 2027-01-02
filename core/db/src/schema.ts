@@ -191,6 +191,12 @@ export const projectVersions = pgTable(
      * version's page, never imported. The commit it points to.
      */
     handTagSha: text("hand_tag_sha"),
+    /**
+     * When the client signed the acceptance report (KO-1010), and the commit her signature is tied to: the one the
+     * `koklo/version` check turns green. Null until she accepts it.
+     */
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedCommit: text("accepted_commit"),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
   },
   (t) => [

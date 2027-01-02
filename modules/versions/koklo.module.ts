@@ -28,6 +28,7 @@ export {
   followSpec,
   getSpec,
   markAcceptanceSpec,
+  markAcceptedSpec,
   markBuildingSpec,
   remindSpec,
   submitSpec,

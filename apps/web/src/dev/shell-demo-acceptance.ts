@@ -20,7 +20,7 @@ import {
  * KO-1006); `&acceptance=returns` on the campaign's returns (FinRecetteRetours, KO-1007); `&acceptance=classify` on
  * Marie's trial E-05 reached from them, Koklo proposing a change request (FinRecetteClasser); `&acceptance=notes` on
  * the release notes Koklo wrote (FinRecetteNotes, KO-1008); `&acceptance=report` on the report not ready yet
- * (FinRecettePVPasPret, KO-1009); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
+ * (FinRecettePVPasPret, KO-1009); `&acceptance=signed` on the report Marie signed (FinRecetteSigne, KO-1010); `&acceptance=notbuilt` while 3 tickets are still open; `&acceptance=none` before any version is
  * signed; `loading` never answers; `failed` cannot read.
  */
 export type AcceptanceDemo =
@@ -34,6 +34,7 @@ export type AcceptanceDemo =
   | "classify"
   | "notes"
   | "report"
+  | "signed"
   | "notbuilt"
   | "none"
   | "loading"
@@ -49,6 +50,7 @@ const DEMOS: readonly AcceptanceDemo[] = [
   "classify",
   "notes",
   "report",
+  "signed",
   "notbuilt",
   "none",
   "loading",
@@ -66,7 +68,7 @@ export function acceptanceDemoAt(demo: AcceptanceDemo): string | undefined {
   if (demo === "returns") return "/returns";
   if (demo === "classify") return "/trial/E-05?from=returns";
   if (demo === "notes") return "/notes";
-  if (demo === "report") return "/report";
+  if (demo === "report" || demo === "signed") return "/report";
   return undefined;
 }
 
@@ -264,7 +266,7 @@ function overviewOf(demo: AcceptanceDemo) {
     return { ...base, built: false, proposal: null, tickets: { total: 14, done: 11 } };
   }
   if (demo === "proposed") return base;
-  const ready = demo === "ready";
+  const ready = demo === "ready" || demo === "signed";
   return {
     ...base,
     version: { number: "0.1.0", state: "acceptance" },
@@ -272,7 +274,7 @@ function overviewOf(demo: AcceptanceDemo) {
     campaign: {
       key: "R-1",
       number: 1,
-      state: "open",
+      state: demo === "signed" ? "signed" : "open",
       startsOn: "2027-02-25",
       endsOn: "2027-03-03",
       environment: {
@@ -298,7 +300,7 @@ function overviewOf(demo: AcceptanceDemo) {
     client: "Marie",
     run: { commit: "a3f9c21e5b7d", at: "2027-02-25T09:00:00.000Z", total: 120, passed: 119 },
     returns: ready ? { open: 0, blocking: 0 } : { open: 2, blocking: 1 },
-    report: ready ? "ready" : "not_ready",
+    report: demo === "signed" ? "signed" : ready ? "ready" : "not_ready",
   };
 }
 
@@ -318,7 +320,8 @@ export function withDemoAcceptance(host: ModuleHost, demo: AcceptanceDemo): Modu
     }
     if (operation === "acceptance.returns") return Promise.resolve(returnsOf() as Output);
     if (operation === "acceptance.notes") return Promise.resolve(notesOf() as Output);
-    if (operation === "acceptance.report") return Promise.resolve(reportOf() as Output);
+    if (operation === "acceptance.report")
+      return Promise.resolve(reportOf(demo === "signed") as Output);
     const id = String((input as { return?: unknown }).return ?? "");
     if (operation === "acceptance.return") return Promise.resolve(returnOf(id) as Output);
     // Koklo's proposal is already there: asking again answers the same.

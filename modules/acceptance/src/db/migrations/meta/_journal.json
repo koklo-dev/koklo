@@ -50,6 +50,13 @@
       "when": 1798908263264,
       "tag": "0006_acceptance-reports",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798910258984,
+      "tag": "0007_signed-reports",
+      "breakpoints": true
     }
   ]
 }

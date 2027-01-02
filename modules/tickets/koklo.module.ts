@@ -33,6 +33,7 @@ import {
 import { readSprints, searchTicketsOperation } from "./src/operations/sprints.ts";
 import { readBrief, readHistory, readTicket } from "./src/operations/ticket.ts";
 import { privacy } from "./src/privacy.ts";
+import { ticketReserves } from "./src/subscriptions.ts";
 
 export {
   BLOCKED_REASON_MAX,
@@ -210,6 +211,8 @@ export const tickets = defineModule({
     createDefect,
     readDefects,
   ],
+  // The client's reserves on the acceptance report become minor defects' tickets (KO-1010).
+  subscriptions: [ticketReserves],
   events: {
     // A breakdown was proposed, the version's tickets were created (KO-902), or a ticket was moved, given, flagged or
     // cleared (KO-904), an agent took one or reported a step of its session (KO-906), its pull request or its checks

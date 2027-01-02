@@ -236,6 +236,21 @@ export function testEnvironmentOf(
   return found ? { name: found.title, url: addressOf(found.summary ?? "") } : null;
 }
 
+/**
+ * The production address among the Technical deliverable's environments (KO-1010, her thanks page names it), without its
+ * scheme (`reserver.salon-lumiere.fr`); null when none is production or it has no address.
+ */
+export function productionOf(environments: readonly EnvironmentFact[]): string | null {
+  const found = environments.find(
+    (item) => PRODUCTION.test(item.id.trim()) || PRODUCTION.test(item.title.trim()),
+  );
+  const address = (found?.summary ?? "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/$/, "");
+  return address === "" ? null : address;
+}
+
 /** A commit: 7 to 40 hexadecimal characters. */
 export const COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i;
 

@@ -24,6 +24,7 @@ import { recordResult, reportRun } from "./src/operations/results.ts";
 import { sendReturn } from "./src/operations/returns.ts";
 import { addReturn, readReturn, readReturns } from "./src/operations/returns-list.ts";
 import { searchAcceptance } from "./src/operations/search.ts";
+import { readClientReport, sign } from "./src/operations/sign.ts";
 import { readTrial } from "./src/operations/trial.ts";
 import { addTrial, editTrial, removeTrial } from "./src/operations/trials.ts";
 import { privacy } from "./src/privacy.ts";
@@ -141,6 +142,8 @@ export const acceptance = defineModule({
     readReport,
     sendReport,
     withdrawReport,
+    readClientReport,
+    sign,
   ],
   // A defect's ticket done closes its return and sends her trial back to replay (KO-1007).
   subscriptions: [closeFixedReturn],
@@ -148,6 +151,12 @@ export const acceptance = defineModule({
     // Something of the acceptance changed (one event per write, one for a whole CI run): only the Acceptance queries
     // read again (KO-1280).
     "acceptance.changed": z.object({}),
+    // The client signed with reserves (KO-1010): the Tickets module makes each one's minor defect ticket, as she may not.
+    "acceptance.reservesSigned": z.object({
+      projectId: z.uuid(),
+      version: z.string(),
+      reserves: z.array(z.object({ returnId: z.uuid(), title: z.string() })),
+    }),
   },
   tables: [
     acceptanceCampaigns,
@@ -220,6 +229,9 @@ export const acceptance = defineModule({
           { path: "/", load: clientScreen },
           { path: "/group/$group", load: clientScreen },
           { path: "/group/$group/$trial", load: clientScreen },
+          // Her thanks once she signed the acceptance report, or declined it (KO-1010).
+          { path: "/report", load: clientScreen },
+          { path: "/report/declined", load: clientScreen },
         ],
         sidebar: [
           { id: "overview", label: "acceptance.client.overview", icon: "checklist", route: "/" },

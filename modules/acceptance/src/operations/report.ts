@@ -16,13 +16,14 @@ import {
   acceptanceReports,
   acceptanceRuns,
   acceptanceScenarios,
+  REPORT_DECISIONS,
 } from "../db/tables.ts";
 import { campaignKey } from "../domain/campaign.ts";
 import { CONDITIONS, fingerprintOf, firstMissing, type ReportContent } from "../domain/report.ts";
 import { message } from "../messages.ts";
 import { VersionNumber } from "./overview.ts";
 import { CampaignOut, campaignOut } from "./pages.ts";
-import { reportFacts, sentReport } from "./report-facts.ts";
+import { ownersOf, reportFacts, sentReport } from "./report-facts.ts";
 import { takeRun } from "./results.ts";
 import { actorId, campaignOf } from "./shared.ts";
 
@@ -43,6 +44,7 @@ export const ContentOut = z.object({
     toFix: z.number().int(),
     fixed: z.number().int(),
     changes: z.number().int(),
+    changesIn: z.string().nullable().default(null),
   }),
   fixed: z.array(z.string()),
   minor: z.array(z.string()),
@@ -52,6 +54,8 @@ export const ContentOut = z.object({
   }),
   signer: z.object({ name: z.string(), company: z.string().nullable() }).nullable(),
   commit: z.string(),
+  /** Where the version goes live (the Technical deliverable's production address); null when unknown. */
+  production: z.string().nullable().default(null),
 });
 
 const ConditionOut = z.discriminatedUnion("id", [
@@ -90,6 +94,15 @@ const ReportOut = z.object({
   ready: z.boolean(),
   /** When it was sent and by whom (a display name); null before it is sent or once withdrawn. */
   sent: z.object({ at: z.string(), by: z.string().nullable() }).nullable(),
+  /** Her decision once she signed (KO-1010): accepted, with reserves (her words) or refused, when and by whom. */
+  signature: z
+    .object({
+      decision: z.enum(REPORT_DECISIONS),
+      words: z.string(),
+      at: z.string(),
+      by: z.string().nullable(),
+    })
+    .nullable(),
   /** A newer commit the CI reported on the test environment since the report was sent; null otherwise. */
   newerCommit: z.string().nullable(),
   /** Whether the person sends and withdraws it (`acceptance.manage`). */
@@ -122,7 +135,8 @@ export const readReport = defineOperation({
       newerCommitOf(ctx, campaign),
       ctx.can("acceptance.manage"),
     ]);
-    const names = sent?.sentBy ? await ctx.people.names([sent.sentBy]) : new Map<string, string>();
+    const people = [sent?.sentBy, sent?.signedBy].filter((id): id is string => Boolean(id));
+    const names = people.length > 0 ? await ctx.people.names(people) : new Map<string, string>();
     return {
       campaign: campaignOut(campaign),
       content: (sent ? sent.content : facts.content) as z.input<typeof ContentOut>,
@@ -134,6 +148,15 @@ export const readReport = defineOperation({
             by: sent.sentBy ? (names.get(sent.sentBy) ?? null) : null,
           }
         : null,
+      signature:
+        sent?.decision && sent.signedAt
+          ? {
+              decision: sent.decision as (typeof REPORT_DECISIONS)[number],
+              words: sent.words ?? "",
+              at: sent.signedAt.toISOString(),
+              by: sent.signedBy ? (names.get(sent.signedBy) ?? null) : null,
+            }
+          : null,
       newerCommit: campaign.state === "sent" ? (newer?.commit ?? null) : null,
       canManage,
     };
@@ -217,6 +240,7 @@ export const sendReport = defineOperation({
       fingerprint,
       sentBy: actorId(ctx),
       sentAt: at,
+      copyTo: await ownersOf(ctx, campaign.projectId),
     });
     await ctx.db.update(acceptanceCampaigns, { id: campaign.id }, { state: "sent", frozenAt: at });
     const notified = await tellClient(ctx, campaign);

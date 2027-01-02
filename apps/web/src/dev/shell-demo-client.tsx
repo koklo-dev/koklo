@@ -26,7 +26,7 @@ import {
 import { clientDesignDemoOf, withDemoClientDesign } from "./shell-demo-client-design.ts";
 import { withDemoProgress } from "./shell-demo-client-progress.ts";
 import { withDemoClientSpec } from "./shell-demo-client-spec.ts";
-import { withDemoTrials } from "./shell-demo-client-trials.ts";
+import { trialsDemoOf, withDemoTrials } from "./shell-demo-client-trials.ts";
 import {
   DELIVERABLE_MODULES,
   useDeliverablesDemo,
@@ -184,6 +184,7 @@ export function ClientShellDemo() {
             deliverables,
           ),
         ),
+        trialsDemoOf(query().get("trials")),
       ),
     [proposalLabels, proposalErrorText, next, design, deliverables],
   );

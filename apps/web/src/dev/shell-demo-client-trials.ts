@@ -5,8 +5,15 @@ import type { ModuleHost } from "@koklo/shell";
  * FinMarieEssaisGroupe, FinMarieEssai): campaign R-1 on the test version until 3 March, 7 trials done out of 12, one
  * return sent on Rappels (`&at=/group/rappels/1`, board FinMarieEssaiReponse: her words and the team's answer), her idea
  * on the deposit sent to the next version. There is no API: the host answers `acceptance.trials` from this data; her
- * answers and returns are accepted and change nothing (no event reaches the demo).
+ * answers and returns are accepted and change nothing (no event reaches the demo). `&trials=done` once she played all
+ * twelve and the team sent the acceptance report (KO-1010, boards FinMarieEssaisFaits, FinMariePVSigner); `&trials=signed`
+ * once she signed it (board FinMariePVSigne: `Voir le procès-verbal` opens her thanks).
  */
+
+export type TrialsDemo = "open" | "done" | "signed";
+
+export const trialsDemoOf = (value: string | null): TrialsDemo =>
+  value === "done" || value === "signed" ? value : "open";
 
 const STEPS_OPEN = "Ouvrez la version de test : recette.salon-lumiere.fr.";
 const STEPS_LOOK = "Regardez si tout se passe comme écrit ci-dessous.";
@@ -181,9 +188,12 @@ function groupsOf() {
 const PLAYED: readonly State[] = ["works", "idea_sent", "returned"];
 
 /** The demo's answer to `acceptance.trials` (the Acceptance module's `TrialsRead`: a module is never imported here). */
-export function demoTrials() {
+export function demoTrials(demo: TrialsDemo = "open") {
   const groups = groupsOf().map((group) => {
-    const trials = group.trials;
+    const trials =
+      demo === "open"
+        ? group.trials
+        : group.trials.map((item) => ({ ...item, state: "works" as State, answer: null }));
     const played = trials.filter((item) => PLAYED.includes(item.state)).length;
     const states = trials.map((item) => item.state);
     const state = states.includes("returned")
@@ -201,20 +211,72 @@ export function demoTrials() {
         url: "https://recette.salon-lumiere.fr",
         note: "comme le vrai site, mais rien n’y est payé pour de vrai",
       },
-      state: "open" as const,
+      state:
+        demo === "open"
+          ? ("open" as const)
+          : demo === "done"
+            ? ("sent" as const)
+            : ("signed" as const),
     },
     played: groups.reduce((sum, group) => sum + group.played, 0),
     total: groups.reduce((sum, group) => sum + group.total, 0),
     groups,
-    canTry: true,
+    canTry: demo === "open",
     agency: "Atelier Lumière",
   };
 }
 
+/** `acceptance.clientReport` (board FinMariePVSigner): the report the team sent her, or signed once she did. */
+export function demoClientReport(demo: TrialsDemo) {
+  if (demo === "open") return { report: null, canSign: false };
+  return {
+    report: {
+      campaign: "R-1",
+      fingerprint: "5f3c9a1e".repeat(8),
+      sentAt: "2027-03-03T09:00:00.000Z",
+      signature:
+        demo === "signed"
+          ? { decision: "accepted", words: "", at: "2027-03-03T15:00:00.000Z" }
+          : null,
+      content: {
+        project: "Portail de réservation",
+        version: "0.1.0",
+        startsOn: "2027-02-25",
+        endsOn: "2027-03-03",
+        environment: "recette.salon-lumiere.fr",
+        checks: { passed: 96, total: 96 },
+        trials: { played: 12, total: 12 },
+        returns: { toFix: 0, fixed: 2, changes: 1, changesIn: "0.2.0" },
+        fixed: ["Le rappel part bien la veille à 18 h"],
+        minor: [],
+        notes: { lines: [], later: "Choisir le montant de l’acompte, dans la version 0.2.0" },
+        signer: { name: "Marie Lefèvre", company: "Salon Lumière" },
+        production: "reserver.salon-lumiere.fr",
+      },
+    },
+    canSign: demo === "done",
+  };
+}
+
 /** The host given, answering her `Vos essais` from the demo. */
-export function withDemoTrials(host: ModuleHost): ModuleHost {
+export function withDemoTrials(host: ModuleHost, demo: TrialsDemo = "open"): ModuleHost {
   const answer = <Output>(operation: string, input: unknown, next: ModuleHost["call"]) => {
-    if (operation === "acceptance.trials") return Promise.resolve(demoTrials() as Output);
+    if (operation === "acceptance.trials") return Promise.resolve(demoTrials(demo) as Output);
+    if (operation === "acceptance.clientReport") {
+      return Promise.resolve(demoClientReport(demo) as Output);
+    }
+    // Her signature is accepted and changes nothing: the demo keeps the board's state.
+    if (operation === "acceptance.sign") {
+      const decision = String((input as { decision?: unknown }).decision ?? "accepted");
+      return Promise.resolve({
+        campaign: "R-1",
+        decision,
+        commit: "a3f9c21",
+        at: "2027-03-03T15:00:00.000Z",
+        returns: 0,
+        next: decision === "refused" ? "R-2" : null,
+      } as Output);
+    }
     if (operation === "acceptance.markWorks") {
       const key = String((input as { trial?: unknown }).trial ?? "");
       return Promise.resolve({

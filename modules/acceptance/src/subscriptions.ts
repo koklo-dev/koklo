@@ -10,7 +10,8 @@ const DefectChanged = z.object({ returnId: z.uuid(), ticket: z.string(), done: z
 /**
  * A defect's ticket entered `Terminé` (KO-1007): its return closes, dated when the ticket was done, and the client's
  * trial it came from goes back to `À rejouer` ("Corrigé : vous pouvez réessayer."). The ticket left `Terminé`: the
- * return opens again (the trial stays to replay).
+ * return opens again (the trial stays to replay). A ticket just made for one of her reserves (KO-1010, made by the
+ * Tickets module on `acceptance.reservesSigned`) is written on its return.
  */
 export const closeFixedReturn = defineSubscription({
   id: "acceptance.close-fixed-return",
@@ -20,14 +21,20 @@ export const closeFixedReturn = defineSubscription({
   async run({ event, ctx }) {
     const payload = DefectChanged.safeParse(event.payload);
     if (!payload.success) return;
-    const { returnId, done } = payload.data;
+    const { returnId, ticket, done } = payload.data;
     const [row] = await ctx.db.select(acceptanceReturns, { where: { id: returnId }, limit: 1 });
     if (!row || (row.class !== "blocking" && row.class !== "minor")) return;
-    if (done === (row.closedAt != null)) return;
+    const named = row.ticket ? {} : { ticket };
+    if (done === (row.closedAt != null)) {
+      if (row.ticket) return;
+      await ctx.db.update(acceptanceReturns, { id: row.id }, named);
+      await ctx.emit("acceptance.changed", {});
+      return;
+    }
     await ctx.db.update(
       acceptanceReturns,
       { id: row.id },
-      { closedAt: done ? event.occurredAt : null },
+      { ...named, closedAt: done ? event.occurredAt : null },
     );
     if (done && row.trialId) {
       const [trial] = await ctx.db.select(acceptanceTrials, {

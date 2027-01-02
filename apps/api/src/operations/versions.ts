@@ -73,6 +73,7 @@ import {
   followSpec,
   getSpec,
   markAcceptanceSpec,
+  markAcceptedSpec,
   markBuildingSpec,
   remindRefusal,
   remindSpec,
@@ -1647,6 +1648,41 @@ function versionsMarkAcceptance(api: ApiDeps) {
 }
 
 /**
+ * The client accepted a version in acceptance (KO-1010): the Acceptance app records when she signed its report and the
+ * commit her signature is tied to, which Versions, the badges and the `koklo/version` check read. The version stays in
+ * acceptance until Delivery sets `delivered`; only the client does it (`acceptance.sign`, human-only).
+ */
+function versionsMarkAccepted(api: ApiDeps) {
+  return defineOperation({
+    ...markAcceptedSpec,
+    async run({ input, ctx }) {
+      await lockProject(ctx, input.projectId);
+      const db = executorOf(ctx);
+      const versions = await readVersions(db, input.projectId);
+      const version = versionOf(versions, input.version, input.projectId);
+      const number = formatVersion(version);
+      if (version.state !== "acceptance") {
+        throw new Invalid({ key: "versions.error.notInAcceptance", params: { version: number } });
+      }
+      const [row] = await db
+        .select({ at: projectVersions.acceptedAt, commit: projectVersions.acceptedCommit })
+        .from(projectVersions)
+        .where(eq(projectVersions.id, version.id));
+      if (row?.at && row.commit === input.commit) {
+        return { version: number, commit: input.commit, at: row.at.toISOString(), changed: false };
+      }
+      const at = new Date();
+      await db
+        .update(projectVersions)
+        .set({ acceptedAt: at, acceptedCommit: input.commit, updatedAt: at })
+        .where(eq(projectVersions.id, version.id));
+      await afterVersionsChanged(api, ctx, input.projectId);
+      return { version: number, commit: input.commit, at: at.toISOString(), changed: true };
+    },
+  });
+}
+
+/**
  * The Versions module's operations (KO-506, KO-602), when it is on: `versions.list` and `versions.create` as the
  * platform served them, then the page of any version and its elements (or those of "Plus tard"), changing and deleting
  * an unsigned version, choosing the version the person's desktop follows (KO-603), submitting it to the client and
@@ -1672,5 +1708,6 @@ export function versionsOperations(
     versionsApprove(api, modules),
     versionsMarkBuilding(api),
     versionsMarkAcceptance(api),
+    versionsMarkAccepted(api),
   ];
 }

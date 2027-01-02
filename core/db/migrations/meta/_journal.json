@@ -302,6 +302,13 @@
       "when": 1798882036851,
       "tag": "0042_acceptance-in-spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798909097681,
+      "tag": "0043_version-accepted",
+      "breakpoints": true
     }
   ]
 }

@@ -85,7 +85,7 @@ describe("the Acceptance module (KO-1001)", () => {
     ]);
   });
 
-  it("declares its tables, its operations and its one event (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns; KO-1007: classify; KO-1008: the release notes; KO-1009: the report)", () => {
+  it("declares its tables, its operations and its events (KO-1002: propose, open, edit the trials; KO-1003: results; KO-1004: pages; KO-1005 and KO-1006: the client's trials and returns; KO-1007: classify; KO-1008: the release notes; KO-1009: the report; KO-1010: the signature)", () => {
     expect(acceptance.tables?.map((table) => table.name)).toEqual([
       "acceptance_campaigns",
       "acceptance_proposals",
@@ -132,8 +132,14 @@ describe("the Acceptance module (KO-1001)", () => {
       ["acceptance.report", "acceptance.read", "read"],
       ["acceptance.sendReport", "acceptance.manage", "irreversible"],
       ["acceptance.withdrawReport", "acceptance.manage", "write"],
+      ["acceptance.clientReport", "acceptance.clientRead", "read"],
+      ["acceptance.sign", "acceptance.sign", "irreversible"],
     ]);
-    expect(Object.keys(acceptance.events ?? {})).toEqual(["acceptance.changed"]);
+    // Her reserves become minor defects' tickets, made by the Tickets module (KO-1010).
+    expect(Object.keys(acceptance.events ?? {})).toEqual([
+      "acceptance.changed",
+      "acceptance.reservesSigned",
+    ]);
     // A defect's ticket done closes its return (KO-1007).
     expect(acceptance.subscriptions?.map((subscription) => subscription.event)).toEqual([
       "tickets.defectChanged",
@@ -154,10 +160,12 @@ describe("the Acceptance module (KO-1001)", () => {
       "/",
       "/group/$group",
       "/group/$group/$trial",
+      "/report",
+      "/report/declined",
     ]);
     expect(
       acceptance.operations.filter((operation) => operation.humanOnly).map((op) => op.id),
-    ).toEqual(["acceptance.markWorks", "acceptance.sendReturn"]);
+    ).toEqual(["acceptance.markWorks", "acceptance.sendReturn", "acceptance.sign"]);
   });
 
   it("gives read and comment to the agency, manage to all but the Designer, the client's verbs to the client only", () => {

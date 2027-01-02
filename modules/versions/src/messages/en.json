@@ -351,5 +351,7 @@
   "versions.log.building": "moved v{version} to construction: its tickets are created",
   "versions.log.acceptance": "moved v{version} to acceptance: its campaign is open",
   "versions.error.notSignedYet": "v{version} is not signed by the client yet: it is not built.",
-  "versions.error.notBuilding": "v{version} is not being built: its acceptance does not open."
+  "versions.error.notBuilding": "v{version} is not being built: its acceptance does not open.",
+  "versions.log.accepted": "signed the acceptance report of v{version} on commit {commit}",
+  "versions.error.notInAcceptance": "v{version} is not in acceptance: its report cannot be signed."
 }

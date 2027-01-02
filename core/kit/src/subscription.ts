@@ -13,6 +13,11 @@ export interface SubscriptionDefinition<Id extends string = string> {
   readonly id: Id;
   /** The event listened to, `module.pastTense`, declared by any installed module. */
   readonly event: string;
+  /**
+   * The event's module is an optional companion (Tickets hears the Acceptance's `acceptance.reservesSigned`, KO-1010):
+   * without it installed the subscription simply never runs. With it installed, the event must still be declared.
+   */
+  readonly optional?: boolean;
   readonly summary: string;
   run(args: SubscriptionRunArgs): Promise<void>;
 }

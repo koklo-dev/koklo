@@ -801,7 +801,7 @@ readiness from what it already reads plus the notes' row, with no call to Ticket
 
 ### KO-1010 · Let only Marie sign the acceptance report: without reserve, with reserves, or not yet
 
-**Module** `acceptance`, `apps/api` (versions), `core/mail` · **Size** L · **Status** To do · **Depends on** KO-1009
+**Module** `acceptance`, `apps/api` (versions), `core/mail` · **Size** L · **Status** In review · **Depends on** KO-1009
 
 **Screens**: `FinMarieEssaisFaits`, `FinMariePVSigner`, `FinMariePVSigne`, `FinRecetteSigne`.
 
@@ -857,6 +857,37 @@ email server down (the signature stands, the email is retried), dark, phone.
 
 **Out of scope**: an electronic signature with legal proof beyond Koklo's record (a later decision with Jo), going live
 (Delivery).
+
+**Built** (in review): `acceptance.clientReport` (her report as it was sent, without its commit, with where the site
+goes live; null before it is sent, once withdrawn and after she declined it), `acceptance.sign` (irreversible,
+`acceptance.sign`, `humanOnly`: refused to any agent token on every door, not on MCP; the fingerprint she read, her
+decision and her words) and `versions.markAccepted` (platform, `humanOnly`, write: `accepted_at` and `accepted_commit` on
+`project_versions`, migration 0043; idempotent for the same commit). `acceptance_reports` gains `copy_to` (the Owners
+when it was sent, migration 0007), and the report's content now holds the production address (from the Technical
+deliverable) and the one version the change requests went to. Accepted, with or without reserves: the campaign is
+`signed`, the version accepted on the report's commit, the team told (bell, `/report`), and a notice copy queued by
+email to her and to the Owners (`ctx.mail`, retried when the server is down; each in their language). With reserves:
+each line of her words (ten at most) becomes a minor return; the Tickets module makes their tickets on the new event
+`acceptance.reservesSigned` (subscription `tickets.ticket-reserves`, reusing `tickets.createDefect`'s code) and tells
+back each ticket through `tickets.defectChanged`, which now writes the ticket on its return. Not yet: her words become a
+return to classify. Her side: the green card `Tous vos essais sont faits` once she played every trial (`Signer le
+procès-verbal` once sent, "L’équipe prépare le procès-verbal" before, `Voir le procès-verbal` once signed), the dialog
+`Signer le procès-verbal` (her trials, what was fixed, what comes next, the three choices, her words for the last two;
+it says why when the report was withdrawn or changed) and her thanks at `/report` (`/report/declined` after a refusal).
+The team's report once signed says `Signé le 3 mars`, the signature in its row and `Ouvrir Livraison`; the card's
+values are now muted as on the boards, `Résultat` reads "Les 96 vérifications passent, dont les 12 essais de Marie" and
+`Retours` "2 problèmes corrigés, 1 demande gardée pour la version 0.2.0". Demos `&acceptance=signed`, `&trials=done`,
+`&trials=signed`; FinRecetteSigne, FinMarieEssaisFaits, FinMariePVSigner and FinMariePVSigne are compared and pass (drifts:
+the badges' words, KO-1012's; "le 4 mars", Delivery's; the browser's radio buttons). Differences from the plan: a
+refusal does not leave the campaign `refused` waiting for the next sending: it goes on at once as R-2 on the same row
+(state `open`, same scenarios, trials and results), so that the team can classify her return and record the fix, which
+every write refuses on a campaign that is not open. Her reserves' tickets come from a subscription, not from
+`ctx.call("tickets.createDefect")`: a call runs with her rights, and she may not manage tickets. Reaching Tickets from a
+subscription needed one kit change: a subscription may say `optional` when its event's module may not be installed
+(Tickets without Acceptance). `versions.markAccepted` takes `acceptance.sign` as its permission and is human-only;
+nothing yet stops her calling it by itself (KO-1056). The copy by email is a notice, not the laid-out report (KO-1057).
+The check run of the release pull request is KO-1011's, and the badges' words ("recette signée", "bientôt en ligne")
+KO-1012's. Follow-ups: KO-1056, KO-1057.
 
 ---
 

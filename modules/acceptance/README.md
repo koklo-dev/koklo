@@ -102,6 +102,16 @@ every scenario passed, the release notes written (`reportReadiness`). Once ready
 (`sent`) and tells her (bell, email, and her desktop's card); `acceptance.withdrawReport` takes it back before she
 signs, and the campaign follows the commits again, taking the latest run at once.
 
+The signature (KO-1010). Once she played every trial, her overview shows `Tous vos essais sont faits` and, once the
+report was sent, `Signer le procès-verbal` (board `FinMarieEssaisFaits`): the dialog (board `FinMariePVSigner`) reads
+`acceptance.clientReport` (her report as sent, without its commit) and `acceptance.sign` (irreversible, `humanOnly`:
+never an agent's) records her decision on the fingerprint she read. Accepted, with or without reserves, the campaign is
+`signed`, `versions.markAccepted` sets the version's `accepted_commit`, the team is told and a copy leaves by email to
+her and to the project's Owners; her reserves become minor returns, whose tickets the Tickets module makes on
+`acceptance.reservesSigned`. Not yet: her words become a return to classify and the campaign goes on as the next one
+(R-2). Her thanks are at `/report` (board `FinMariePVSigne`); the team's report says when she signed (board
+`FinRecetteSigne`).
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A

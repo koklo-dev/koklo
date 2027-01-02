@@ -504,7 +504,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.operations.filter((id) => id.startsWith("acceptance."))).toEqual([]);
   });
 
-  it("refuses the client's own answers on the trials to any agent token, hers included (KO-1005, KO-1006)", async () => {
+  it("refuses the client's own answers on the trials and her signature to any agent token, hers included (KO-1005, KO-1006, KO-1010)", async () => {
     const options = {
       ...optionsWith(),
       previewModules: ["framing", "versions", "design", "tickets", "acceptance"],
@@ -520,7 +520,11 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     const human = (inventoryOf(options).humanOnly ?? []).filter((id) =>
       id.startsWith("acceptance."),
     );
-    expect(human).toEqual(["acceptance.markWorks", "acceptance.sendReturn"]);
+    expect(human).toEqual(["acceptance.markWorks", "acceptance.sendReturn", "acceptance.sign"]);
+    const inventory = inventoryOf(options);
+    expect(inventory.mcpTools).not.toContain("acceptance_sign");
+    expect(inventory.mcpTools).not.toContain("versions_markAccepted");
+    expect(inventory.mcpTools).toContain("acceptance_clientReport");
     for (const id of human) {
       for (const door of ["mcp", "screen", "agent"] as const) {
         const refused = await invoker.invoke(door, id, {}, hers).catch(keyOf);
@@ -607,6 +611,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "framing.freeze",
       "framing.reopen",
       "versions.approve",
+      // The client's acceptance, set by her signature (KO-1010).
+      "versions.markAccepted",
     ]);
     // No operation merges a pull request, and none returns a secret's value yet.
     expect(inventory.operations.filter((id) => /merge/i.test(id))).toEqual([]);

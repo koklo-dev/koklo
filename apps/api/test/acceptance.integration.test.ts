@@ -324,3 +324,51 @@ describe("the acceptance report over Postgres (KO-1009)", () => {
     expect((await ok("acceptance.overview", {})).campaign.state).toBe("open");
   });
 });
+
+describe("Marie signs the acceptance report over Postgres (KO-1010)", () => {
+  it("signs it on a3f9c21: the campaign signed, v0.1.0 accepted on that commit, the team told", async () => {
+    const { ok, call } = instance();
+    await built(ok);
+    await ok("acceptance.proposeCampaign", { versionId: "0.1.0" });
+    await ok("acceptance.open", FORM);
+    await ok("acceptance.reportRun", {
+      repository: "atelier/portail",
+      commit: "a3f9c21",
+      tests: [{ name: "all of it @TS-001 @TS-002", outcome: "passed" }],
+    });
+    await ok("acceptance.markWorks", { trial: "E-01" }, "marie");
+    await ok("acceptance.writeNotes", {});
+    expect((await ok("acceptance.clientReport", {}, "marie")).report).toBeNull();
+    await ok("acceptance.sendReport", {});
+    const read = await ok("acceptance.clientReport", {}, "marie");
+    expect(read).toMatchObject({ canSign: true, report: { campaign: "R-1", signature: null } });
+    const asked = { fingerprint: read.report.fingerprint, decision: "accepted" };
+    // Awa may not sign for her; a changed report is refused.
+    expect((await call("acceptance.sign", asked, "awa")).status).toBe(403);
+    expect(
+      (await call("acceptance.sign", { ...asked, fingerprint: "0".repeat(64) }, "marie")).status,
+    ).toBe(409);
+    expect(await ok("acceptance.sign", asked, "marie")).toMatchObject({
+      campaign: "R-1",
+      decision: "accepted",
+      commit: "a3f9c21",
+      next: null,
+    });
+    const [version] = await db
+      .select({ at: projectVersions.acceptedAt, commit: projectVersions.acceptedCommit })
+      .from(projectVersions)
+      .where(eq(projectVersions.projectId, projectId));
+    expect(version).toMatchObject({ at: expect.any(Date), commit: "a3f9c21" });
+    // Asked again with the same commit, nothing changes.
+    expect(
+      await ok("versions.markAccepted", { version: "0.1.0", commit: "A3F9C21" }, "marie"),
+    ).toMatchObject({ commit: "a3f9c21", changed: false });
+    expect((await ok("acceptance.overview", {})).report).toBe("signed");
+    const told = await db
+      .select()
+      .from(coreNotifications)
+      .where(eq(coreNotifications.userId, "awa"));
+    expect(told.map((row) => row.messageKey)).toContain("acceptance.notice.signed");
+    expect((await call("acceptance.sign", asked, "marie")).status).toBe(409);
+  });
+});

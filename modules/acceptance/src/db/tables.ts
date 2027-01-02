@@ -297,6 +297,8 @@ export const acceptanceReports = defineTable(
     words: text().optional(),
     signedBy: person().optional(),
     signedAt: timestamp().optional(),
+    /** The project's Owners when it was sent: a copy of the signed report goes to them by email (KO-1010). */
+    copyTo: json<string[]>().optional(),
   },
   {
     indexes: [{ columns: ["organizationId", "campaignId", "sentAt"] }],

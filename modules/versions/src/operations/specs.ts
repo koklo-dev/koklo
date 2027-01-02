@@ -442,6 +442,44 @@ export const markAcceptanceSpec = {
     output.changed ? message("versions.log.acceptance", { version: output.version }) : null,
 } as const;
 
+const accepted = z.object({
+  /** `0.1.0`. */
+  version: z.string(),
+  /** The commit the client's signature is tied to, and when she signed. */
+  commit: z.string(),
+  at: z.string(),
+  /** False when it was already accepted on that commit: nothing changed. */
+  changed: z.boolean(),
+});
+
+export type VersionAccepted = z.infer<typeof accepted>;
+
+export const markAcceptedSpec = {
+  id: "versions.markAccepted",
+  summary:
+    "Records that the client accepted a version in acceptance on a commit (KO-1010): when she signed its acceptance report and the commit her signature is tied to (7 to 40 hexadecimal characters), which Versions, the badges and the `koklo/version` check read. The Acceptance app calls it when the client signs (acceptance.sign): the client's own, and no agent does it (kit.error.humanOnly). `version` names it, such as 0.1.0. Refused for a version that is not in acceptance; the same commit again changes nothing (`changed` false).",
+  permission: "acceptance.sign",
+  effect: "write",
+  humanOnly: true,
+  input: z.object({
+    projectId: z.uuid(),
+    version: VersionNumber,
+    commit: z
+      .string()
+      .trim()
+      .regex(/^[0-9a-fA-F]{7,40}$/)
+      .transform((value) => value.toLowerCase()),
+  }),
+  output: accepted,
+  log: ({ output }: { output: VersionAccepted }) =>
+    output.changed
+      ? message("versions.log.accepted", {
+          version: output.version,
+          commit: output.commit.slice(0, 7),
+        })
+      : null,
+} as const;
+
 /** A version as the diff names it: its number and its state. */
 const DiffSide = z.object({ number: z.string(), state: z.enum(VERSION_STATES) });
 

@@ -633,13 +633,34 @@ function clientProgress(at: { group?: string; feature?: string; theme?: "dark" }
 
 /** Marie's `Vos essais` (KO-1005): the overview, a group (by its title) and one of its trials (by its title). */
 function clientTrials(
-  at: { group?: string; trial?: string; theme?: "dark"; returning?: string } = {},
+  at: {
+    group?: string;
+    trial?: string;
+    theme?: "dark";
+    returning?: string;
+    trials?: "done" | "signed";
+    signing?: boolean;
+  } = {},
 ): DemoState {
+  const trials = at.trials ? `&trials=${at.trials}` : "";
   return {
-    path: `/dev/shell?who=marie&stage=recette&open=acceptance${at.theme ? `&theme=${at.theme}` : ""}`,
+    path: `/dev/shell?who=marie&stage=recette&open=acceptance${at.theme ? `&theme=${at.theme}` : ""}${trials}`,
     ready: async (page) => {
       const window = page.getByRole("region", { name: "Vos essais", exact: true });
       await window.getByRole("heading", { level: 1, name: "Vos essais", exact: true }).waitFor();
+      if (at.trials === "signed") {
+        await window.getByRole("button", { name: "Voir le procès-verbal" }).click();
+        await window.getByRole("heading", { level: 1, name: /^Merci Marie/ }).waitFor();
+        await parkPointer(page);
+        return;
+      }
+      if (at.trials === "done") {
+        await window.getByRole("button", { name: "Signer le procès-verbal" }).waitFor();
+      }
+      if (at.signing) {
+        await window.getByRole("button", { name: "Signer le procès-verbal" }).click();
+        await page.getByRole("dialog", { name: "Signer le procès-verbal" }).waitFor();
+      }
       if (at.group) {
         await window
           .getByRole("table")
@@ -1758,6 +1779,12 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     trial: "Recevoir le rappel la veille",
     returning: "Le rappel est arrivé à 17 h, pas à 18 h.",
   }),
+  /** FinMarieEssaisFaits: her twelve trials played, the report sent for her signature (KO-1010). */
+  "client-trials-done": clientTrials({ trials: "done" }),
+  /** FinMariePVSigner: her dialog to sign the acceptance report (KO-1010). */
+  "client-report-sign": clientTrials({ trials: "done", signing: true }),
+  /** FinMariePVSigne: her thanks once she signed (KO-1010). */
+  "client-report-signed": clientTrials({ trials: "signed" }),
   "client-spec": clientSpec(),
   "client-spec-dark": clientSpec({ theme: "dark" }),
   /** FinMarieValiderGroupe: the group left to validate, with its features and the buttons to answer (KO-507). */
@@ -2085,6 +2112,15 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     ready: async (page) => {
       await page.getByRole("heading", { name: "Procès-verbal de recette" }).waitFor();
       await page.getByText("TK-115 en cours").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** The acceptance report Marie signed on 3 March, without reserve (KO-1010). */
+  acceptanceSigned: {
+    path: "/dev/shell?open=acceptance&acceptance=signed",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Procès-verbal de recette" }).waitFor();
+      await page.getByText("TK-115 corrigé").waitFor();
       await parkPointer(page);
     },
   },

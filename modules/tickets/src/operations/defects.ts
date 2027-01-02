@@ -3,7 +3,7 @@
  * version, in its last sprint, flagged blocking or minor; the Acceptance app reads them back to say where each fix
  * stands. Called by `acceptance.classify` (never an import of it), and on the three doors.
  */
-import { Conflict, defineOperation, Invalid, z } from "@koklo/kit";
+import { Conflict, defineOperation, Invalid, type OperationContext, z } from "@koklo/kit";
 import { ticketsSprints, ticketsTickets } from "../db/tables.ts";
 import { DEFECT_KINDS, TICKET_STATES, ticketKey } from "../domain/tickets.ts";
 import { message } from "../messages.ts";
@@ -24,6 +24,83 @@ const DefectOut = z.object({
   created: z.boolean(),
 });
 
+/** What makes or finds a defect's ticket: the operation's input, or a reserve the client signed (KO-1010). */
+export interface DefectAsked {
+  readonly projectId: string;
+  readonly version: string;
+  readonly returnId: string;
+  readonly title: string;
+  readonly defect: (typeof DEFECT_KINDS)[number];
+  readonly features: readonly string[];
+}
+
+/** Makes the return's defect ticket in the version's last sprint, or sets the kind of the one it has. */
+export async function makeDefect(ctx: OperationContext, input: DefectAsked) {
+  const [existing] = await ctx.db.select(ticketsTickets, {
+    where: { projectId: input.projectId, returnId: input.returnId },
+    limit: 1,
+  });
+  if (existing) {
+    const state = existing.state as (typeof TICKET_STATES)[number];
+    if (defectOf(existing.defect) !== input.defect) {
+      if (state !== "to_do") {
+        throw new Conflict({
+          key: "tickets.error.defectStarted",
+          params: { key: ticketKey(existing.number) },
+          message: `${ticketKey(existing.number)} was started: its kind no longer changes.`,
+        });
+      }
+      await ctx.db.update(ticketsTickets, { id: existing.id }, { defect: input.defect });
+      await changed(ctx, existing.version, 1);
+    }
+    return {
+      key: ticketKey(existing.number),
+      sprint: existing.sprint,
+      defect: input.defect,
+      state,
+      created: false,
+    };
+  }
+  const where = { projectId: input.projectId, version: input.version };
+  const [last] = await ctx.db.select(ticketsSprints, {
+    where,
+    orderBy: [{ column: "number", direction: "desc" }],
+    limit: 1,
+  });
+  if (!last) {
+    throw new Invalid({
+      key: "tickets.error.noSprints",
+      params: { version: input.version },
+      message: `v${input.version} has no sprint to hold the defect.`,
+    });
+  }
+  const waiting = await ctx.db.select(ticketsTickets, {
+    where: { ...where, sprint: last.number, state: "to_do" },
+  });
+  const number = await nextNumber(ctx, input.projectId);
+  await ctx.db.insert(ticketsTickets, {
+    projectId: input.projectId,
+    number,
+    title: input.title,
+    version: input.version,
+    sprint: last.number,
+    featureIds: [...input.features],
+    state: "to_do",
+    position: waiting.length,
+    createdBy: ctx.actor.kind === "system" ? null : ctx.actor.userId,
+    defect: input.defect,
+    returnId: input.returnId,
+  });
+  await changed(ctx, input.version, 1);
+  return {
+    key: ticketKey(number),
+    sprint: last.number,
+    defect: input.defect,
+    state: "to_do" as const,
+    created: true,
+  };
+}
+
 export const createDefect = defineOperation({
   id: "tickets.createDefect",
   summary:
@@ -40,69 +117,7 @@ export const createDefect = defineOperation({
   }),
   output: DefectOut,
   async run({ input, ctx }) {
-    const [existing] = await ctx.db.select(ticketsTickets, {
-      where: { projectId: input.projectId, returnId: input.returnId },
-      limit: 1,
-    });
-    if (existing) {
-      const state = existing.state as (typeof TICKET_STATES)[number];
-      if (defectOf(existing.defect) !== input.defect) {
-        if (state !== "to_do") {
-          throw new Conflict({
-            key: "tickets.error.defectStarted",
-            params: { key: ticketKey(existing.number) },
-            message: `${ticketKey(existing.number)} was started: its kind no longer changes.`,
-          });
-        }
-        await ctx.db.update(ticketsTickets, { id: existing.id }, { defect: input.defect });
-        await changed(ctx, existing.version, 1);
-      }
-      return {
-        key: ticketKey(existing.number),
-        sprint: existing.sprint,
-        defect: input.defect,
-        state,
-        created: false,
-      };
-    }
-    const where = { projectId: input.projectId, version: input.version };
-    const [last] = await ctx.db.select(ticketsSprints, {
-      where,
-      orderBy: [{ column: "number", direction: "desc" }],
-      limit: 1,
-    });
-    if (!last) {
-      throw new Invalid({
-        key: "tickets.error.noSprints",
-        params: { version: input.version },
-        message: `v${input.version} has no sprint to hold the defect.`,
-      });
-    }
-    const waiting = await ctx.db.select(ticketsTickets, {
-      where: { ...where, sprint: last.number, state: "to_do" },
-    });
-    const number = await nextNumber(ctx, input.projectId);
-    await ctx.db.insert(ticketsTickets, {
-      projectId: input.projectId,
-      number,
-      title: input.title,
-      version: input.version,
-      sprint: last.number,
-      featureIds: [...input.features],
-      state: "to_do",
-      position: waiting.length,
-      createdBy: ctx.actor.kind === "system" ? null : ctx.actor.userId,
-      defect: input.defect,
-      returnId: input.returnId,
-    });
-    await changed(ctx, input.version, 1);
-    return {
-      key: ticketKey(number),
-      sprint: last.number,
-      defect: input.defect,
-      state: "to_do" as const,
-      created: true,
-    };
+    return makeDefect(ctx, input);
   },
   log: ({ output }) =>
     message("tickets.log.defect", {

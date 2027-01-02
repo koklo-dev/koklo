@@ -1,0 +1,1 @@
+ALTER TABLE "acceptance_reports" ADD COLUMN "copy_to" jsonb;
