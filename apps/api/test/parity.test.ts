@@ -392,6 +392,10 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "tickets_pullRequest",
       "tickets_linkPullRequest",
       "tickets_reportTests",
+      // The built screen against the validated one, and the fix asked of the agent (KO-908).
+      "tickets_pushScreen",
+      "tickets_screenCheck",
+      "tickets_requestFix",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
