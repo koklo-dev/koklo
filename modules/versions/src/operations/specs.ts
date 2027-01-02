@@ -396,6 +396,28 @@ export const approveSpec = {
     }),
 } as const;
 
+const building = z.object({
+  /** `0.1.0`. */
+  version: z.string(),
+  state: z.enum(["construction", "acceptance", "delivered"]),
+  /** False when it was already being built (or further on): nothing changed. */
+  changed: z.boolean(),
+});
+
+export type VersionBuilding = z.infer<typeof building>;
+
+export const markBuildingSpec = {
+  id: "versions.markBuilding",
+  summary:
+    "Marks a signed version as being built (KO-902): it moves from validated to construction, so Versions and the project's badge say \"en construction\" (`versions.yaml` follows). The Tickets app calls it when the version's tickets are created (tickets.create). `version` names it, such as 0.1.0. Refused for a version the client has not signed; a version already in construction, acceptance or delivered is left as it is (`changed` false).",
+  permission: "versions.build",
+  effect: "write",
+  input: z.object({ projectId: z.uuid(), version: VersionNumber }),
+  output: building,
+  log: ({ output }: { output: VersionBuilding }) =>
+    output.changed ? message("versions.log.building", { version: output.version }) : null,
+} as const;
+
 /** A version as the diff names it: its number and its state. */
 const DiffSide = z.object({ number: z.string(), state: z.enum(VERSION_STATES) });
 

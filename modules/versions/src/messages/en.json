@@ -347,5 +347,7 @@
   "versions.diff.linesOf": "{changed, plural, one {# line} other {# lines}} of {of}",
   "versions.diff.fieldContent": "The content",
   "versions.signed.generateTickets": "Generate the tickets",
-  "versions.signed.openTickets": "Open the tickets"
+  "versions.signed.openTickets": "Open the tickets",
+  "versions.log.building": "moved v{version} to construction: its tickets are created",
+  "versions.error.notSignedYet": "v{version} is not signed by the client yet: it is not built."
 }
