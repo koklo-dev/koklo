@@ -186,6 +186,19 @@ function clientSpec(
 }
 
 /** Sprint 2's board of the Tickets app (KO-904): in columns, or as a list once `Liste` is chosen. */
+/** An agent's sheet in the Agents app (KO-909): its product as the title, and what it does now. */
+function agentSheet(demo: string, line: string, theme?: "dark"): DemoState {
+  return {
+    path: `/dev/shell?open=agents&agents=${demo}${theme ? `&theme=${theme}` : ""}`,
+    ready: async (page) => {
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      await page.getByText(line).waitFor();
+      await page.getByRole("table", { name: "Les dernières actions de l’agent" }).waitFor();
+      await parkPointer(page);
+    },
+  };
+}
+
 function ticketsSprint(options: { list?: boolean; theme?: "dark" } = {}): DemoState {
   return {
     path: `/dev/shell?open=tickets&tickets=sprint${options.theme ? `&theme=${options.theme}` : ""}`,
@@ -947,6 +960,38 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinAgents: the team's three agents, Moussa's waiting for the review of TK-110, Karim's fixing TK-112's drift and
+   * Awa's paused (KO-909).
+   */
+  agentsList: {
+    path: "/dev/shell?open=agents",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Agents", exact: true, level: 1 }).waitFor();
+      await page.getByText("TK-110 · attend la relecture").waitFor();
+      await page.getByText("1–3 sur 3").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinAgentsLea: the same agents seen by Léa, a Designer without agent, with what hers could do (KO-909). */
+  agentsLea: {
+    path: "/dev/shell?open=agents&agents=lea&who=lea",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Agents de l’équipe", level: 1 }).waitFor();
+      await page.getByText("Vous n’avez pas encore branché d’agent").waitFor();
+      await page.getByText("1–3 sur 3").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinAgentsFiche: Moussa's Claude Code at work on TK-110, its rights and latest actions (KO-909). */
+  agentsFiche: agentSheet("fiche", "TK-110 · Rappel par SMS la veille"),
+  /** FinAgentsPause: the same agent paused, with `Reprendre` (KO-909). */
+  agentsPause: agentSheet(
+    "pause",
+    "En pause, il ne prend aucun ticket. Ses droits restent, son historique aussi.",
+  ),
+  /** FinAgentsSombre: Karim's Codex fixing TK-112's drift, in the dark theme (KO-909). */
+  agentsSombre: agentSheet("sombre", "TK-112 · Écran Choix du créneau", "dark"),
   /** FinParToutes: v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later (KO-601). */
   versionsAll: {
     path: "/dev/shell?open=versions&versions=all",
