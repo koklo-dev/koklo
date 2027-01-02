@@ -1,6 +1,6 @@
 import { type OperationContext, runOperation } from "@koklo/kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ticketsSprints, ticketsTickets } from "../src/db/tables.ts";
+import { ticketsPullRequests, ticketsSprints, ticketsTickets } from "../src/db/tables.ts";
 import {
   normalized,
   reasonOf,
@@ -52,6 +52,7 @@ function contextOf(
     signature?: unknown;
     getFails?: boolean;
     tickets?: unknown[];
+    pulls?: unknown[];
   } = {},
 ) {
   const call = vi.fn(async (operation: string) => {
@@ -70,6 +71,7 @@ function contextOf(
   const select = vi.fn(async (table: unknown) => {
     if (table === ticketsTickets) return options.tickets ?? TICKETS;
     if (table === ticketsSprints) return SPRINTS;
+    if (table === ticketsPullRequests) return options.pulls ?? [];
     throw new Error("Unexpected table");
   });
   const names = vi.fn(

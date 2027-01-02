@@ -14,6 +14,7 @@ import {
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import type { ticketsMessages } from "../../messages.ts";
 import type { TicketRead } from "../../operations/ticket.ts";
+import { PullRequestTab } from "./pull-request.tsx";
 import { CLIENT_NAMES, SessionTab } from "./session.tsx";
 import { StateChip } from "./sprint-card.tsx";
 import { ALERT, CENTER, H1, LEAD, NOTICE_TITLE, SECTION_TITLE } from "./styles.ts";
@@ -620,7 +621,7 @@ export function TicketPage({
           {
             value: "pullRequest",
             label: m["tickets.ticket.tabPullRequest"](),
-            content: <p style={LEAD}>{m["tickets.pullRequest.none"]()}</p>,
+            content: <PullRequestTab ticket={data.ticket.key} open={tab === "pullRequest"} m={m} />,
           },
           {
             value: "history",

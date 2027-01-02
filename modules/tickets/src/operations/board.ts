@@ -23,6 +23,11 @@ import {
 } from "../domain/tickets.ts";
 import { message } from "../messages.ts";
 import { VersionNumber } from "./overview.ts";
+import { latestPullRequests } from "./pull-request-rows.ts";
+
+/** A ticket's pull request while open and not merged (KO-907): its number on the card and before `Terminé`. */
+const openPullRequest = (row: { number: number; state: string } | undefined) =>
+  row?.state === "open" ? { number: row.number } : null;
 
 export const SIGNED_STATES = ["validated", "construction", "acceptance", "delivered"] as const;
 
@@ -149,7 +154,13 @@ export const readSprint = defineOperation({
     const held = [
       ...new Set(own.flatMap((ticket) => (ticket.assigneeId ? [ticket.assigneeId] : []))),
     ];
-    const names = held.length > 0 ? await ctx.people.names(held) : new Map<string, string>();
+    const [names, pulls] = await Promise.all([
+      held.length > 0 ? ctx.people.names(held) : Promise.resolve(new Map<string, string>()),
+      latestPullRequests(
+        ctx,
+        own.map((ticket) => ticket.id),
+      ),
+    ]);
     const today = calendarDateIn(new Date(), ctx.timeZone);
     return {
       version,
@@ -170,9 +181,9 @@ export const readSprint = defineOperation({
           : null,
         features: ticket.featureIds.length,
         agent: working.some((session) => session.ticketId === ticket.id),
-        // The screen checks and the pull requests come with KO-907 and KO-908.
+        // The screen checks come with KO-908.
         drift: null,
-        pullRequest: null,
+        pullRequest: openPullRequest(pulls.get(ticket.id)),
       })),
       people: team,
       canManage,

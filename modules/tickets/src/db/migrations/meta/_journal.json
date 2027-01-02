@@ -15,6 +15,13 @@
       "when": 1798862695044,
       "tag": "0001_agent-sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798863860321,
+      "tag": "0002_pull-requests",
+      "breakpoints": true
     }
   ]
 }

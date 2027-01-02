@@ -17,6 +17,7 @@ import {
   type VersionFact,
 } from "../domain/tickets.ts";
 import { VersionNumber } from "./overview.ts";
+import { latestPullRequests, waitsForReview } from "./pull-request-rows.ts";
 
 const SIGNED_STATES = ["validated", "construction", "acceptance", "delivered"] as const;
 const FollowedVersion = z.object({ number: z.string(), state: z.enum(SIGNED_STATES) }).nullable();
@@ -99,6 +100,11 @@ export const readSprints = defineOperation({
       ctx.db.select(ticketsSprints, { where }),
     ]);
     const today = calendarDateIn(new Date(), ctx.timeZone);
+    // The open pull requests waiting for a person's review come first (KO-907).
+    const pulls = await latestPullRequests(
+      ctx,
+      tickets.filter((ticket) => ticket.state !== "done").map((ticket) => ticket.id),
+    );
     const waiting = waitingTickets(
       tickets.map((ticket) => ({
         number: ticket.number,
@@ -106,6 +112,7 @@ export const readSprints = defineOperation({
         state: ticket.state,
         assigneeId: ticket.assigneeId ?? null,
         blockedReason: ticket.blockedReason ?? null,
+        review: waitsForReview(pulls.get(ticket.id)),
       })),
     );
     const assignee = await assigneesOf(

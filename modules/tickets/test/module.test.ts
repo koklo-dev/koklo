@@ -73,13 +73,14 @@ describe("the Tickets module (KO-901)", () => {
     ]);
   });
 
-  it("declares its five tables, tickets.overview, the breakdown's, the sprints', the board's, the ticket's and the session's operations (KO-906)", () => {
+  it("declares its six tables, tickets.overview, the breakdown's, the sprints', the board's, the ticket's, the session's and the pull request's operations (KO-907)", () => {
     expect(tickets.tables?.map((table) => table.name)).toEqual([
       "tickets_breakdowns",
       "tickets_sprints",
       "tickets_tickets",
       "tickets_sessions",
       "tickets_session_steps",
+      "tickets_pull_requests",
     ]);
     expect(
       tickets.operations.map((operation) => [operation.id, operation.permission, operation.effect]),
@@ -104,6 +105,9 @@ describe("the Tickets module (KO-901)", () => {
       ["tickets.report", "tickets.manage", "write"],
       ["tickets.endSession", "tickets.manage", "write"],
       ["tickets.session", "tickets.read", "read"],
+      ["tickets.pullRequest", "tickets.read", "read"],
+      ["tickets.linkPullRequest", "tickets.manage", "write"],
+      ["tickets.reportTests", "tickets.manage", "write"],
     ]);
     expect(Object.keys(tickets.events ?? {})).toEqual(["tickets.changed"]);
   });
