@@ -12,7 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ticketsMessages } from "../../messages.ts";
 import type { OverviewRead } from "../../operations/overview.ts";
 import { BreakdownPage } from "./breakdown.tsx";
-import { ALERT, CENTER, H1, HEAD, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
+import { SprintsPage } from "./sprints.tsx";
+import { ALERT, CENTER, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
 
 type Messages = ReturnType<typeof bindMessages<typeof ticketsMessages>>;
 
@@ -194,7 +195,7 @@ function Waiting({
 
 /**
  * The Tickets window (KO-901, boards FinTickets and FinTicketsDecoupage): the signed version the desktop follows, its
- * sprints once its tickets exist (filled by KO-903), else the breakdown Koklo proposes (KO-902). Before the
+ * sprints once its tickets exist (KO-903), else the breakdown Koklo proposes (KO-902). Before the
  * client signed any version it says so and opens Versions.
  */
 export default function TicketsScreen({ path, navigate }: AppWindowProps) {
@@ -248,23 +249,17 @@ export default function TicketsScreen({ path, navigate }: AppWindowProps) {
       </>
     );
   }
-  const counts = state.data.tickets;
   return (
     <>
       {trail}
       <TicketsSidebar data={state.data} page={page} onNavigate={navigate} m={m} />
       <div style={PAGE}>
         {page === "sprints" ? (
-          <div style={HEAD}>
-            <h1 style={H1}>{m["tickets.sprints.title"]({ version: version.number })}</h1>
-            <p style={LEAD}>
-              {m["tickets.sprints.lead"]({
-                tickets: counts.total,
-                sprints: state.data.sprints.length,
-                done: counts.done,
-              })}
-            </p>
-          </div>
+          <SprintsPage
+            version={version.number}
+            onBreakdown={() => navigate(BREAKDOWN_ROUTE)}
+            m={m}
+          />
         ) : (
           <BreakdownPage version={version.number} onCreated={() => navigate(SPRINTS_ROUTE)} m={m} />
         )}

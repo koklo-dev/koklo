@@ -2,6 +2,7 @@ import { defineApp, defineModule, z } from "@koklo/kit";
 import { ticketsBreakdowns, ticketsSprints, ticketsTickets } from "./src/db/tables.ts";
 import { createTickets, proposeBreakdown, readBreakdown } from "./src/operations/breakdown.ts";
 import { readOverview } from "./src/operations/overview.ts";
+import { readSprints, searchTicketsOperation } from "./src/operations/sprints.ts";
 import { privacy } from "./src/privacy.ts";
 
 export {
@@ -10,6 +11,15 @@ export {
   nameTickets,
   sprintsOf,
 } from "./src/domain/breakdown.ts";
+export {
+  reasonOf,
+  SPRINT_STATES,
+  type SprintState,
+  searchTickets,
+  sprintState,
+  type WaitingReason,
+  waitingTickets,
+} from "./src/domain/sprints.ts";
 export {
   FIRST_TICKET_NUMBER,
   followedVersion,
@@ -21,6 +31,7 @@ export {
 export { ticketsMessages } from "./src/messages.ts";
 export type { BreakdownRead } from "./src/operations/breakdown.ts";
 export type { OverviewRead } from "./src/operations/overview.ts";
+export type { SearchRead, SprintsRead } from "./src/operations/sprints.ts";
 
 /** The app's id: the signed version's card in Versions opens it (`Générer les tickets`, KO-901). */
 export const TICKETS_APP = "tickets";
@@ -51,7 +62,14 @@ export const tickets = defineModule({
   clientOnly: ["tickets.clientRead"],
   // A ticket is drawn from a signed version (Versions), one per validated screen (the Design).
   requires: ["versions", "design"],
-  operations: [readOverview, proposeBreakdown, readBreakdown, createTickets],
+  operations: [
+    readOverview,
+    proposeBreakdown,
+    readBreakdown,
+    createTickets,
+    readSprints,
+    searchTicketsOperation,
+  ],
   events: {
     // A breakdown was proposed, or the version's tickets were created (KO-902): the open windows read again.
     "tickets.changed": z.object({ version: z.string(), tickets: z.number().int() }),

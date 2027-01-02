@@ -67,7 +67,7 @@ describe("the Tickets module (KO-901)", () => {
     expect(app?.routes.map((route) => route.path)).toEqual(["/", "/sprints", "/breakdown"]);
   });
 
-  it("declares its three tables, tickets.overview and the breakdown's operations (KO-902)", () => {
+  it("declares its three tables, tickets.overview, the breakdown's and the sprints' operations (KO-903)", () => {
     expect(tickets.tables?.map((table) => table.name)).toEqual([
       "tickets_breakdowns",
       "tickets_sprints",
@@ -80,6 +80,8 @@ describe("the Tickets module (KO-901)", () => {
       ["tickets.proposeBreakdown", "tickets.manage", "write"],
       ["tickets.breakdown", "tickets.read", "read"],
       ["tickets.create", "tickets.manage", "write"],
+      ["tickets.sprints", "tickets.read", "read"],
+      ["tickets.search", "tickets.read", "read"],
     ]);
     expect(Object.keys(tickets.events ?? {})).toEqual(["tickets.changed"]);
   });
