@@ -8,7 +8,8 @@ import type { ModuleHost } from "@koklo/shell";
  * `&agents=sombre` on Karim's (FinAgentsSombre, with `theme=dark`); `loading` never answers; `failed` cannot read.
  * KO-910's connect page: `&agents=brancher` before any agent calls (FinAgentsBrancher), `&agents=autoriser` with Awa's
  * Claude Code asking from her MacBook Pro (FinAgentsAutoriser), `&agents=branche` once it is connected
- * (FinAgentsBranche). Pausing, resuming, unplugging and answering are not played: the demo's state stays as the boards
+ * (FinAgentsBranche). KO-911: `&agents=actions` on what the agents did (FinAgentsActions, 24 actions),
+ * `&agents=droits` on their rights (FinAgentsDroits). Pausing, resuming, unplugging and answering are not played: the demo's state stays as the boards
  * draw it.
  */
 export type AgentsDemo =
@@ -20,6 +21,8 @@ export type AgentsDemo =
   | "brancher"
   | "autoriser"
   | "branche"
+  | "actions"
+  | "droits"
   | "loading"
   | "failed";
 
@@ -31,6 +34,8 @@ const DEMOS: readonly AgentsDemo[] = [
   "brancher",
   "autoriser",
   "branche",
+  "actions",
+  "droits",
   "loading",
   "failed",
 ];
@@ -51,6 +56,8 @@ export const agentsDemoAt = (demo: AgentsDemo): string | undefined =>
     brancher: "/connect",
     autoriser: "/connect",
     branche: "/connect",
+    actions: "/actions",
+    droits: "/rights",
   })[demo as string];
 
 const at = (iso: string) => new Date(iso);
@@ -206,6 +213,130 @@ const ACTIONS: Record<string, ReturnType<typeof action>[]> = {
 /** The rights the Developer's role gives its agent: the same five rows the platform derives from the roles. */
 const DEVELOPER_RIGHTS = ["readSpec", "takeTicket", "pullRequest", "propose", "editMockup"];
 
+const CLAUDE = { client: "claude-code", name: "Claude Code" } as const;
+const CODEX = { client: "codex", name: "Codex" } as const;
+const BY = {
+  moussa: { id: MOUSSA, ...CLAUDE, person: { id: "moussa", name: "Moussa Keita" } },
+  karim: { id: KARIM, ...CODEX, person: { id: "karim", name: "Karim Haddad" } },
+  awa: { id: AWA, ...CLAUDE, person: { id: "awa", name: "Awa Diallo" } },
+} as const;
+
+/** One line of the log (board FinAgentsActions): when (`2026-02-12T10:42`), who, what, where. */
+const logged = (
+  id: string,
+  when: string,
+  who: keyof typeof BY,
+  text: string,
+  where: "Tickets" | "Design" | "Relecture" | "Technique" = "Tickets",
+) => ({
+  id,
+  operationId: "tickets.report",
+  text,
+  where,
+  appId: { Tickets: "tickets", Design: "design", Relecture: "review", Technique: "technical" }[
+    where
+  ],
+  projectId: "portail",
+  occurredAt: `${when}:00.000Z`,
+  agent: BY[who],
+});
+
+/** The team's agents' 24 actions, newest first: the board's ten, then two days before. */
+const LOG = [
+  logged("l1", "2026-02-12T10:42", "moussa", "Ouvre la pull request #42 sur TK-110"),
+  logged("l2", "2026-02-12T10:40", "moussa", "Lance les contrôles : 18 sur 18 passent"),
+  logged("l3", "2026-02-12T10:31", "karim", "Signale l’écart de 6 px sur Choix du créneau"),
+  logged("l4", "2026-02-12T10:12", "karim", "Passe TK-112 en cours"),
+  logged("l5", "2026-02-12T09:58", "moussa", "Lit l’écran validé S-09 et ses 3 critères", "Design"),
+  logged("l6", "2026-02-12T09:55", "moussa", "Passe TK-110 en cours"),
+  logged(
+    "l7",
+    "2026-02-11T18:40",
+    "awa",
+    "Propose 2 scénarios de test pour le rappel",
+    "Relecture",
+  ),
+  logged("l8", "2026-02-11T17:05", "karim", "Ouvre la pull request #41 sur TK-109"),
+  logged("l9", "2026-02-11T16:20", "moussa", "Passe TK-108 à fini après la fusion par Karim"),
+  logged("l10", "2026-02-11T15:02", "karim", "Lit le contrat de l’API Créneaux", "Technique"),
+  ...Array.from({ length: 14 }, (_, index) =>
+    logged(
+      `l${11 + index}`,
+      `2026-02-10T${String(18 - Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "05" : "35"}`,
+      index % 3 === 0 ? "karim" : "moussa",
+      `Lance les contrôles de TK-${107 - Math.floor(index / 3)}`,
+    ),
+  ),
+];
+
+/** `agents.actions`: 10 a page, searched in the words, one person's agents. */
+function actionsOf(input: unknown) {
+  const {
+    page = 1,
+    query,
+    personId,
+  } = (input ?? {}) as {
+    page?: number;
+    query?: string;
+    personId?: string;
+  };
+  const found = LOG.filter(
+    (line) =>
+      (!query || `${line.text} ${line.where}`.toLowerCase().includes(query.toLowerCase())) &&
+      (!personId || line.agent.person.id === personId),
+  );
+  return {
+    actions: found.slice((page - 1) * 10, page * 10),
+    total: found.length,
+    page,
+    perPage: 10,
+  };
+}
+
+/**
+ * `agents.rights` as the platform derives it from the roles: the Developer may retouch a screen in Mockups, so the
+ * Owner, the Admin and the Developer share a column; no role freezes, merges or signs through an agent.
+ */
+function rightsOf() {
+  const never = { freeze: "never", merge: "never", sign: "never" };
+  return {
+    rows: [
+      "readSpec",
+      "propose",
+      "takeTicket",
+      "pullRequest",
+      "editMockup",
+      "freeze",
+      "merge",
+      "sign",
+    ].map((id) => ({ id, humanOnly: ["freeze", "merge", "sign"].includes(id) })),
+    columns: [
+      {
+        roles: ["owner", "admin", "dev"],
+        answers: {
+          readSpec: "yes",
+          propose: "yes",
+          takeTicket: "yes",
+          pullRequest: "yes",
+          editMockup: "yes",
+          ...never,
+        },
+      },
+      {
+        roles: ["designer"],
+        answers: {
+          readSpec: "yes",
+          propose: "yes",
+          takeTicket: "no",
+          pullRequest: "no",
+          editMockup: "yes",
+          ...never,
+        },
+      },
+    ],
+  };
+}
+
 function sheetOf(demo: AgentsDemo, input: unknown) {
   const id = (input as { agentId?: string } | null)?.agentId;
   const agent = agentsOf(demo).find((line) => line.id === id);
@@ -225,6 +356,8 @@ export function withDemoAgents(host: ModuleHost, demo: AgentsDemo | null): Modul
     if (operation === "agents.authorizations") {
       return Promise.resolve(authorizationsOf(demo) as Output);
     }
+    if (operation === "agents.actions") return Promise.resolve(actionsOf(input) as Output);
+    if (operation === "agents.rights") return Promise.resolve(rightsOf() as Output);
     if (operation === "agents.get") {
       const sheet = sheetOf(demo, input);
       return sheet
