@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ModuleHost } from "@koklo/shell";
 import { FormatProvider } from "@koklo/ui";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +22,7 @@ const trial = (
   key: string,
   title: string,
   state: TrialsRead["groups"][number]["trials"][number]["state"],
+  answer: TrialsRead["groups"][number]["trials"][number]["answer"] = null,
 ) => ({
   key,
   title,
@@ -36,6 +37,7 @@ const trial = (
     "Un e-mail confirme le remboursement des 10 €.",
   ],
   state,
+  answer,
 });
 
 /** Boards FinMarieEssaisAccueil, FinMarieEssaisGroupe, FinMarieEssai: 7 trials done out of 12 (three groups here). */
@@ -84,12 +86,17 @@ const TRIALS: TrialsRead = {
       total: 2,
       state: "returned",
       trials: [
-        trial("E-07", "Recevoir le rappel la veille", "returned"),
+        trial("E-07", "Recevoir le rappel la veille", "returned", {
+          words: "Le rappel est arrivé à 17 h, pas à 18 h.",
+          kind: "fixing",
+          note: null,
+        }),
         trial("E-08", "Arrêter", "to_replay"),
       ],
     },
   ],
   canTry: true,
+  agency: "Atelier Lumière",
 };
 
 function open(path: string, data: TrialsRead | "fails" = TRIALS, call = vi.fn(async () => ({}))) {
@@ -104,7 +111,10 @@ function open(path: string, data: TrialsRead | "fails" = TRIALS, call = vi.fn(as
     call,
     read,
     can: () => true,
-    errorOf: () => undefined,
+    errorOf: (error: unknown) =>
+      error && typeof error === "object" && "key" in error
+        ? { key: String((error as { key: string }).key), params: {} }
+        : undefined,
     proposalErrorText: () => undefined,
     onChanged: () => () => undefined,
   } as unknown as ModuleHost;
@@ -231,7 +241,7 @@ describe("Marie's Vos essais (KO-1005)", () => {
   });
 
   it("waits for a campaign, says when it cannot read, and a page gone", async () => {
-    open("/", { campaign: null, played: 0, total: 0, groups: [], canTry: false });
+    open("/", { campaign: null, played: 0, total: 0, groups: [], canTry: false, agency: "" });
     expect(
       await screen.findByRole("heading", { name: "Vos essais arrivent bientôt." }),
     ).toBeTruthy();
@@ -243,5 +253,119 @@ describe("Marie's Vos essais (KO-1005)", () => {
     cleanup();
     open("/group/inconnu");
     expect(await screen.findByText("Cette page n’est plus dans vos essais.")).toBeTruthy();
+  });
+});
+
+describe("Ça ne marche pas and the team's answer (KO-1006)", () => {
+  it("shows her words and the answer that follows the class (FinMarieEssaiReponse)", async () => {
+    open("/group/rappels/1");
+    expect(await screen.findByText("Vous avez écrit :")).toBeTruthy();
+    expect(screen.getByText("« Le rappel est arrivé à 17 h, pas à 18 h. »")).toBeTruthy();
+    expect(
+      screen.getByText("L’équipe corrige. Vous pourrez réessayer dès que ce sera fait."),
+    ).toBeTruthy();
+    expect(screen.getByText("1 sur 2 dans Rappels · Retour envoyé")).toBeTruthy();
+    cleanup();
+    const rappels = TRIALS.groups[2] as TrialsRead["groups"][number];
+    const answered = (kind: "looking" | "next_version" | "fixed", note: string | null) => ({
+      ...TRIALS,
+      groups: [
+        {
+          ...rappels,
+          trials: [
+            trial("E-07", "Recevoir le rappel la veille", "returned", {
+              words: "Le rappel est arrivé à 17 h.",
+              kind,
+              note,
+            }),
+          ],
+        },
+      ],
+    });
+    open("/group/rappels/1", answered("looking", null));
+    expect(await screen.findByText("L’équipe regarde votre message.")).toBeTruthy();
+    cleanup();
+    open("/group/rappels/1", answered("next_version", "On l’ajoute à la v0.2.0."));
+    expect(
+      await screen.findByText(
+        "C’est noté pour la version suivante. Votre site peut être mis en ligne sans.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("On l’ajoute à la v0.2.0.")).toBeTruthy();
+    cleanup();
+    open("/group/rappels/1", answered("fixed", null));
+    expect(await screen.findByText("Corrigé : vous pouvez réessayer.")).toBeTruthy();
+  });
+
+  it("sends her words and a capture to the team (FinMarieEssaiRetour)", async () => {
+    const call = vi.fn(async () => ({ trial: "E-08", state: "returned", at: "", notified: 2 }));
+    const { user, read, view } = open("/group/rappels/2", TRIALS, call);
+    await user.click(await screen.findByRole("button", { name: "Ça ne marche pas" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Ça ne marche pas" }));
+    expect(dialog.getByText("Arrêter")).toBeTruthy();
+    expect(
+      dialog.getByText("L’équipe d’Atelier Lumière reçoit votre message et vous répond ici."),
+    ).toBeTruthy();
+    const send = dialog.getByRole<HTMLButtonElement>("button", { name: "Envoyer à l’équipe" });
+    expect(send.disabled).toBe(true);
+    await user.type(dialog.getByLabelText("Dites ce que vous avez vu"), "Le SMS n’arrive pas.");
+    const file = new File([new Uint8Array([137, 80, 78, 71])], "rappel.png", {
+      type: "image/png",
+    });
+    const picker = view.baseElement.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!picker) throw new Error("no picker");
+    await user.upload(picker, file);
+    expect(await dialog.findByText("rappel.png")).toBeTruthy();
+    await a11y(view.baseElement);
+    await user.click(send);
+    expect(call).toHaveBeenCalledWith("acceptance.sendReturn", {
+      projectId: "p1",
+      trial: "E-08",
+      words: "Le SMS n’arrive pas.",
+      capture: { type: "image/png", data: "iVBORw==" },
+    });
+    expect(await screen.findByText("C’est envoyé : l’équipe a votre message.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a capture too large or not an image, keeps her words when sending fails", async () => {
+    const call = vi
+      .fn<(...args: unknown[]) => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockRejectedValueOnce({ key: "acceptance.error.captureTooLarge" })
+      .mockRejectedValueOnce({ key: "acceptance.error.trialsClosed" });
+    const { user, view } = open("/group/rappels/2", { ...TRIALS, agency: "" }, call as never);
+    await user.click(await screen.findByRole("button", { name: "Ça ne marche pas" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Ça ne marche pas" }));
+    expect(dialog.getByText("L’équipe reçoit votre message et vous répond ici.")).toBeTruthy();
+    const picker = view.baseElement.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!picker) throw new Error("no picker");
+    const big = new File([new Uint8Array(3 * 1024 * 1024)], "grand.png", { type: "image/png" });
+    await user.upload(picker, big);
+    expect(
+      dialog.getByText("La capture dépasse 2 Mo : choisissez une image plus légère."),
+    ).toBeTruthy();
+    const text = new File(["x"], "note.gif", { type: "image/gif" });
+    fireEvent.change(picker, { target: { files: [text] } });
+    expect(await dialog.findByText("La capture doit être une image PNG ou JPEG.")).toBeTruthy();
+    const field = dialog.getByLabelText<HTMLTextAreaElement>("Dites ce que vous avez vu");
+    await user.type(field, "Rien ne vient.");
+    const send = dialog.getByRole("button", { name: "Envoyer à l’équipe" });
+    await user.click(send);
+    expect(
+      await dialog.findByText("Votre message n’est pas parti. Il est gardé : réessayez."),
+    ).toBeTruthy();
+    expect(field.value).toBe("Rien ne vient.");
+    await user.click(send);
+    expect(
+      await dialog.findByText("La capture dépasse 2 Mo : choisissez une image plus légère."),
+    ).toBeTruthy();
+    await user.click(send);
+    expect(
+      await dialog.findByText("Le procès-verbal est parti : vos réponses ne changent plus."),
+    ).toBeTruthy();
+    await user.click(dialog.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

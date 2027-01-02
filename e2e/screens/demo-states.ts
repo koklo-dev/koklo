@@ -632,7 +632,9 @@ function clientProgress(at: { group?: string; feature?: string; theme?: "dark" }
 }
 
 /** Marie's `Vos essais` (KO-1005): the overview, a group (by its title) and one of its trials (by its title). */
-function clientTrials(at: { group?: string; trial?: string; theme?: "dark" } = {}): DemoState {
+function clientTrials(
+  at: { group?: string; trial?: string; theme?: "dark"; returning?: string } = {},
+): DemoState {
   return {
     path: `/dev/shell?who=marie&stage=recette&open=acceptance${at.theme ? `&theme=${at.theme}` : ""}`,
     ready: async (page) => {
@@ -648,6 +650,11 @@ function clientTrials(at: { group?: string; trial?: string; theme?: "dark" } = {
       if (at.trial) {
         await window.getByRole("button", { name: new RegExp(`^${at.trial}`) }).click();
         await window.getByRole("heading", { level: 1, name: at.trial }).waitFor();
+      }
+      if (at.returning !== undefined) {
+        await window.getByRole("button", { name: "Ça ne marche pas" }).click();
+        const dialog = page.getByRole("dialog", { name: "Ça ne marche pas" });
+        await dialog.getByRole("textbox").fill(at.returning);
       }
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await parkPointer(page);
@@ -1747,6 +1754,14 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     group: "Paiement de l’acompte",
     trial: "Annuler et être remboursée",
   }),
+  /** FinMarieEssaiReponse: her words on `Recevoir le rappel la veille` and the team's answer (KO-1006). */
+  "client-trial-answer": clientTrials({ group: "Rappels", trial: "Recevoir le rappel la veille" }),
+  /** FinMarieEssaiRetour: `Ça ne marche pas` open on the same trial, her words typed (KO-1006). */
+  "client-trial-return": clientTrials({
+    group: "Rappels",
+    trial: "Recevoir le rappel la veille",
+    returning: "Le rappel est arrivé à 17 h, pas à 18 h.",
+  }),
   "client-spec": clientSpec(),
   "client-spec-dark": clientSpec({ theme: "dark" }),
   /** FinMarieValiderGroupe: the group left to validate, with its features and the buttons to answer (KO-507). */
@@ -2025,6 +2040,17 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
     ready: async (page) => {
       await page.getByRole("heading", { name: "Payer un acompte" }).waitFor();
       await page.getByText("TS-016-6").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinRecetteAnomalie: Marie's trial E-07, her words and the blocking defect's banner (KO-1006). */
+  acceptanceTrial: {
+    path: "/dev/shell?open=acceptance&acceptance=trial",
+    ready: async (page) => {
+      await page
+        .getByRole("heading", { name: "Essai de Marie : Recevoir le rappel la veille" })
+        .waitFor();
+      await page.getByText("Le rappel est arrivé à 17 h, pas à 18 h.").waitFor();
       await parkPointer(page);
     },
   },

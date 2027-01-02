@@ -66,6 +66,14 @@ her answer, not even hers) records `Ça marche` on the campaign's commit until t
 and write the campaign's rows across the spaces (the campaign lives in the project's space), naming the organization
 and the project of the call.
 
+Her returns (KO-1006). `Ça ne marche pas` opens a dialog for her words (2000 characters) and a capture (PNG or JPEG,
+2 MB); `acceptance.sendReturn` (irreversible, `acceptance.clientTry`, `humanOnly`) keeps the return `À classer` in the
+campaign's space with the capture apart (`acceptance_attachments`), marks the trial `Retour envoyé` and rings the team's
+bell on `/trial/E-07`. Her trial then shows `Vous avez écrit : « … »` and the answer that follows the return's class
+(`acceptance.trials` gives it: the team looks at it, corrects it, noted it for the next version, fixed it) with the
+team's note (`client_note`, KO-1007). The team reads her trial on `/trial/$trial` with `acceptance.trial`
+(`acceptance.read`): her answer, words, capture (asked with `capture`) and the class.
+
 Who does what: `acceptance.read` and `acceptance.comment` for the agency's roles; `acceptance.manage` (open the
 campaign, record results, classify, edit the notes, send the report) for the Owner, the Admin and the Developer, not the
 Designer; `acceptance.clientRead`, `acceptance.clientTry` and `acceptance.sign` for the client only (`clientOnly`). A

@@ -14,14 +14,14 @@ import { campaignOf } from "./shared.ts";
 type Campaign = RowOf<typeof acceptanceCampaigns>;
 
 /** The campaign as a page's heading names it. */
-const CampaignOut = z.object({
+export const CampaignOut = z.object({
   key: z.string(),
   version: z.string(),
   state: z.enum(CAMPAIGN_STATES),
   commit: z.string(),
 });
 
-const campaignOut = (campaign: Campaign) => ({
+export const campaignOut = (campaign: Campaign) => ({
   key: campaignKey(campaign.number),
   version: campaign.version,
   state: campaign.state as (typeof CAMPAIGN_STATES)[number],

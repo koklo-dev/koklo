@@ -16,9 +16,17 @@ import { CampaignPage } from "./campaign.tsx";
 import { FeaturePage } from "./feature.tsx";
 import { GroupPage } from "./group.tsx";
 import { ProposalPage } from "./proposal.tsx";
-import { CAMPAIGN_ROUTE, featureRoute, groupRoute, type Page, PROPOSAL_ROUTE } from "./routes.ts";
+import {
+  CAMPAIGN_ROUTE,
+  featureRoute,
+  groupRoute,
+  type Page,
+  PROPOSAL_ROUTE,
+  trialRoute,
+} from "./routes.ts";
 import { AcceptanceSidebar } from "./sidebar.tsx";
 import { ALERT, CENTER, LEAD, NOTICE_TITLE, PAGE } from "./styles.ts";
+import { TrialView } from "./trial.tsx";
 
 export type Messages = ReturnType<typeof bindMessages<typeof acceptanceMessages>>;
 
@@ -26,7 +34,14 @@ export type Messages = ReturnType<typeof bindMessages<typeof acceptanceMessages>
 const VERSIONS_APP = "versions";
 const TICKETS_APP = "tickets";
 
-export { CAMPAIGN_ROUTE, featureRoute, groupRoute, type Page, PROPOSAL_ROUTE } from "./routes.ts";
+export {
+  CAMPAIGN_ROUTE,
+  featureRoute,
+  groupRoute,
+  type Page,
+  PROPOSAL_ROUTE,
+  trialRoute,
+} from "./routes.ts";
 
 type Read =
   | { readonly kind: "loading" }
@@ -81,6 +96,8 @@ export function pageOf(path: string, data: OverviewRead): Page {
     if (group) return { group: decodeURIComponent(group) };
     const feature = /^\/feature\/(F-\d{1,6})$/i.exec(asked)?.[1];
     if (feature) return { feature: feature.toUpperCase() };
+    const trial = /^\/trial\/(E-\d{1,3})$/i.exec(asked)?.[1];
+    if (trial) return { trial: trial.toUpperCase() };
     if (asked === CAMPAIGN_ROUTE) return "campaign";
   }
   return landing;
@@ -214,13 +231,14 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
     );
   }
   const feature = typeof page === "object" && "feature" in page ? page.feature : null;
+  const trial = typeof page === "object" && "trial" in page ? page.trial : null;
   return (
     <>
-      {feature ? null : trail}
+      {feature || trial ? null : trail}
       <AcceptanceSidebar
         data={state.data}
         page={page}
-        groupShown={groupShown ?? (feature ? featureGroup : null)}
+        groupShown={groupShown ?? (feature || trial ? featureGroup : null)}
         onNavigate={navigate}
         m={m}
       />
@@ -231,6 +249,17 @@ export default function AcceptanceScreen({ path, navigate }: AppWindowProps) {
             group={groupShown}
             onBack={toCampaign}
             onFeature={(id) => navigate(featureRoute(id))}
+            onTrial={(key) => navigate(trialRoute(key))}
+            m={m}
+          />
+        ) : trial ? (
+          <TrialView
+            key={trial}
+            trial={trial}
+            campaignLabel={campaignLabel}
+            onCampaign={toCampaign}
+            onGroup={(id) => navigate(groupRoute(id))}
+            onRead={setFeatureGroup}
             m={m}
           />
         ) : feature ? (

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import type { ModuleHost } from "@koklo/shell";
 import { FormatProvider } from "@koklo/ui";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OverviewRead } from "../src/operations/overview.ts";
 import type { FeatureRead, GroupRead } from "../src/operations/pages.ts";
+import type { TrialRead } from "../src/operations/trial.ts";
 import AcceptanceScreen, { pageOf } from "../src/ui/app/acceptance-screen.tsx";
 
 let current: ModuleHost;
@@ -268,6 +269,7 @@ describe("the campaign's overview (KO-1004, board FinRecette)", () => {
     expect(pageOf("/group/r%C3%A9servation", OPEN)).toEqual({ group: "réservation" });
     expect(pageOf("/feature/f-016", OPEN)).toEqual({ feature: "F-016" });
     expect(pageOf("/feature/F-016", { ...OPEN, campaign: null })).toBe("proposal");
+    expect(pageOf("/trial/e-07", OPEN)).toEqual({ trial: "E-07" });
   });
 });
 
@@ -302,7 +304,7 @@ describe("a group's checks (KO-1004, board FinRecetteParcours)", () => {
     await user.click(within(table).getByRole("button", { name: /Recevoir un rappel par SMS/ }));
     expect(navigate).toHaveBeenCalledWith("/feature/F-020");
     await user.click(within(table).getByRole("button", { name: /Essai de Marie : Recevoir/ }));
-    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenLastCalledWith("/trial/E-07");
     await user.type(screen.getByRole("searchbox", { name: "Rechercher dans Rappels" }), "plus");
     expect(screen.getByText("2 vérifications pour « plus »")).toBeTruthy();
     await a11y(view.container);
@@ -430,5 +432,120 @@ describe("a feature's scenarios (KO-1004, board FinRecetteScenarios)", () => {
     cleanup();
     open("/feature/F-016", { "acceptance.feature": () => Promise.reject(new Error("down")) });
     expect(await screen.findByText("Les scénarios n’ont pas pu être lus.")).toBeTruthy();
+  });
+});
+
+/** Board FinRecetteAnomalie: E-07, Marie's return with her words, classified as a blocking defect. */
+const E07: TrialRead = {
+  campaign: { key: "R-1", version: "0.1.0", state: "open", commit: "a3f9c21d0e4b" },
+  group: { id: "rappels", title: "Rappels" },
+  trial: {
+    key: "E-07",
+    title: "Recevoir le rappel la veille",
+    minutes: 3,
+    steps: ["Réservez pour demain : le rappel arrive la veille à 18 h."],
+    expected: [
+      "Le SMS arrive la veille à 18 h.",
+      "Il rappelle l’heure du rendez-vous et l’adresse du salon.",
+    ],
+    state: "returned",
+    playedAt: "2027-02-27T10:00:00Z",
+  },
+  client: "Marie",
+  return: {
+    words: "Le rappel est arrivé à 17 h, pas à 18 h.",
+    at: "2027-02-27T10:00:00Z",
+    by: { name: "Marie Lefèvre", initials: "ML" },
+    class: "blocking",
+    closed: false,
+    note: null,
+    hasCapture: true,
+    capture: { type: "image/png", data: "iVBORw0KGgo=" },
+  },
+};
+
+describe("a trial of Marie as the team reads it (KO-1006, board FinRecetteAnomalie)", () => {
+  it("shows her answer, her words and capture, the class and what should happen", async () => {
+    const { read, navigate, user, view } = open("/trial/E-07", {
+      "acceptance.trial": async () => E07,
+    });
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Essai de Marie : Recevoir le rappel la veille",
+      }),
+    ).toBeTruthy();
+    expect(read).toHaveBeenCalledWith("acceptance.trial", {
+      projectId: "p1",
+      versionId: "0.1.0",
+      trial: "E-07",
+      capture: true,
+    });
+    expect(screen.getByText("E-07 · Rappels · joué par Marie le 27 févr.")).toBeTruthy();
+    expect(screen.getByText("Marie a répondu « Ça ne marche pas » et a écrit :")).toBeTruthy();
+    expect(screen.getByText("Le rappel est arrivé à 17 h, pas à 18 h.")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "La capture d’écran de Marie" })).toBeTruthy();
+    expect(screen.getByText("Anomalie bloquante")).toBeTruthy();
+    expect(screen.getByText("Le SMS arrive la veille à 18 h.")).toBeTruthy();
+    // The sidebar marks the trial's group once the page told the window which it is.
+    await waitFor(() => {
+      const sidebar = within(screen.getByRole("list", { name: "Vue d’ensemble" }));
+      expect(sidebar.getByRole("button", { name: /Rappels/ }).getAttribute("aria-current")).toBe(
+        "page",
+      );
+    });
+    await a11y(view.container);
+    await user.click(screen.getByRole("button", { name: "Retour à Rappels" }));
+    expect(navigate).toHaveBeenLastCalledWith("/group/rappels");
+  });
+
+  it("says when she answered Ça marche, a return to classify, and a trial not played yet", async () => {
+    open("/trial/E-07", {
+      "acceptance.trial": async () => ({
+        ...E07,
+        trial: { ...E07.trial, state: "works" },
+      }),
+    });
+    expect(await screen.findByText("Marie a répondu « Ça marche ».")).toBeTruthy();
+    expect(screen.queryByText("Anomalie bloquante")).toBeNull();
+    cleanup();
+    open("/trial/E-07", {
+      "acceptance.trial": async () => ({
+        ...E07,
+        return: E07.return && { ...E07.return, class: "to_classify", by: null, capture: null },
+      }),
+    });
+    expect(await screen.findByText("À classer")).toBeTruthy();
+    expect(screen.queryByRole("img")).toBeNull();
+    cleanup();
+    open("/trial/E-08", {
+      "acceptance.trial": async () => ({
+        ...E07,
+        trial: { ...E07.trial, key: "E-08", state: "to_do", playedAt: null },
+        return: null,
+      }),
+    });
+    expect(await screen.findByText("E-08 · Rappels · pas encore joué par Marie")).toBeTruthy();
+  });
+
+  it("says a trial is not in the campaign, and a failure with Réessayer", async () => {
+    const { user, navigate } = open("/trial/E-42", {
+      "acceptance.trial": () => Promise.reject({ key: "acceptance.error.noTrial" }),
+    });
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Cet essai n’est pas dans la campagne.",
+      }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retour à la campagne" }));
+    expect(navigate).toHaveBeenCalledWith("/campaign");
+    cleanup();
+    let answer: () => Promise<TrialRead> = () => Promise.reject(new Error("down"));
+    const failed = open("/trial/E-07", { "acceptance.trial": () => answer() });
+    expect(await screen.findByText("L’essai n’a pas pu être lu.")).toBeTruthy();
+    answer = async () => E07;
+    await failed.user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("Le rappel est arrivé à 17 h, pas à 18 h.")).toBeTruthy();
   });
 });

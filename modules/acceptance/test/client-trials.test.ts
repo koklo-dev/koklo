@@ -47,6 +47,7 @@ describe("her trials in Vos essais (KO-1005)", () => {
       total: 0,
       groups: [],
       canTry: false,
+      agency: "",
     });
     const none = contextOf({
       permissions: MARIE,

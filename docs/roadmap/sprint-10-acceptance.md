@@ -511,7 +511,7 @@ px off the board's under the shared Table (drifts KO-306 and KO-1300, as on her 
 
 ### KO-1006 · "Ça ne marche pas": Marie's return, the team's view of her trial, the answer she reads
 
-**Module** `acceptance` · **Size** M · **Status** To do · **Depends on** KO-1005, KO-1004
+**Module** `acceptance` · **Size** M · **Status** In review · **Depends on** KO-1005, KO-1004
 
 **Screens**: `FinMarieEssaiRetour`, `FinMarieEssaiReponse`, `FinRecetteAnomalie`.
 
@@ -556,6 +556,28 @@ text kept), dark, phone.
 **Data**: `acceptance_returns`, `acceptance_attachments` (migration).
 
 **Out of scope**: classifying (KO-1007), a conversation of several messages (she writes again on a new return).
+
+**Built** (in review): `acceptance.sendReturn` (irreversible, `acceptance.clientTry`, human-only: refused to any agent
+token, hers included, and absent from MCP) and `acceptance.trial` (read, `acceptance.read`) on the three doors,
+migration `0003_returns-from-the-client` (`acceptance_attachments`: the return, PNG or JPEG, its base64; and
+`acceptance_returns.client_note`, the team's note to her, written by KO-1007). Her return lands in the campaign's space
+"À classer" with its trial, features and finder; the trial reads "Retour envoyé" on the campaign's commit; the team's
+bell says "Marie a envoyé un retour sur E-07" and opens `/trial/E-07`; one `acceptance.changed`. Her window: the dialog
+"Ça ne marche pas" (words up to 2000 characters, "Ajouter une capture d’écran" checked before sending, her words kept
+and the reason said when sending fails or is refused), then the blue box "Vous avez écrit : « … »" with the answer that
+follows the class (looking, fixing, next version, fixed once the ticket is done or the trial is back to replay) and the
+team's note. `acceptance.trials` now gives each trial its `answer` and the agency's name, and `Ça marche · idée envoyée`
+from her latest return's class. The team's page `/trial/$trial` (from a group's trial row or the bell): the breadcrumb,
+"Essai de Marie : …", "E-07 · Rappels · joué par Marie le 27 févr.", her answer with her initials, words and capture,
+the class's banner, and "Ce qui doit se passer".
+`/dev/shell?who=marie&stage=recette&open=acceptance&at=/group/rappels/1` and
+`/dev/shell?open=acceptance&acceptance=trial` demo them; `FinMarieEssaiRetour`, `FinMarieEssaiReponse` and
+`FinRecetteAnomalie` are compared and pass, and `FinMarieEssai`'s buttons are compared now (no drift left). Differences
+from the plan: a capture is read up to twice its limit so that a 3 MB one is refused with the limit in her words
+(`acceptance.error.captureTooLarge`, "2 Mo"), larger ones as an invalid input; its type is checked from its first bytes,
+not only its name. The banner says the class and why it blocks or not; its ticket, who fixes it and Koklo's reason are
+KO-1007's (FinRecetteAnomalie's banner region is a drift until then). Before any class, the team's page shows "À
+classer" in the banner, the classifying card being KO-1007's. No follow-up.
 
 ---
 

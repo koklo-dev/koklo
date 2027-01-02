@@ -181,8 +181,8 @@ export const RETURN_CLASSES = ["to_classify", "blocking", "minor", "change"] as 
  * Something that did not work during the campaign (sprint 10 decisions): its title and the words as written (2000
  * characters at most), who found it (none for the CI), where it comes from (a trial, a scenario, a review) with the
  * features it touches, its class (`to_classify` until a person picks one, KO-1007), and when it closed. KO-1003 opens the
- * returns of failed scenarios; Koklo's proposal, the ticket, the planned version and the note to the client come with
- * KO-1006 and KO-1007.
+ * returns of failed scenarios, KO-1006 the client's (origin `trial`) and the note the team writes her (`client_note`, set
+ * when it classifies, KO-1007); Koklo's proposal, the ticket and the planned version come with KO-1007.
  */
 export const acceptanceReturns = defineTable(
   "acceptance_returns",
@@ -198,6 +198,7 @@ export const acceptanceReturns = defineTable(
     featureIds: json<string[]>(),
     class: text().default("to_classify"),
     closedAt: timestamp().optional(),
+    clientNote: text().optional(),
   },
   {
     indexes: [{ columns: ["organizationId", "campaignId", "createdAt"] }],
@@ -205,5 +206,23 @@ export const acceptanceReturns = defineTable(
       { column: "origin", oneOf: RETURN_ORIGINS },
       { column: "class", oneOf: RETURN_CLASSES },
     ],
+  },
+);
+
+/**
+ * A capture the client joined to her return (KO-1006): the return, its type (PNG or JPEG) and its bytes in base64, 2 MB
+ * at most. Kept apart from the return so that lists of returns never carry images.
+ */
+export const acceptanceAttachments = defineTable(
+  "acceptance_attachments",
+  {
+    projectId: uuid(),
+    returnId: uuid(),
+    type: text(),
+    data: text(),
+  },
+  {
+    indexes: [{ columns: ["organizationId", "returnId"] }],
+    checks: [{ column: "type", oneOf: ["image/png", "image/jpeg"] }],
   },
 );

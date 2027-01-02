@@ -128,6 +128,9 @@ export interface Options {
   project?: { repoOwner: string | null; repoName: string | null } | "fails";
   clients?: { name: string; email: string; state: string; role: string | null }[] | "fails";
   agent?: () => Promise<unknown>;
+  /** The people's names by id (`ctx.people.names`), and the agency's name. */
+  names?: Record<string, string>;
+  agency?: string;
 }
 
 /** An operation's context over the memory tables, the other modules answered as the salon's. */
@@ -202,7 +205,12 @@ export function contextOf(options: Options = {}) {
     call,
     db,
     emit,
-    people: { notify, names: async () => new Map(), organizationName: async () => "" },
+    people: {
+      notify,
+      names: async (ids: string[]) =>
+        new Map(ids.flatMap((id) => (options.names?.[id] ? [[id, options.names[id]]] : []))),
+      organizationName: async () => options.agency ?? "",
+    },
     mail: { send },
     log: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() },
     ...(options.agent

@@ -1,5 +1,6 @@
 import { defineApp, defineModule, z } from "@koklo/kit";
 import {
+  acceptanceAttachments,
   acceptanceCampaigns,
   acceptanceProposals,
   acceptanceReturns,
@@ -14,7 +15,9 @@ import { readFeature, readGroup } from "./src/operations/pages.ts";
 import { proposeCampaign } from "./src/operations/proposal.ts";
 import { readProposal } from "./src/operations/read-proposal.ts";
 import { recordResult, reportRun } from "./src/operations/results.ts";
+import { sendReturn } from "./src/operations/returns.ts";
 import { searchAcceptance } from "./src/operations/search.ts";
+import { readTrial } from "./src/operations/trial.ts";
 import { addTrial, editTrial, removeTrial } from "./src/operations/trials.ts";
 import { privacy } from "./src/privacy.ts";
 
@@ -107,6 +110,8 @@ export const acceptance = defineModule({
     searchAcceptance,
     readTrials,
     markWorks,
+    readTrial,
+    sendReturn,
   ],
   events: {
     // Something of the acceptance changed (one event per write, one for a whole CI run): only the Acceptance queries
@@ -120,6 +125,7 @@ export const acceptance = defineModule({
     acceptanceTrials,
     acceptanceRuns,
     acceptanceReturns,
+    acceptanceAttachments,
   ],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
@@ -139,6 +145,8 @@ export const acceptance = defineModule({
         // A group (journey) and its checks, a feature and its scenarios (KO-1004).
         { path: "/group/$group", load: screen },
         { path: "/feature/$feature", load: screen },
+        // A trial of the client, as the team reads it (KO-1006).
+        { path: "/trial/$trial", load: screen },
       ],
       start: "/",
       // The campaign, its groups and what is left to finish are content the screen gives.
