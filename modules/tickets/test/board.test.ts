@@ -2,6 +2,7 @@ import { type OperationContext, runOperation } from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
 import {
   ticketsBreakdowns,
+  ticketsPullRequests,
   ticketsSessions,
   ticketsSprints,
   ticketsTickets,
@@ -52,6 +53,12 @@ function board() {
   ];
 }
 
+/** TK-110's pull request #42 is open (KO-907); TK-108's #40 was merged. */
+const PULLS = [
+  { ticketId: "id-110", number: 42, state: "open", openedAt: new Date("2027-02-19T10:42:00Z") },
+  { ticketId: "id-108", number: 40, state: "merged", openedAt: new Date("2027-02-18T10:00:00Z") },
+];
+
 const SPRINTS = [
   { number: 1, startsOn: "2027-02-10", endsOn: "2027-02-17" },
   { number: 2, startsOn: "2027-02-18", endsOn: "2027-02-24" },
@@ -85,6 +92,8 @@ function contextOf(
     if (table === ticketsSessions)
       return [{ ticketId: "id-112", state: "working" }].filter(matches);
     if (table === ticketsSprints) return SPRINTS.filter(matches);
+    // TK-113's pull request #44 waits for a review (KO-907); #40 of TK-101 was merged.
+    if (table === ticketsPullRequests) return PULLS;
     if (table === ticketsBreakdowns) {
       return [
         {
@@ -203,6 +212,9 @@ describe("tickets.sprint (KO-904)", () => {
       pullRequest: null,
     });
     expect(read.tickets[1]?.screen).toEqual({ id: "S-03", title: "Détail d’une prestation" });
+    // Its open pull request on TK-110's card; a merged one is no longer on TK-108's (KO-907).
+    expect(read.tickets[4]?.pullRequest).toEqual({ number: 42 });
+    expect(read.tickets[5]?.pullRequest).toBeNull();
     expect(read.tickets[2]?.screen).toBeNull();
     expect(read.tickets[3]?.assignee).toBeNull();
     expect(read.tickets.filter((ticket) => ticket.agent).map((ticket) => ticket.key)).toEqual([

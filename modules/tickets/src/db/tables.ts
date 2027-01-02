@@ -1,4 +1,5 @@
 import { date, defineTable, integer, json, person, text, timestamp, uuid } from "@koklo/kit";
+import { type Checks, PULL_REQUEST_STATES, type PullRequestFacts } from "../domain/checks.ts";
 import { SESSION_STATES, STEP_SOURCES } from "../domain/session.ts";
 import { TICKET_STATES } from "../domain/tickets.ts";
 
@@ -133,5 +134,44 @@ export const ticketsSessionSteps = defineTable(
   {
     indexes: [{ columns: ["organizationId", "sessionId", "at"] }],
     checks: [{ column: "source", oneOf: STEP_SOURCES }],
+  },
+);
+
+/**
+ * A ticket's pull request (KO-907), found by its head branch (`tk-110-…`) or its title (`(TK-110)`) through GitHub's
+ * webhooks, or reported by the agent (`tickets.linkPullRequest`): its repository (`acme/portail`) and number, title,
+ * head branch and commit, base, state (`open`, `merged` on GitHub by a person, `closed`), who opened it (an agent token
+ * and its person, a person, or a GitHub login), and its five checks, recomputed from the facts on each event. Koklo never
+ * merges it.
+ */
+export const ticketsPullRequests = defineTable(
+  "tickets_pull_requests",
+  {
+    projectId: uuid(),
+    ticketId: uuid(),
+    repository: text(),
+    number: integer(),
+    title: text(),
+    headBranch: text(),
+    base: text(),
+    headSha: text().optional(),
+    state: text().default("open"),
+    /** The agent token that opened it, when an agent did (its session's, or the caller's). */
+    agentTokenId: text().optional(),
+    /** The person who opened it, or whose agent did; null when only GitHub's login is known. */
+    personId: person().optional(),
+    /** The GitHub login that opened it, as the webhook says. */
+    login: text().optional(),
+    openedAt: timestamp(),
+    mergedAt: timestamp().optional(),
+    checks: json<Checks>(),
+    facts: json<PullRequestFacts>(),
+  },
+  {
+    indexes: [
+      { columns: ["organizationId", "projectId", "repository", "number"], unique: true },
+      { columns: ["organizationId", "ticketId"] },
+    ],
+    checks: [{ column: "state", oneOf: PULL_REQUEST_STATES }],
   },
 );

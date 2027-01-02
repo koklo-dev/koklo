@@ -86,6 +86,7 @@ function open(
     ticket?: () => Promise<TicketRead>;
     history?: () => Promise<unknown>;
     session?: () => Promise<unknown>;
+    pullRequest?: () => Promise<unknown>;
     errorKey?: string;
   } = {},
 ) {
@@ -95,6 +96,16 @@ function open(
     if (operation === "tickets.ticket") return (options.ticket ?? (async () => ticketOf()))();
     if (operation === "tickets.session") {
       return (options.session ?? (async () => ({ session: null })))();
+    }
+    if (operation === "tickets.pullRequest") {
+      return (
+        options.pullRequest ??
+        (async () => ({
+          key: "TK-110",
+          conventions: { branch: "tk-110-payer-l-acompte", titleSuffix: "(TK-110)" },
+          pullRequest: null,
+        }))
+      )();
     }
     if (operation === "tickets.history") {
       return (
@@ -289,7 +300,12 @@ describe("a ticket's page (KO-905, board FinTicketsTicket)", () => {
     await user.click(screen.getByRole("tab", { name: "Session" }));
     expect(await screen.findByText("Aucun agent n’a encore pris ce ticket.")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "Pull request" }));
-    expect(screen.getByText("Pas encore de pull request pour ce ticket.")).toBeTruthy();
+    expect(await screen.findByText("Pas encore de pull request.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Koklo la trouve par sa branche tk-110-payer-l-acompte… ou par son titre qui finit par (TK-110), puis lance ses contrôles.",
+      ),
+    ).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "Historique" }));
     const history = await screen.findByRole("region", { name: "Historique de TK-110" });
     expect(
@@ -436,5 +452,132 @@ describe("a ticket's Session tab (KO-906, board FinTicketsSession)", () => {
     await ready();
     await user.click(screen.getByRole("tab", { name: "Session" }));
     expect((await screen.findByRole("alert")).textContent).toBe("La session n’a pas pu être lue.");
+  });
+});
+
+/** TK-110's pull request #42 as board FinTicketsPR shows it, or changed by `extra`. */
+function pullRequestOf(extra: Record<string, unknown> = {}) {
+  const check = (id: string, state: string, detail: string) => ({ id, state, detail });
+  return {
+    key: "TK-110",
+    conventions: { branch: "tk-110-payer-l-acompte", titleSuffix: "(TK-110)" },
+    pullRequest: {
+      repository: "acme/portail",
+      number: 42,
+      title: "Payer l’acompte (TK-110)",
+      url: "https://github.com/acme/portail/pull/42",
+      headBranch: "tk-110-acompte",
+      base: "develop",
+      state: "open",
+      openedAt: "2027-02-19T09:42:00.000Z",
+      mergedAt: null,
+      openedBy: { kind: "agent", name: "Moussa Keita", login: "moussa-k" },
+      checks: [
+        check("tests", "passed", "48 sur 48 passent"),
+        check("scenarios", "passed", "9 sur 9 : @TS-016, @TS-017, @TS-011"),
+        check("screen", "pending", "Pas encore d’écran construit."),
+        check("version", "passed", "Le ticket fait partie de spec-v0.1.0"),
+        check("review", "pending", "Awa ou Karim, sur GitHub"),
+      ],
+      blocking: false,
+      checkedAt: "2027-02-19T09:58:00.000Z",
+      ...extra,
+    },
+  };
+}
+
+describe("a ticket's Pull request tab (KO-907, board FinTicketsPR)", () => {
+  it("shows #42, its branch, who opened it, Ouvrir sur GitHub, its five checks and that Koklo never merges", async () => {
+    const { user, view } = open({ pullRequest: async () => pullRequestOf() });
+    await ready();
+    await user.click(screen.getByRole("tab", { name: "Pull request" }));
+    expect(await screen.findByText("#42 · Payer l’acompte (TK-110)")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Branche tk-110-acompte vers develop · ouverte par l’agent de Moussa à 10:42",
+      ),
+    ).toBeTruthy();
+    const link = screen.getByRole("link", { name: "Ouvrir sur GitHub" });
+    expect(link.getAttribute("href")).toBe("https://github.com/acme/portail/pull/42");
+    expect(link.getAttribute("target")).toBe("_blank");
+    const checks = screen.getByRole("list", { name: "Contrôles" });
+    expect(
+      within(checks)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "check_circleTests48 sur 48 passent",
+      "check_circleScénarios du ticket9 sur 9 : @TS-016, @TS-017, @TS-011",
+      "scheduleÉcran conforme à l’écran validéPas encore d’écran construit.",
+      "check_circleVersion signéeLe ticket fait partie de spec-v0.1.0",
+      "scheduleRelecture humaineAwa ou Karim, sur GitHub",
+    ]);
+    expect(within(checks).getAllByRole("img", { name: "réussi" })).toHaveLength(3);
+    expect(within(checks).getAllByRole("img", { name: "en attente" })).toHaveLength(2);
+    expect(
+      screen.getByText(
+        "Koklo lance les contrôles et ne fusionne jamais : une personne fusionne sur GitHub.",
+      ),
+    ).toBeTruthy();
+    await a11y(view.container);
+  });
+
+  it("says a blocking check, a merged or closed pull request and who opened it otherwise", async () => {
+    let pull = pullRequestOf({
+      blocking: true,
+      openedBy: { kind: "person", name: "Karim Haidara", login: null },
+    });
+    const { user, changed } = open({ pullRequest: async () => pull });
+    await ready();
+    await user.click(screen.getByRole("tab", { name: "Pull request" }));
+    expect(
+      await screen.findByText(
+        "Branche tk-110-acompte vers develop · ouverte par Karim à 10:42 · un contrôle bloque",
+      ),
+    ).toBeTruthy();
+    pull = pullRequestOf({
+      state: "merged",
+      openedBy: { kind: "github", name: null, login: "moussa-k" },
+    });
+    changed();
+    expect(
+      await screen.findByText(
+        "Branche tk-110-acompte vers develop · ouverte par moussa-k à 10:42 · fusionnée sur GitHub",
+      ),
+    ).toBeTruthy();
+    pull = pullRequestOf({
+      state: "closed",
+      openedBy: { kind: "github", name: null, login: null },
+    });
+    changed();
+    expect(
+      await screen.findByText(
+        "Branche tk-110-acompte vers develop · ouverte à 10:42 · fermée sans fusion",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("keeps the last known checks when a read fails later, and says one that cannot be read", async () => {
+    let fails = false;
+    const { user, changed } = open({
+      pullRequest: async () => {
+        if (fails) throw new Error("down");
+        return pullRequestOf();
+      },
+    });
+    await ready();
+    await user.click(screen.getByRole("tab", { name: "Pull request" }));
+    expect(await screen.findByText("#42 · Payer l’acompte (TK-110)")).toBeTruthy();
+    fails = true;
+    changed();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByText("#42 · Payer l’acompte (TK-110)")).toBeTruthy();
+    cleanup();
+    const failed = open({ pullRequest: async () => Promise.reject(new Error("down")) });
+    await ready();
+    await failed.user.click(screen.getByRole("tab", { name: "Pull request" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "La pull request de ce ticket n’a pas pu être lue.",
+    );
   });
 });
